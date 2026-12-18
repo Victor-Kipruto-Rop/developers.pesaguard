@@ -11,6 +11,7 @@ import "../styles/globals.css";
 import "../styles/brand-typography.css";
 import "../styles/platform-glass.css";
 import "../styles/developer-auth-glass.css";
+import "../styles/developer-button-system.css";
 
 installGlobalErrorHandlers();
 

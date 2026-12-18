@@ -5,8 +5,6 @@
   --auth-glass-field: rgb(255 255 255 / 42%);
   --auth-glass-field-focus: rgb(250 255 249 / 62%);
   --auth-glass-soft: linear-gradient(145deg, rgb(255 255 255 / 51%), rgb(233 248 236 / 37%));
-  --auth-glass-action: linear-gradient(135deg, rgb(125 220 144 / 70%), rgb(105 197 140 / 59%));
-  --auth-glass-action-hover: linear-gradient(135deg, rgb(125 220 144 / 85%), rgb(90 188 129 / 72%));
   --auth-glass-edge: rgb(63 126 82 / 30%);
   --auth-glass-focus: #486f55;
   --auth-glass-error: #9c3030;
@@ -52,42 +50,6 @@
 
 #root .developer-auth-glass :is(.public-auth-field-error, .form-field-error, .onboarding-password-match.is-invalid) {
   color: var(--auth-glass-error);
-}
-
-#root .developer-auth-glass :is(.public-auth-submit, .public-auth-success-action, .onboarding-primary) {
-  background: var(--auth-glass-action);
-  border-color: rgb(33 113 59 / 41%);
-  color: var(--auth-glass-ink);
-  box-shadow: 0 5px 14px rgb(30 124 68 / 13%), inset 0 1px 0 rgb(255 255 255 / 60%);
-}
-
-#root .developer-auth-glass :is(.public-auth-submit, .public-auth-success-action, .onboarding-primary):hover:not(:disabled) {
-  background: var(--auth-glass-action-hover);
-  color: var(--auth-glass-ink);
-}
-
-#root .developer-auth-glass :is(.public-auth-secondary, .onboarding-secondary,
-  .onboarding-tabs > button[aria-pressed="true"], .onboarding-tabs > button[aria-selected="true"]) {
-  background: var(--auth-glass-soft);
-  border-color: var(--auth-glass-edge);
-  color: var(--auth-glass-ink);
-}
-
-#root .developer-auth-glass :is(.public-auth-submit, .public-auth-secondary, .onboarding-primary, .onboarding-secondary):disabled {
-  background: var(--auth-glass-soft);
-  border-color: var(--auth-glass-edge);
-  box-shadow: none;
-  color: var(--auth-glass-muted);
-}
-
-#root .developer-auth-glass :is(.public-auth-input-action, .public-auth-password-toggle, .onboarding-password-toggle) {
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-}
-
-#root .developer-auth-glass :is(.public-auth-input-action, .public-auth-password-toggle, .onboarding-password-toggle):hover {
-  background: rgb(211 245 220 / 52%);
 }
 
 #root .public-auth.developer-auth-glass .public-auth-form
@@ -162,8 +124,6 @@
     --auth-glass-soft: #edf7ed;
     --auth-glass-field: #fff;
     --auth-glass-field-focus: #f7fbf6;
-    --auth-glass-action: #b4e5bd;
-    --auth-glass-action-hover: #a0daae;
     --auth-glass-error-tint: #fff0ef;
     --auth-glass-success-tint: #e5f8e9;
   }

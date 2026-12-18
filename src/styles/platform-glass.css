@@ -127,8 +127,7 @@
   color: var(--developer-muted);
 }
 
-#root :is(.button--primary, .public-auth-submit, .public-auth-success-action, .onboarding-primary,
-  .public-home-button.button-primary) {
+#root :is(.button--primary, .public-auth-submit, .public-auth-success-action, .onboarding-primary) {
   border: 1px solid #268b43;
   border-radius: 999px;
   background: var(--developer-green);
@@ -136,14 +135,12 @@
   color: var(--developer-green-ink);
 }
 
-#root :is(.button--primary, .public-auth-submit, .public-auth-success-action, .onboarding-primary,
-  .public-home-button.button-primary):hover:not(:disabled) {
+#root :is(.button--primary, .public-auth-submit, .public-auth-success-action, .onboarding-primary):hover:not(:disabled) {
   background: var(--developer-green-hover);
   color: var(--developer-green-ink);
 }
 
-#root :is(.button--secondary, .public-auth-secondary, .onboarding-secondary, .public-home-button.button-outline, .public-home-button.button-light,
-  .onboarding-faq-button) {
+#root :is(.button--secondary, .public-auth-secondary, .onboarding-secondary, .onboarding-faq-button) {
   border: 1px solid var(--developer-stroke);
   border-radius: 999px;
   background: var(--developer-card);
@@ -313,12 +310,6 @@
 #root .onboarding-card--account::before,
 #root .onboarding-card--account::after {
   content: none;
-}
-
-/* The legacy marketing stylesheet gave primary anchors white text with
- * !important. The brighter Public mint fill needs dark lettering. */
-#root .public-home .public-home-button.button-primary {
-  color: var(--developer-green-ink) !important;
 }
 
 #root .public-home .public-home-announcement {

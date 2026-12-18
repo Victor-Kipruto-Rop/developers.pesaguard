@@ -60,7 +60,7 @@ try {
 
     await page.goto(origin + "/register");
     const visibleInputs = await page.locator(".public-auth-register-grid input").evaluateAll(nodes => nodes.map(node => node.id));
-    assert.deepEqual(visibleInputs, ["register-full-name", "register-phone", "register-password", "register-confirm-password", "register-email"]);
+    assert.deepEqual(visibleInputs, ["register-full-name", "register-email", "register-phone", "register-password", "register-confirm-password"]);
     const rows = await page.locator(".public-auth-register-grid > div").evaluateAll(nodes => nodes.map(node => {
       const b = node.getBoundingClientRect();
       return { x: b.x, y: b.y, width: b.width };
