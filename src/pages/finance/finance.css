@@ -1,0 +1,29 @@
+.finance-page, .finance-panel { min-inline-size: 0; }
+.finance-connected { display: flex; align-items: center; gap: .45rem; color: #275c46; margin: .75rem 0; font-size: .86rem; }
+.finance-page .finance-tabs { margin: .7rem 0 1rem; display: flex; flex-wrap: wrap; gap: .45rem; }
+.finance-tabs button, .finance-actions button { display: inline-flex; align-items: center; gap: .4rem; }
+.finance-panel, .finance-unavailable { padding: clamp(.8rem, 2vw, 1.5rem); }
+.finance-panel-header { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: .65rem 1.25rem; }
+.finance-panel-header h2, .finance-unavailable h2 { margin: 0 0 .4rem; font-size: 1.23rem; }
+.finance-panel-header p, .finance-message, .finance-unavailable p, .finance-actions small, .finance-unrecorded { color: #4a675c; margin: 0; }
+.finance-actions { display: flex; gap: .45rem; flex-wrap: wrap; align-items: center; }
+.finance-actions small { width: 100%; font-size: .75rem; }
+.finance-message, .finance-error { margin: .9rem 0 .3rem; }
+.finance-error { color: #8b3029; }
+.finance-table-frame { overflow-x: auto; max-width: 100%; margin-top: .8rem; }
+.finance-table { border-collapse: collapse; width: 100%; text-align: start; font-size: .82rem; }
+.finance-table th, .finance-table td { vertical-align: top; padding: .6rem .45rem; border-bottom: 1px solid rgb(73 122 104 / .23); min-width: 0; overflow-wrap: anywhere; }
+.finance-table thead th { background: rgb(175 218 200 / .32); color: #255142; }
+.finance-table tbody th { font-weight: 650; }
+.finance-pill { display: inline-block; padding: .17rem .42rem; border-radius: 1rem; background: rgb(194 228 214 / .42); color: #245545; border: 1px solid rgb(54 114 91 / .22); }
+.finance-table [data-format="decimal"] { font-variant-numeric: tabular-nums; }
+.finance-pagination { display: flex; align-items: center; justify-content: flex-end; gap: .6rem; flex-wrap: wrap; margin: .75rem 0 0; font-size: .84rem; }
+@media (max-width: 1060px) {
+  .finance-table, .finance-table tbody { display: block; }
+  .finance-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .finance-table tbody { display: grid; gap: .65rem; }
+  .finance-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem .5rem; padding: .65rem; border: 1px solid rgb(73 122 104 / .23); border-radius: .65rem; }
+  .finance-table tbody th { grid-column: 1/-1; font-size: .9rem; }
+  .finance-table :is(th, td) { border: 0; padding: .2rem; }
+  .finance-table [data-label]::before { content: attr(data-label); display: block; color: #4a675c; font-size: .72rem; font-weight: 640; margin-bottom: .22rem; }
+}

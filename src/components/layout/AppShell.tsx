@@ -25,6 +25,7 @@ import {
   RotateCw,
   Search,
   UserRound,
+  Users,
   X,
   Webhook,
   type LucideIcon,
@@ -85,6 +86,7 @@ type ChangelogEntry = {
 const SESSION_IDLE_TIMEOUT_MS = 30 * 60_000;
 
 interface AppShellProps {
+  financeNav?: boolean;
   activePage: PageId;
   onNavigate: (page: PageId) => void;
   features: Record<string, boolean>;
@@ -208,10 +210,11 @@ const commandEntries: CommandEntry[] = [
   { id: "open-support-hub", label: "Open support", detail: "Find documentation, developer support, status, tickets, and community links.", keywords: ["support", "help center", "tickets", "incidents", "community", "announcements"], group: "Help", icon: LifeBuoy, action: { kind: "navigate", page: "support-hub" } },
 ];
 
-export function AppShell({ activePage, onNavigate, features, children }: AppShellProps) {
+export function AppShell({ activePage, financeNav = false, onNavigate, features, children }: AppShellProps) {
   const { status, user, organization, hasPermission, permissionsLoaded, logout, welcomePending, consumeWelcome } = useAuth();
   const { showToast } = useToast();
   const connected = status === "authenticated";
+  const canViewTeam = connected && permissionsLoaded && hasPermission("organization:read");
   const profileName = user?.displayName || user?.email || "Developer";
   const welcomeName = user?.displayName?.trim().split(/\s+/)[0] || "developer";
   const [sessionRemainingMs, setSessionRemainingMs] = useState<number | null>(null);
@@ -240,7 +243,8 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
   const testContext = hasTestContext && policy?.projectId && policy.environmentId
     ? { projectId: policy.projectId, environmentId: policy.environmentId } : undefined;
   const scopedPages: PageId[] = ["usage", "logs", "debugging", "webhooks", "events", "sandbox", "sandbox-activity", "sandbox-settings", "load-testing"];
-  const needsTestContext = scopedPages.includes(activePage);
+  const readOnlyLineage = activePage === "events" && hasPermission("lineage:read") && !hasPermission("webhook:read");
+  const needsTestContext = scopedPages.includes(activePage) && !readOnlyLineage;
   const canAccessKeys = hasPermission("credential:read") || hasPermission("credential:create");
   const refreshPolicy = () => setPolicyRevision((value) => value + 1);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -926,8 +930,11 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
                   : item)
                 .filter((item) => item.target.kind !== "page" || isFeatureEnabled(features, featureForPage(item.target.page)))
                 .filter((item) => {
+                  if (item.target.kind === "page" && item.target.page === "finance") return financeNav;
+                  if (item.target.kind === "page" && item.target.page === "team") return canViewTeam;
                   if (!connected || !permissionsLoaded || item.target.kind !== "page") return true;
                   const page = item.target.page;
+                  if (page === "events") return hasPermission("lineage:read");
                   const required = page === "api-keys" ? "credential:read"
                           : page === "webhooks" ? "webhook:read"
                             : (page === "usage" || page === "logs") ? "usage:read"
@@ -987,6 +994,7 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
                 <span><strong>{profileName}</strong><small>{user?.email}</small></span>
               </div>
               <button type="button" role="menuitem" onClick={() => { setProfileMenuOpen(false); onNavigate("account-settings"); }}><UserRound size={15} />Account settings</button>
+              {canViewTeam && <button type="button" role="menuitem" onClick={() => { setProfileMenuOpen(false); onNavigate("team"); }}><Users size={15} />Team</button>}
               <button type="button" role="menuitem" onClick={() => { setProfileMenuOpen(false); setShortcutHelpOpen(true); }}><CircleHelp size={15} />Keyboard shortcuts</button>
               <button type="button" role="menuitem" onClick={() => { setProfileMenuOpen(false); setNavigationDrawer("changelog"); }}><FileText size={15} />Changelog</button>
               <button type="button" role="menuitem" className="profile-menu-logout" disabled={!connected} onClick={() => { setProfileMenuOpen(false); void logout(); }}><LogOut size={15} />Log out</button>
