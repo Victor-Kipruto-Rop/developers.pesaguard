@@ -5,7 +5,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight,BookOpen,ChartNoAxesCombined,Check,ChevronRight,ChevronsUpDown,CircleAlert,CircleHelp,Code2,CreditCard,Ellipsis,ExternalLink,FlaskConical,History,KeyRound,LayoutDashboard,Menu,Package,PanelLeftClose,PanelLeftOpen,Radio,Rocket,ScrollText,Search,Settings,Terminal,UsersRound,Webhook,X,Zap } from "lucide-react";
+import { ArrowUpRight,BookOpen,ChartNoAxesCombined,Check,ChevronRight,ChevronsUpDown,CircleAlert,CircleHelp,Code2,CreditCard,Ellipsis,ExternalLink,FlaskConical,History,KeyRound,LayoutDashboard,Menu,Package,PanelLeftClose,PanelLeftOpen,Plug,Radio,Rocket,ScrollText,Search,Settings,Terminal,UsersRound,Webhook,X,Zap } from "lucide-react";
 import Link from "next/link";
 import {usePathname,useRouter,useSearchParams} from "next/navigation";
 import {Suspense,useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
@@ -21,7 +21,7 @@ import { CommandPalette,rememberPage } from "./shell-palette";
 import {intentEvent} from "./use-shell-intent";
 
 const icons:Record<IconName,typeof LayoutDashboard>={
- home:LayoutDashboard,rocket:Rocket,key:KeyRound,webhook:Webhook,terminal:Terminal,box:Package,list:ScrollText,pulse:Zap,chart:ChartNoAxesCombined,error:CircleAlert,
+ home:LayoutDashboard,rocket:Rocket,key:KeyRound,webhook:Webhook,terminal:Terminal,box:Package,plug:Plug,list:ScrollText,pulse:Zap,chart:ChartNoAxesCombined,error:CircleAlert,
  book:BookOpen,code:Code2,spark:History,radio:Radio,users:UsersRound,card:CreditCard,settings:Settings
 };
 const ENV_KEY="developer-reference-environment",COLLAPSE_KEY="pesaguard.preview.sidebar.collapsed";

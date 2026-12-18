@@ -3,7 +3,7 @@ import { resources, type Resource } from "./resources";
 export type Environment = "test" | "live";
 export type Permission = "read" | "manage" | "billing";
 export type Section = "Workspace" | "Build" | "Monitor" | "Resources" | "Manage";
-export type IconName = "home" | "rocket" | "key" | "webhook" | "terminal" | "box" | "list" | "pulse" | "chart" | "error" | "book" | "code" | "spark" | "radio" | "users" | "card" | "settings";
+export type IconName = "home" | "rocket" | "key" | "webhook" | "terminal" | "box" | "plug" | "list" | "pulse" | "chart" | "error" | "book" | "code" | "spark" | "radio" | "users" | "card" | "settings";
 type Entry = { id: string; label: string; href: string; icon: IconName; section: Section; permission: Permission; environments: readonly Environment[]; requiresActive: boolean; badge?: "setup" | "errors"; resource?: Resource };
 const both = ["test", "live"] as const;
 const row = (id: string, label: string, icon: IconName, section: Section, permission: Permission = "read", requiresActive = true, badge?: Entry["badge"], environments: readonly Environment[] = both): Entry =>
@@ -15,6 +15,7 @@ export const NAV = [
   row("api-keys","API keys","key","Build","manage"), row("webhooks","Webhooks","webhook","Build","manage"),
   row("playground","API playground","terminal","Build","manage"),
   row("sdks","SDKs & libraries","box","Build","read",false),
+  row("integrations","Integrations","plug","Build"),
   row("logs","Request logs","list","Monitor"), row("events","Events","pulse","Monitor"),
   row("usage","Usage","chart","Monitor"), row("errors","Errors","error","Monitor","read",true,"errors"),
   external("docs","Documentation","book","documentation"), external("reference","API reference","code","apiReference"),

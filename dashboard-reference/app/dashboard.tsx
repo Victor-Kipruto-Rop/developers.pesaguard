@@ -12,6 +12,7 @@ import { EventsMonitor } from "./events-monitor";
 import { RequestLogs } from "./request-logs";
 import { DeveloperOverview } from "./overview";
 import { useNotification } from "./notifications";
+import { Integrations } from "./integrations";
 import { SdkPage } from "./sdk-page";
 import { Playground } from "./playground";
 import { Webhooks } from "./webhooks";
@@ -105,6 +106,7 @@ function Page(props:Props & {context:Context;page:string;workspace:string;projec
  case "team":return <ScopedTeam context={props.context} manage={props.manage}/>;
  case "billing":return <BillingView key={props.context.workspaceId} id={props.context.workspaceId} workspace={props.workspace} manage={props.context.role==="Owner"&&props.context.permissions.includes("billing")}/>;
  case "settings":return <Suspense fallback={<State kind="loading"/>}><SettingsView context={props.context} setEnvironment={props.setEnvironment} openGoLive={props.openGoLive}/></Suspense>;
+ case "integrations":return <Integrations scope={props.context}/>;
  case "sdks":return <SdkPage env={props.env}/>;
  default:return <State kind="empty" message="This page is not available." />;
  }
