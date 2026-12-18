@@ -1918,3 +1918,16 @@
     transition: none;
   }
 }
+
+.public-home-footer .footer-quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.public-home-footer .footer-quick-links > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
