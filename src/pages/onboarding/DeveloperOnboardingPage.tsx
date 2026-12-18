@@ -1083,7 +1083,7 @@ export function DeveloperOnboardingPage({
   };
 
   return (
-    <main className={`onboarding-page${accountFlow ? ` onboarding-page--account onboarding-page--${step}${step === "auth" ? ` onboarding-page--${authMode}` : ""}` : ""}`}>
+    <main className={`onboarding-page${accountFlow ? ` developer-auth-glass onboarding-page--account onboarding-page--${step}${step === "auth" ? ` onboarding-page--${authMode}` : ""}` : ""}`}>
       {accountFlow ? <DeveloperAuthTopbar /> : <header className="onboarding-topbar">
         <a className="onboarding-brand" href="/" aria-label="PesaGuard developer home">
           <DeveloperBrandMark width="34" height="36" />

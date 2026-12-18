@@ -157,7 +157,7 @@ function AuthFrame({
   footer?: ReactNode;
 }) {
   const authClassName = [
-    "public-auth",
+    "public-auth developer-auth-glass",
     loginLanding && "public-auth--login",
     emailMfa && "public-auth--email-mfa",
     mode === "register" && "public-auth--register",
@@ -811,7 +811,7 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
       footer={view === "enroll-mfa" || view === "locked" ? <a href="/login">Return to sign in</a> : undefined}
     >{form}</AuthFrame>
     {successDialog && (
-      <div className="public-auth-success-overlay">
+      <div className="public-auth-success-overlay developer-auth-glass">
         <section className="public-auth-success-dialog" role="alertdialog" aria-modal="true" aria-labelledby="public-auth-success-title" aria-describedby="public-auth-success-description">
           <span className="public-auth-success-mark" aria-hidden="true"><Check size={48} strokeWidth={4} /></span>
           <h2 id="public-auth-success-title">
