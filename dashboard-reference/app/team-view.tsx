@@ -5,7 +5,7 @@ import * as Tabs from "@radix-ui/react-tabs";
 import { useQuery,useQueryClient } from "@tanstack/react-query";
 import { ArrowDown,ArrowUp,Check,ChevronLeft,ChevronRight,Ellipsis,Info,Minus,Plus,RefreshCw,Search,ShieldCheck } from "lucide-react";
 import { useEffect,useMemo,useRef,useState,type ReactNode } from "react";
-import { assignable,backendRoles,canManageInvite,canManageMember,DAY,envLabel,invitationPolicy,levelFor,permissionGroups,roleDescription,roles,teamSource,
+import { assignable,backendRoles,canManageInvite,canManageMember,DAY,envLabel,hasElevatedAccess,invitationPolicy,levelFor,permissionGroups,roleDescription,roles,teamSource,
  type Audit,type ChangeMember,type Invite,type Person,type Snapshot,type TeamScope } from "../lib/team-workspace";
 import { useNotification } from "./notifications";
 import { AcceptDrawer,Badge,EditAccessDrawer,InvitationDrawer,InviteConfirm,InviteDrawer,MemberConfirm,MemberDrawer,actionLabel,initials,stamp } from "./team-dialogs";
@@ -54,6 +54,7 @@ function memberItems(scope:TeamScope,data:Snapshot,member:Person,more=false){
   rows.push({label:"Change role",action:{kind:"editMember",id:member.id,mode:"role"}},
    {label:"Manage permissions",action:{kind:"editMember",id:member.id,mode:"permissions"}},
    {label:"Manage environment access",action:{kind:"editMember",id:member.id,mode:"access"}});
+  if(hasElevatedAccess(member))rows.push({label:actionLabel("revoke"),action:{kind:"membership",id:member.id,mode:"revoke"}});
   const mode=member.status==="Active"?"suspend":"restore";
   rows.push({label:actionLabel(mode),action:{kind:"membership",id:member.id,mode}},
    {label:"Remove member",action:{kind:"membership",id:member.id,mode:"remove"}});
@@ -234,7 +235,7 @@ export function TeamView({scope}:{scope:TeamScope}){
    signal=>teamSource.changeAccess(scope,member.id,member.revision,role,access,true,signal),"Sample member access updated.")}/>}
   {base&&member&&action?.kind==="membership"&&<MemberConfirm person={member} mode={action.mode} busy={busy} close={close} restore={restore}
    submit={reason=>run(signal=>teamSource.membership(scope,{mode:action.mode,id:member.id,revision:member.revision,reason},true,signal),
-    action.mode==="suspend"?"Sample member access suspended.":action.mode==="restore"?"Sample member access restored.":"Sample member removed. Shared resources were retained.")}/>}
+    action.mode==="revoke"?"Elevated privileges revoked in the sample workspace.":action.mode==="suspend"?"Sample member access suspended.":action.mode==="restore"?"Sample member access restored.":"Sample member removed. Shared resources were retained.")}/>}
   {base&&invitation&&action?.kind==="inviteDetails"&&<InvitationDrawer data={base.data} invite={invitation} close={close} restore={restore}
    menu={invitationItems(scope,base.data,invitation,true).length>0&&<Menu label="More invitation actions" items={invitationItems(scope,base.data,invitation,true)} select={next=>continueWith(next)}/>}
    simulate={invitation.status==="Pending"&&canManageInvite(scope,base.data.actor,invitation)?()=>continueWith({kind:"accept",id:invitation.id}):undefined}/>}

@@ -62,10 +62,15 @@ export type Invite={id:string;workspaceId:string;email:string;role:InviteRole;ac
 export type Audit={id:string;workspaceId:string;actorId:string;actor:string;targetId:string;target:string;action:string;previous:string|null;next:string|null;detail?:string;at:number};
 export type Snapshot={workspaceId:string;actor:Person;projects:Project[];members:Person[];invitations:Invite[];audit:Audit[];now:number};
 export type TeamScope={workspaceId:string;workspaceName:string;defaultProject:Project;actorId:string;manage:boolean};
-export type ChangeMember={mode:"suspend"|"restore"|"remove";id:string;revision:number;reason?:string};
+export type ChangeMember={mode:"suspend"|"restore"|"remove"|"revoke";id:string;revision:number;reason?:string};
 export type InviteDraft={emails:string;role:InviteRole;access:Access;message:string};
 export type Acceptance={authenticated:boolean;emailVerified:boolean;email:string;name:string;decision:"accept"|"decline"};
-type Store={members:Person[];invitations:Invite[];audit:Audit[];projects:Project[];sends:{actor:string;at:number}[]};
+export type AccountAction="delete"|"suspend";
+export const ACCOUNT_DELETION_DELAY=30*DAY;
+export type AccountRequest={id:string;memberId:string;memberName:string;kind:AccountAction;createdAt:number;
+ reviewers:{id:string;name:string;approvedAt:number|null}[]; status:"Pending"|"Declined"|"Cancelled"|"Scheduled"|"Suspended";
+ scheduledAt:number|null;revision:number};
+type Store={personalSuspensions:Set<string>;requests:AccountRequest[];members:Person[];invitations:Invite[];audit:Audit[];projects:Project[];sends:{actor:string;at:number}[]};
 const stores=new Map<string,Store>();
 const ownerId="mem_owner";
 const full=():Access=>({projects:"all",environments:["test","live"],overrides:[]});
@@ -135,7 +140,7 @@ function seed(scope:TeamScope):Store{
   {id:"log_suspended",workspaceId:wid,actorId:ownerId,actor:"Victor Kipruto",targetId:"mem_daniel",target:"Daniel Kimani",action:"Access suspended",previous:"Active",next:"Suspended",at:now-9*DAY},
   {id:"log_sarah_access",workspaceId:wid,actorId:"mem_james",actor:"James Mwangi",targetId:"mem_sarah",target:"Sarah Wanjiku",action:"Live access granted",previous:"Test only",next:"Test & Live",at:now-5*DAY},
  ];
- return {members,invitations,audit,projects,sends:[]};
+ return {personalSuspensions:new Set(),requests:[],members,invitations,audit,projects,sends:[]};
 }
 function state(scope:TeamScope){
  if(!scope.workspaceId||!scope.defaultProject.id)throw Error("Workspace scope is unavailable.");
@@ -144,7 +149,7 @@ function state(scope:TeamScope){
  const next=seed(scope);stores.set(scope.workspaceId,next);return next;
 }
 function actorFor(scope:TeamScope,s:Store){
- const person=s.members.find(m=>m.id===scope.actorId&&m.workspaceId===scope.workspaceId&&m.status==="Active");
+ const person=s.members.find(m=>m.id===scope.actorId&&m.workspaceId===scope.workspaceId&&m.status==="Active"&&!s.personalSuspensions.has(m.id));
  if(!person)throw Error("You don’t have access to this sample workspace.");
  return person;
 }
@@ -174,6 +179,7 @@ export function canManageMember(scope:TeamScope,actor:Person,target:Person){
  return scope.manage&&actor.status==="Active"&&target.status!=="Removed"&&actor.workspaceId===scope.workspaceId&&target.workspaceId===scope.workspaceId&&
   actor.id!==target.id&&target.role!=="Owner"&&(actor.role==="Owner"||actor.role==="Administrator"&&target.role!=="Administrator");
 }
+export const hasElevatedAccess=(m:Person)=>m.role!=="Viewer"||m.access.environments.includes("live")||m.access.overrides.length>0;
 export const canManageInvite=(scope:TeamScope,actor:Person,invite:Invite)=>scope.manage&&actor.status==="Active"&&actor.workspaceId===scope.workspaceId&&invite.workspaceId===scope.workspaceId&&
   (actor.role==="Owner"||actor.role==="Administrator"&&invite.role!=="Administrator");
 function allowedAccess(scope:TeamScope,s:Store,actor:Person,role:InviteRole,access:Access):Access{
@@ -212,6 +218,72 @@ function wait(signal?:AbortSignal){
   if(signal?.aborted)abort();else signal?.addEventListener("abort",abort,{once:true});
  });
 }
+const isVerified=(s:Store,m:Person)=>m.status==="Active"&&m.mfa==="Verified"&&!s.personalSuspensions.has(m.id);
+const reviewersFor=(s:Store,member:Person)=>s.members.filter(m=>m.id!==member.id&&isVerified(s,m));
+function checkAccountAction(s:Store,member:Person){
+ if(!isVerified(s,member))throw Error("An active account with verified MFA is required.");
+ if(member.role==="Owner"&&!s.members.some(m=>m.id!==member.id&&m.role==="Owner"&&isVerified(s,m)))
+  throw Error("Transfer ownership to another active, MFA-verified owner first.");
+}
+export const accountSource={
+ async read(scope:TeamScope){
+  const s=state(scope);
+  const member=s.members.find(m=>m.id===scope.actorId&&m.status!=="Removed");
+  if(!member)throw denied();
+  let blocker:string|null=null;
+  try{checkAccountAction(s,member);}catch(e){blocker=(e as Error).message;}
+  return structuredClone({member,personalSuspended:s.personalSuspensions.has(member.id),blocker,reviewers:reviewersFor(s,member).map(m=>({id:m.id,name:m.name})),
+   requests:s.requests.filter(r=>r.memberId===member.id||isVerified(s,member)&&r.reviewers.some(v=>v.id===member.id)),
+   personas:s.members.filter(m=>m.id.startsWith("mem_")&&m.status!=="Removed").map(m=>({id:m.id,name:m.name,role:m.role}))});
+ },
+ async request(scope:TeamScope,kind:AccountAction,selection:"all"|string[],confirmed:boolean){
+  if(!confirmed||!["delete","suspend"].includes(kind))throw denied();
+  const s=state(scope),member=actorFor(scope,s);
+  checkAccountAction(s,member);
+  if(s.requests.some(r=>r.memberId===member.id&&["Pending","Scheduled"].includes(r.status)))throw Error("Cancel the existing request before starting another.");
+  const eligible=reviewersFor(s,member);
+  const ids=selection==="all"?eligible.map(m=>m.id):[...new Set(selection)];
+  if(!ids.length||ids.some(id=>!eligible.some(m=>m.id===id)))throw Error("Choose at least one eligible reviewer.");
+  const row:AccountRequest={id:id(),memberId:member.id,memberName:member.name,kind,createdAt:Date.now(),reviewers:ids.map(id=>({id,
+   name:eligible.find(m=>m.id===id)!.name,approvedAt:null})),status:"Pending",scheduledAt:null,revision:1};
+  s.requests.push(row);audit(s,scope,member,member,`Account ${kind==="delete"?"deletion":"suspension"} requested`,undefined,"Pending");
+ },
+ async decide(scope:TeamScope,id:string,revision:number,decision:"approve"|"decline"|"cancel"){
+  const s=state(scope),actor=actorFor(scope,s),row=s.requests.find(r=>r.id===id);
+  if(!row||row.revision!==revision)throw Error("This request changed or is unavailable. Refresh and try again.");
+  const target=s.members.find(m=>m.id===row.memberId);
+  if(!target)throw denied();
+  if(decision==="cancel"){
+   if(actor.id!==target.id||!["Pending","Scheduled"].includes(row.status))throw denied();
+   if(row.scheduledAt!==null&&Date.now()>=row.scheduledAt)throw Error("The 30-day cancellation period has ended.");
+   const previous=row.status;row.status="Cancelled";row.revision++;
+   audit(s,scope,actor,target,"Account request cancelled",previous,row.status);return row.status;
+  }
+  const vote=row.reviewers.find(m=>m.id===actor.id);
+  if(!isVerified(s,actor)||actor.id===target.id||!vote||vote.approvedAt!==null||row.status!=="Pending"||
+    (decision!=="approve"&&decision!=="decline"))throw denied();
+  if(decision==="decline"){
+   row.status="Declined";row.revision++;audit(s,scope,actor,target,"Account request declined","Pending","Declined");return row.status;
+  }
+  checkAccountAction(s,target);
+  if(row.reviewers.some(v=>!s.members.some(m=>m.id===v.id&&isVerified(s,m))))
+   throw Error("A reviewer is no longer eligible. Ask the requester to cancel and select reviewers again.");
+  const now=Date.now();
+  vote.approvedAt=now;row.revision++;
+  audit(s,scope,actor,target,"Account request approved",undefined,undefined,undefined,now);
+  if(row.reviewers.every(v=>v.approvedAt!==null)){
+   if(row.kind==="delete"){
+    row.status="Scheduled";row.scheduledAt=now+ACCOUNT_DELETION_DELAY;
+    audit(s,scope,actor,target,"Account deletion scheduled","Pending","Scheduled",undefined,now);
+   }else{
+    s.personalSuspensions.add(target.id);target.revision++;target.accessEpoch++;
+    row.status="Suspended";audit(s,scope,actor,target,"Personal account suspended","Pending","Suspended",undefined,now);
+   }
+  }
+  return row.status;
+ }
+};
+
 // Only an in-memory preview adapter. No requests, auth bypasses, invitation tokens,
 // email delivery, credential revocation, or production membership operations.
 export const teamSource = {
@@ -245,6 +317,15 @@ export const teamSource = {
   if(!confirmed)throw Error("Confirm the membership change before applying it.");
   await wait(signal);const s=state(scope),actor=requireManage(scope,s),row=targetMember(scope,s,actor,input.id,input.revision);
   const prior=row.status, detail=modelNote(input.reason??"");
+  if(input.mode==="revoke"){
+   if(!hasElevatedAccess(row))throw Error("This member already has restricted access.");
+   const previous=`${row.role} · ${accessText(row.access)}`;
+   row.role="Viewer";
+   row.access={...row.access,environments:row.access.environments.filter(e=>e==="test"),overrides:[]};
+   row.revision++;row.accessEpoch++;
+   audit(s,scope,actor,row,"Elevated privileges revoked",previous,`Viewer · ${accessText(row.access)}`,detail||undefined);
+   return;
+  }
   if(input.mode==="suspend"&&prior!=="Active"||input.mode==="restore"&&prior!=="Suspended")throw Error("This membership is not eligible for that action.");
   if(input.mode==="restore")allowedAccess(scope,s,actor,row.role as InviteRole,row.access);
   row.status=input.mode==="suspend"?"Suspended":input.mode==="restore"?"Active":"Removed";

@@ -1,5 +1,6 @@
 "use client";
 import "./settings.css";
+import { AccountLifecycle } from "./account-lifecycle";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowRight, ArrowUpRight, Bell, Building2, Check, ChevronDown, ClipboardList, Code2, Copy, CreditCard, Database, FolderKanban, ImagePlus, Info, Layers, LockKeyhole, MonitorSmartphone, Search, ShieldCheck, SlidersHorizontal, TriangleAlert, UserRound, Users, X } from "lucide-react";
 import Link from "next/link";
@@ -95,6 +96,9 @@ function download(rows:Record<string,unknown>[],kind:string,format:"csv"|"json")
 }
 export function SettingsView({context,setEnvironment,openGoLive}:{context:Context;setEnvironment:(e:Environment)=>void;openGoLive:()=>void}){
  const stored=usePreviewSettings(),router=useRouter(),pathname=usePathname(),query=useSearchParams(),notify=useNotification();
+ const accountScope=useMemo(()=>({workspaceId:context.workspaceId,workspaceName:stored.general.name,
+  defaultProject:{id:defaultProject,name:"Default project"},actorId:context.actorId,manage:context.permissions.includes("manage")}),
+ [context.workspaceId,context.actorId,context.permissions,stored.general.name]);
  const scope:Scope={workspace:context.workspaceId,actor:context.actorId,write:context.permissions.includes("manage")&&context.role==="Owner",env:context.environment};
  const [section,setSection]=useState<Section>("profile"),[search,setSearch]=useState(""),[draft,setDraft]=useState<Editable>(stored),[base,setBase]=useState(stored),[modal,setModal]=useState<Modal|null>(null),[errors,setErrors]=useState<Record<string,string>>({});
  const [busy,setBusy]=useState(false),submitting=useRef(false),trigger=useRef<HTMLElement|null>(null),heading=useRef<HTMLHeadingElement>(null),stableUrl=useRef("");
@@ -218,7 +222,7 @@ export function SettingsView({context,setEnvironment,openGoLive}:{context:Contex
  ["Delete workspace","Deletion must review active integrations, subscriptions, outstanding invoices and retained legal records."]
  ].map(([title,detail])=><div className="st-row st-danger-row" key={title}><TriangleAlert size={18}/><div><strong>{title}</strong><small>{detail}</small></div><button className="secondary" onClick={()=>block(title,detail+" This action is not connected in the preview.")}>View requirements<span className="sr-only"> for {title}</span></button></div>)}
  <div className="st-row"><Users size={18}/><div><strong>Transfer ownership</strong><small>Review the Team permissions workflow. Verified transfer is not enabled in the preview.</small></div><button className="secondary" onClick={()=>select("team")}>Open Team</button></div></Panel>
- <Panel title="Personal account"><p className="st-help">Account deletion is a separate privacy request. It must consider workspace ownership, obligations and retention.</p><ResourceLink className="secondary" resource="support">Privacy request help <ArrowUpRight size={15}/></ResourceLink></Panel></>;break;
+ <AccountLifecycle key={context.workspaceId+":"+context.actorId} base={accountScope}/></>;break;
  default:body=null;
  }
  let dialog:{title:string;description:string;body:ReactNode}|undefined;

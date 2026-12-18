@@ -10,7 +10,7 @@ import { Pairs,time } from "./request-log-detail";
 
 export const stamp=(n:number|null)=>n===null?"—":time(n);
 export const initials=(s:string)=>s.trim().split(/\s+/).slice(0,2).map(w=>w[0]?.toUpperCase()??"").join("");
-export const actionLabel=(mode:ChangeMember["mode"])=>mode==="suspend"?"Suspend access":mode==="restore"?"Restore access":"Remove member";
+export const actionLabel=(mode:ChangeMember["mode"])=>mode==="revoke"?"Revoke elevated privileges":mode==="suspend"?"Suspend access":mode==="restore"?"Restore access":"Remove member";
 export function Badge({children,tone=""}:{children:ReactNode;tone?:string}){return <span className={"pill "+tone}>{children}</span>;}
 export function TeamDialog({title,description,close,restore,children,drawer=true,wide=false,busy=false}:{title:string;description:string;close:()=>void;restore:()=>void;children:ReactNode;drawer?:boolean;wide?:boolean;busy?:boolean}){
  return <Dialog.Root open onOpenChange={open=>{if(!open&&!busy)close();}}><Dialog.Portal><Dialog.Overlay className="overlay"/>
@@ -189,7 +189,7 @@ export function AcceptDrawer({invite,busy,close,restore,submit}:{invite:Invite;b
 export function MemberConfirm({person,mode,busy,close,restore,submit}:{person:Person;mode:ChangeMember["mode"];busy:boolean;close:()=>void;restore:()=>void;
  submit:(reason:string)=>Promise<void>}){
  const [reason,setReason]=useState(""),[error,setError]=useState("");const guard=useRef(false);
- const explanation=mode==="remove"?"Removing this member will revoke their access to this developer workspace. Historical activity and audit records will be retained.":
+ const explanation=mode==="revoke"?"Keeps this member in the workspace as a Viewer. Removes Live access and extra permissions without expanding project access or changing shared API keys.":mode==="remove"?"Removing this member will revoke their access to this developer workspace. Historical activity and audit records will be retained.":
   mode==="suspend"?"Suspension blocks sample workspace access without deleting historical activity or shared resources.":
    "Restoring access revalidates the member’s role, projects and environments against your authority.";
  return <TeamDialog drawer={false} title={actionLabel(mode)+"?"} description={explanation} close={close} restore={restore} busy={busy}>
@@ -199,7 +199,7 @@ export function MemberConfirm({person,mode,busy,close,restore,submit}:{person:Pe
   }}><label>Reason (optional)<textarea maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></label>
    {error&&<p role="alert" className="rl-invalid">{error}</p>}
    <div className="inline team-form-actions"><Dialog.Close className="secondary" disabled={busy}>Cancel</Dialog.Close>
-    <button className={mode==="remove"?"primary team-destructive":"primary"} type="submit" disabled={busy}>{busy?"Applying…":actionLabel(mode)}</button></div>
+    <button className={mode==="remove"||mode==="revoke"?"primary team-destructive":"primary"} type="submit" disabled={busy}>{busy?"Applying…":actionLabel(mode)}</button></div>
   </form>
  </TeamDialog>;
 }

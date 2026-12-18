@@ -25,3 +25,18 @@
 @media(max-width:1100px){.st-layout{grid-template-columns:200px minmax(0,1fr)}}
 @media(max-width:700px){.st-layout,.st-fields,.st-two{grid-template-columns:minmax(0,1fr)}.st-sidebar{position:static}.st-nav{display:none}.st-mobile{display:grid;grid-template-columns:1fr auto;gap:5px;margin-top:8px;font-size:12px;font-weight:650}.st-mobile select{grid-column:1/-1}.st-mobile-results{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;margin-top:7px}.st-drawer{max-height:100dvh;padding:14px}.st-panel{padding:12px}.st-save>div{flex:1 0 100%}.st-drawer button,.st-save button{min-height:39px}}
 @media(prefers-reduced-motion:reduce){.st-drawer,.settings-page *{animation-duration:0.001ms!important;transition-duration:0.001ms!important}}
+
+/* Personal account requests stay separate from workspace actions. */
+.st-account-controls {display:grid;gap:.4rem;margin-block:.8rem 1rem;}
+.st-account-controls label {display:grid;gap:.4rem;font-weight:600;max-width:24rem;}
+.st-account-select {background:var(--surface,#fff);border:1px solid var(--border,#e2e4ee);border-radius:.65rem;color:inherit;padding:.55rem;max-width:100%;}
+.st-account-requests {display:grid;gap:.65rem;margin-top:1rem;}
+.st-account-requests h3 {margin:0;font-size:.94rem;}
+.st-account-request {border:1px solid var(--border,#e2e4ee);border-radius:.7rem;padding:.8rem;min-width:0;overflow-wrap:anywhere;}
+.st-account-request .pill {margin-left:.4rem;}
+.st-account-request ul {margin:.4rem 0 .6rem;padding-left:1.2rem;font-size:.83rem;}
+.st-account-dialog {max-height:calc(100dvh - 2rem);overflow:auto;}
+.st-account-form fieldset {display:grid;gap:.55rem;border:1px solid var(--border,#e2e4ee);border-radius:.6rem;padding:.7rem;margin:0;min-width:0;}
+.st-account-form fieldset label,.st-account-form label.st-account-check {display:flex;align-items:center;gap:.5rem;}
+.st-account-form input[type=radio],.st-account-form input[type=checkbox] {width:1rem;height:1rem;flex:0 0 1rem;accent-color:#4f46e5;margin:0;}
+.st-reviewers {display:grid;gap:.45rem;margin-left:1.5rem;max-height:11rem;overflow:auto;}
