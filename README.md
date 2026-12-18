@@ -74,6 +74,15 @@ with scopes listed on that grant without another application. The existing
 credential API still checks role and environment policy, and the secret is shown
 once. Verify and launch live traffic separately in **Go Live**.
 
+On backends with the scoped issuance policy, the **Add API key** dialog asks
+only for a name, an optional description and permissions. A backend-allowed
+read-only preset is shown when available. The current project and Test or Live
+environment are shown outside the editable fields; expiration is determined by
+backend policy. The server must approve the precise environment and permissions
+on creation. An older API that lacks the policy endpoint keeps the earlier
+expiration and rename controls. An authorization or service error is not
+treated as an invitation to fall back.
+
 To run the browser fixture, build and preview in fixture mode with
 `VITE_API_BASE_URL=http://127.0.0.1:4397`, then run
 `node tests/developer-production.browser.mjs` with Playwright and Chromium

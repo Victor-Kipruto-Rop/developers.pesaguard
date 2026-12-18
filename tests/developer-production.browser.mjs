@@ -37,6 +37,7 @@ try {
       if (url.pathname === "/api/v1/projects") return fulfill({ items: [project] });
       if (url.pathname.endsWith("/environments")) return fulfill(environments);
       if (url.pathname === "/api/v1/scopes") return fulfill([scope, other]);
+      if (url.pathname.endsWith("/api-keys/issuance")) return fulfill(null, 404);
       if (url.pathname === "/api/v1/production-access/requests") {
         const otherGrant = { id: "other", projectId: project.id, environmentId: "other-env", status: "ACTIVE", live: true, expiresAt: new Date(Date.now() + 60_000).toISOString() };
         if (nextStatus === "error") return fulfill(null, 503);
@@ -106,6 +107,7 @@ try {
     await panel.getByRole("button", { name: "Go-Live readiness" }).click();
     await page.getByRole("button", { name: "Open Production API Keys" }).click();
     await panel.getByRole("heading", { name: "Production access active" }).waitFor();
+    await page.getByRole("button", { name: "Use Live for key creation", exact: true }).click();
     await panel.getByRole("button", { name: "Create production key" }).click();
     await dialog.getByRole("textbox", { name: "Key name" }).fill("Blocked after grant change");
     await dialog.getByRole("checkbox", { name: /transactions:read/ }).check();
