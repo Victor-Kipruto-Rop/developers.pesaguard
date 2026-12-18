@@ -1,7 +1,8 @@
 import { DeveloperBrandMark } from "../../components/brand/DeveloperBrandMark";
-import { ActionFeedback } from "../../components/ui/ToastProvider";
+import { ActionFeedback, useToast } from "../../components/ui/ToastProvider";
 import { ValidatedForm } from "../../components/forms/ValidatedForm";
 import { FloatingField } from "../../components/forms/FloatingField";
+import { DeveloperAuthFooter } from "../../components/forms/DeveloperAuthFooter";
 import { DeveloperAuthTopbar } from "../../components/forms/DeveloperAuthTopbar";
 import { getUserMessage } from "../../lib/errors";
 import { toUppercaseOnboardingText } from "../../lib/onboardingText";
@@ -81,6 +82,7 @@ export function DeveloperOnboardingPage({
   nextStep?: "profile" | "organization" | "project" | "environment" | "complete";
   onboardingStatus?: DeveloperOnboardingStatus;
 }) {
+  const { showToast } = useToast();
   const { login, verifyLoginEmailMfa, completeRegistrationVerification, completeRegistrationVerificationByLink, resendLoginEmailMfa, register, reload, status, challenge: authChallenge, organization, user, hasPermission, isAuthenticated, switchWorkspace } = useAuth();
   const [invitationToken] = useState(() => (initialStep === "invitation" || window.location.pathname.replace(/\/$/, "") === "/accept-invitation"
     ? new URLSearchParams(window.location.search).get("token")
@@ -573,6 +575,7 @@ export function DeveloperOnboardingPage({
         setStep("organization");
       } else {
         await login(email.trim(), password);
+        showToast({ kind: "success", title: "Signed in" });
         clearCredentialFields();
         setStep(invitationToken ? "invitation" : "welcome");
       }
@@ -670,6 +673,7 @@ export function DeveloperOnboardingPage({
     setLoginMfaStatus("verifying");
     try {
       await verifyLoginEmailMfa(loginMfaChallenge.challengeId, code);
+      showToast({ kind: "success", title: "Signed in" });
       setLoginMfaStatus("success");
       setLoginMfaChallenge(null);
       setLoginMfaDigits(Array.from({ length: EMAIL_VERIFICATION_CODE_LENGTH }, () => ""));
@@ -690,6 +694,7 @@ export function DeveloperOnboardingPage({
     setError("");
     try {
       const challenge = await resendLoginEmailMfa(loginMfaChallenge.challengeId);
+      showToast({ kind: "info", title: "New sign-in code requested", message: "Check your inbox for the latest code." });
       setLoginMfaChallenge(challenge);
       setLoginMfaDigits(Array.from({ length: EMAIL_VERIFICATION_CODE_LENGTH }, () => ""));
       setLoginMfaStatus("idle");
@@ -807,6 +812,7 @@ export function DeveloperOnboardingPage({
       const result = await authApi.acceptInvitation(invitationToken);
       if (!result.organizationId) throw new Error("The invitation was accepted, but no organization was returned.");
       setInvitationAccepted(true);
+      showToast({ kind: "success", title: "Invitation accepted", message: "Your organization membership is ready." });
       setInvitationOrganizationId(result.organizationId);
       window.history.replaceState(null, "", "/");
       await switchWorkspace(result.organizationId);
@@ -1068,7 +1074,7 @@ export function DeveloperOnboardingPage({
   const activeStage = step === "workspaceReady"
     ? stages.length - 1
     : Math.max(0, wizardStepOrder.indexOf(step as DeveloperOnboardingStep));
-  const accountFlow = step === "auth" || step === "forgot" || step === "reset" || step === "verify" || step === "login-mfa" || step === "locked" || step === "invitation";
+  const accountFlow = step === "auth" || step === "forgot" || step === "reset" || step === "verify" || step === "login-mfa" || step === "locked" || step === "invitation" || step === "mfa-enroll";
   if (status === "checking") {
     return <main className="onboarding-loading" aria-live="polite"><LoaderCircle size={20} aria-hidden="true" /> Checking your secure session…</main>;
   }
@@ -1124,32 +1130,30 @@ export function DeveloperOnboardingPage({
 
           {step === "invitation" && (
             <div className="onboarding-stage">
+              <ActionFeedback kind={error ? "error" : "warning"} message={error || (!invitationToken ? "This invitation link is incomplete. Ask your organization administrator for a new one." : invitationPreview && invitationPreview.status !== "PENDING" ? "This invitation is no longer available." : "")} />
               <span className="onboarding-stage-icon"><Users size={24} /></span>
               <span className="onboarding-step-label">ORGANIZATION INVITATION</span>
               <h2 id="onboarding-title">Join your organization</h2>
               <p>Review the invitation, then sign in or create an account with the invited email address to continue.</p>
-              {!invitationToken && <p className="onboarding-error" role="alert">This invitation link is missing its token. Ask the organization administrator to send a new invitation.</p>}
+              {!invitationToken && <p>Ask your organization administrator for a new invitation link.</p>}
               {invitationPreview && <div className="onboarding-invitation-preview" aria-live="polite">
                 <p><strong>{invitationPreview.organizationName}</strong> invited you as <strong>{invitationPreview.role}</strong>.</p>
                 <p>Invited address: <strong>{invitationPreview.invitedEmailHint}</strong></p>
                 <p>Invited by {invitationPreview.inviterName} · expires {new Date(invitationPreview.expiresAt).toLocaleString()}</p>
-                {invitationPreview.status !== "PENDING" && <p className="onboarding-error" role="alert">This invitation is {invitationPreview.status.toLowerCase()}. Ask an organization administrator for a new invitation.</p>}
+                {invitationPreview.status !== "PENDING" && <p>This invitation is {invitationPreview.status.toLowerCase()}. Ask an organization administrator for a new invitation.</p>}
               </div>}
               {invitationAccepted ? <div className="onboarding-form">
-                <p className="onboarding-success" role="status">Invitation accepted. Your organization membership is ready.</p>
                 {invitationOrganizationId && <button className="onboarding-primary" type="button" disabled={busy} onClick={() => void switchWorkspace(invitationOrganizationId).catch((switchError: unknown) => setError(safeUserErrorMessage(switchError, "Could not open the invited workspace.")))}>
                   {busy ? "Opening workspace…" : "Open invited workspace"}<ArrowRight size={17} />
                 </button>}
-              </div> : invitationDeclined ? <p className="onboarding-success" role="status">You declined this invitation.</p>
+              </div> : invitationDeclined ? <ActionFeedback kind="info" message="You declined this invitation." />
                 : isAuthenticated ? <div className="onboarding-form" aria-busy={busy}>
                   <p>Signed in as <strong>{user?.email}</strong>. The system will verify this account matches the invited address before joining.</p>
-                  <ActionFeedback kind="error" message={error} />
                   <button className="onboarding-primary" type="button" disabled={busy || !invitationToken || invitationPreview?.status !== "PENDING"} onClick={() => void acceptInvitation()}>
                     {busy ? "Accepting invitation…" : "Accept invitation"}{!busy && <ArrowRight size={17} />}
                   </button>
                   <button className="onboarding-secondary" type="button" disabled={busy || !invitationToken || invitationPreview?.status !== "PENDING"} onClick={() => void declineInvitation()}>Decline invitation</button>
                 </div> : <div className="onboarding-form">
-                  <ActionFeedback kind="error" message={error} />
                   <button className="onboarding-primary" type="button" disabled={!invitationToken || invitationPreview?.status !== "PENDING"} onClick={() => { setError(""); setAuthMode("signup"); setStep("auth"); }}>
                     Create account to accept<ArrowRight size={17} />
                   </button>
@@ -1224,20 +1228,24 @@ export function DeveloperOnboardingPage({
                     ))}
                   </div>
                 </fieldset>}
-                {showVerificationInputs && <div className={`onboarding-code-status onboarding-code-status--${verificationStatus}`} aria-live="polite" role={error || verificationStatus === "error" || verificationStatus === "locked" ? "alert" : "status"}>
-                  {verificationStatus === "verifying" && <><LoaderCircle size={15} aria-hidden="true" /> Verifying code…</>}
-                  {verificationStatus === "success" && <><CheckCircle2 size={16} aria-hidden="true" /> Email verified</>}
-                  {verificationStatus === "expired" && <>Code expired. Request a new code to continue.</>}
-                  {verificationStatus === "locked" && <>{error || "Too many attempts. Request a new code to continue."}</>}
-                  {verificationStatus === "error" && <>{error || "Invalid verification code. Check the code and try again."}</>}
-                  {verificationStatus === "sending" && <><LoaderCircle size={15} aria-hidden="true" /> Sending a new code…</>}
-                  {verificationStatus === "sent" && <><CheckCircle2 size={15} aria-hidden="true" /> Code sent. Check your inbox.</>}
-                  {verificationStatus === "idle" && error && <>{error}</>}
+                <ActionFeedback
+                  kind={verificationStatus === "success" ? "success" : verificationStatus === "expired" || verificationStatus === "locked" ? "warning" : error || verificationStatus === "error" ? "error" : "info"}
+                  message={error || ({
+                    success: "Email verified",
+                    expired: "Code expired. Request a new code to continue.",
+                    locked: "Too many attempts. Request a new code to continue.",
+                    error: "Invalid verification code. Check the code and try again.",
+                    sent: "New verification code requested. Check your inbox.",
+                  } as Partial<Record<typeof verificationStatus, string>>)[verificationStatus] || verificationNotice}
+                />
+                {showVerificationInputs && <div id="verification-code-hint" className={`onboarding-code-status onboarding-code-status--${verificationStatus}`}>
+                  {verificationStatus === "verifying" && <span role="status">Verifying code…</span>}
+                  {verificationStatus === "sending" && <span role="status">Requesting a new code…</span>}
                   {verificationStatus === "idle" && !error && <span className="onboarding-code-countdown">
                     {verificationExpiresAt === null
                       ? "Request a verification code to continue."
                       : verificationExpired
-                        ? "Code expired. Request a new code to continue."
+                        ? "Request a fresh verification code to continue."
                         : `Code expires in ${String(Math.floor(verificationSeconds / 60)).padStart(2, "0")}:${String(verificationSeconds % 60).padStart(2, "0")}`}
                   </span>}
                 </div>}
@@ -1384,12 +1392,12 @@ export function DeveloperOnboardingPage({
                   ))}
                 </div>
               </fieldset>
-              <div className={`onboarding-code-status onboarding-code-status--${loginMfaExpired ? "expired" : loginMfaStatus}`} aria-live="polite" role={error || loginMfaStatus === "error" || loginMfaExpired ? "alert" : "status"}>
-                {loginMfaStatus === "verifying" && <><LoaderCircle size={15} aria-hidden="true" /> Verifying sign-in code…</>}
-                {loginMfaExpired && <>Code expired. Request a new code to continue.</>}
-                {loginMfaStatus === "error" && <>{error || "Invalid code. Check the code and try again."}</>}
-                {loginMfaStatus === "idle" && error && <>{error}</>}
-                {loginMfaStatus === "idle" && !error && !loginMfaExpired && <span id="login-mfa-code-hint" className="onboarding-code-countdown">
+              <ActionFeedback kind={loginMfaExpired ? "warning" : "error"} message={loginMfaExpired
+                ? "Code expired. Request a new sign-in code."
+                : error || (loginMfaStatus === "error" ? "Invalid code. Check the code and try again." : "")} />
+              <div id="login-mfa-code-hint" className="onboarding-code-status">
+                {loginMfaStatus === "verifying" && <span role="status">Verifying sign-in code…</span>}
+                {loginMfaStatus === "idle" && !error && !loginMfaExpired && <span className="onboarding-code-countdown">
                   Code expires in {String(Math.floor(loginMfaSeconds / 60)).padStart(2, "0")}:{String(loginMfaSeconds % 60).padStart(2, "0")}
                 </span>}
               </div>
@@ -1455,6 +1463,7 @@ export function DeveloperOnboardingPage({
             <h2 id="onboarding-title">{mfaEnrollmentComplete ? "MFA is enabled" : "Set up an authenticator"}</h2>
             {mfaEnrollmentComplete
               ? <>
+                <ActionFeedback message="Authenticator verified" />
                 <p>Save these recovery codes somewhere private. They will not be shown again. Sign in with your password and emailed verification code to continue.</p>
                 <ul className="security-recovery-code-list">{mfaRecoveryCodes.map((code) => <li key={code}><code>{code}</code></li>)}</ul>
                 <button className="onboarding-secondary" type="button" onClick={() => void copyMfaRecoveryCodes()}>
@@ -1494,7 +1503,8 @@ export function DeveloperOnboardingPage({
             <span className={`onboarding-stage-icon${verificationNotice ? " is-success" : ""}`}>{verificationNotice ? <CheckCircle2 size={23} /> : <LockKeyhole size={23} />}</span>
             <span className="onboarding-step-label">ACCOUNT RECOVERY</span>
             <h2 id="onboarding-title">{verificationNotice ? "Check your inbox" : "Reset your password"}</h2>
-            <p role={verificationNotice ? "status" : undefined}>{verificationNotice || "Enter the email address linked to your account. If it matches, we’ll send a secure, time-limited reset link."}</p>
+            <p>Enter the email address linked to your account. If it matches, we’ll send a secure, time-limited reset link.</p>
+            <ActionFeedback kind="info" message={verificationNotice} />
             <ValidatedForm className="onboarding-form onboarding-email-form" onSubmit={async (event) => {
               event.preventDefault(); setBusy(true); setError("");
               try {
@@ -1516,9 +1526,9 @@ export function DeveloperOnboardingPage({
             <span className="onboarding-step-label">ACCOUNT RECOVERY</span>
             <h2 id="onboarding-title">{resetTokenExpired ? "Reset link expired" : recoveryToken ? "Choose a new password" : "Reset link unavailable"}</h2>
             {(!recoveryToken || resetTokenExpired) && <>
-              <p className="onboarding-error" role="alert">{resetTokenExpired
+              <ActionFeedback kind="warning" message={resetTokenExpired
                 ? "This password reset link is invalid or has expired. Request a new link to continue."
-                : "This password reset link is missing its token. Request a new link to continue."}</p>
+                : "This password reset link is incomplete. Request a new link to continue."} />
               <button className="onboarding-secondary" type="button" onClick={() => { setResetTokenExpired(false); setError(""); setStep("forgot"); }}>Request a new reset link</button>
             </>}
             {recoveryToken && !resetTokenExpired && <ValidatedForm className="onboarding-form" onSubmit={async (event) => {
@@ -1569,6 +1579,7 @@ export function DeveloperOnboardingPage({
             <span className="onboarding-stage-icon"><LockKeyhole size={24} /></span>
             <span className="onboarding-step-label">SIGN IN PAUSED</span>
             <h2 id="onboarding-title">Too many sign-in attempts</h2>
+            <ActionFeedback kind="warning" message="Wait before trying to sign in again." />
             <p>Sign-in attempts are temporarily paused for security. Wait before trying again, or reset your password if you think someone else tried to access the account.</p>
             <button className="onboarding-primary" type="button" onClick={() => { setStep("forgot"); setError(""); }}>Reset password <ArrowRight size={17} /></button>
             <button className="onboarding-secondary" type="button" onClick={() => { setStep("auth"); setAuthMode("signin"); }}>Return to sign in</button>
@@ -1789,7 +1800,7 @@ export function DeveloperOnboardingPage({
           </div>}
         </section>
       </div>
-      <footer className="onboarding-footer"><span className="onboarding-footer-brand">PesaGuard developer platform</span><span aria-hidden="true">•</span><span>Sandbox actions are isolated from production</span><nav aria-label="Legal information"><a href="/terms">Terms</a><a href="/privacy">Privacy</a></nav></footer>
+      {accountFlow ? <DeveloperAuthFooter /> : <footer className="onboarding-footer"><span className="onboarding-footer-brand">PesaGuard developer platform</span><span aria-hidden="true">•</span><span>Sandbox actions are isolated from production</span><nav aria-label="Legal information"><a href="/terms">Terms</a><a href="/privacy">Privacy</a></nav></footer>}
     </main>
   );
 }
