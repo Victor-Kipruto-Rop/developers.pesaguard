@@ -1,3 +1,4 @@
+import { LinkedProviderLogin } from "./LinkedProviderControls";
 import { ActionFeedback, invalidFormToast, useToast, type ToastKind } from "../../components/ui/ToastProvider";
 import { getUserMessage } from "../../lib/errors";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -636,6 +637,7 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
       <button className="public-auth-submit" type="submit" disabled={busy || status === "authenticating" || !identifierIsReady}>
         {busy ? <><LoaderCircle className="public-auth-spinner" size={17} aria-hidden="true" /> Signing in…</> : "Login"}
       </button>
+      <LinkedProviderLogin />
       <p className="public-auth-login-forgot"><a href="/forgot-password">Forgot your password?</a></p>
       <p className="public-auth-switch">Don't have an account yet? <a href="/register">Sign up</a></p>
     </form>;

@@ -1,3 +1,4 @@
+import { LinkedProviderCallback } from "../pages/auth/LinkedProviderControls";
 import { DeveloperContactPage } from "../pages/public/DeveloperContactPage";
 import { useEffect, useRef, useState } from "react";
 import { AppShell } from "../components/layout/AppShell";
@@ -406,6 +407,8 @@ export default function App() {
   if (status === "checking") {
     return <div className="onboarding-loading" aria-live="polite">Checking your secure session…</div>;
   }
+
+  if (resourcePath === "/auth/provider") return <LinkedProviderCallback />;
 
   if (publicRedirect) return <div className="onboarding-loading" aria-live="polite">Opening public PesaGuard resources…</div>;
 

@@ -1,3 +1,4 @@
+import { LinkedProviderSettings } from "../auth/LinkedProviderControls";
 import { ActionFeedback } from "../../components/ui/ToastProvider";
 import { getUserMessage } from "../../lib/errors";
 import { ShieldCheck, TimerReset, UserCircle2 } from "lucide-react";
@@ -444,7 +445,10 @@ export function AccountSettingsPage() {
   const [profileError, setProfileError] = useState<string | null>(null);
   const [usernameLoading, setUsernameLoading] = useState(true);
   const [savedUsername, setSavedUsername] = useState("");
-  const [activeWizard, setActiveWizard] = useState<"details" | "password" | "danger">("details");
+  const [activeWizard, setActiveWizard] = useState<"details" | "password" | "security" | "danger">(() => {
+    const section = new URLSearchParams(window.location.search).get("section");
+    return section === "security" || section === "password" ? section : "details";
+  });
   const usernameValidationError = form.username !== savedUsername
     ? usernameValidationMessage(form.username, form.email)
     : null;
@@ -578,6 +582,9 @@ export function AccountSettingsPage() {
         </button>
         <button type="button" role="tab" aria-selected={activeWizard === "password"} className={activeWizard === "password" ? "is-active" : ""} onClick={() => setActiveWizard("password")}>
           <ShieldCheck size={16} />Password
+        </button>
+        <button type="button" role="tab" aria-selected={activeWizard === "security"} className={activeWizard === "security" ? "is-active" : ""} onClick={() => setActiveWizard("security")}>
+          <ShieldCheck size={16} /> Connected sign-in
         </button>
         <button type="button" role="tab" aria-selected={activeWizard === "danger"} className={activeWizard === "danger" ? "is-active" : ""} onClick={() => setActiveWizard("danger")}>
           <span aria-hidden="true">!</span>Danger zone
@@ -720,6 +727,7 @@ export function AccountSettingsPage() {
         </div>
       </section>}
       {activeWizard === "password" && <PasswordSettingsStep />}
+      {activeWizard === "security" && <LinkedProviderSettings />}
       {activeWizard === "danger" && <DangerZonePage />}
     </div>
   );
