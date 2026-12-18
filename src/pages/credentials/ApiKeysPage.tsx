@@ -69,15 +69,6 @@ interface ApiKey {
   createdAt: string;
 }
 
-interface ApiScope {
-  name: string;
-  description: string;
-  category: string;
-  apiKeyAssignable: boolean;
-  deprecated: boolean;
-  restricted: boolean;
-}
-
 type KeyAction = "rotate" | "revoke";
 const expirationChoices = [
   { label: "30 days", value: "PT720H" },
@@ -116,7 +107,6 @@ export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyI
   const canReadUsage = hasPermission("usage:read");
   const [projects, setProjects] = useState<Project[]>([]);
   const [environments, setEnvironments] = useState<Environment[]>([]);
-  const [scopes, setScopes] = useState<ApiScope[]>([]);
   const [keys, setKeys] = useState<ApiKey[]>([]);
   const [projectId, setProjectId] = useState("");
   const [environmentId, setEnvironmentId] = useState("");
@@ -126,7 +116,6 @@ export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyI
   const [notice, setNotice] = useState("");
   const [name, setName] = useState("");
   const [expiresIn, setExpiresIn] = useState("PT2160H");
-  const [selectedScopes, setSelectedScopes] = useState<string[]>([]);
   const [selectedKey, setSelectedKey] = useState<ApiKey | null>(null);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [createIdempotencyKey, setCreateIdempotencyKey] = useState("");
@@ -162,7 +151,6 @@ export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyI
     if (!isAuthenticated || (!canRead && !canCreate)) {
       setProjects([]);
       setEnvironments([]);
-      setScopes([]);
       setKeys([]);
       setProjectId("");
       setEnvironmentId("");
@@ -171,13 +159,9 @@ export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyI
 
     setLoading(true);
     setError("");
-    Promise.all([
-      apiData<{ items: Project[] }>("/api/v1/projects?page=0&size=100"),
-      apiData<ApiScope[]>("/api/v1/scopes"),
-    ])
-      .then(async ([projectPayload, scopePayload]) => {
+    apiData<{ items: Project[] }>("/api/v1/projects?page=0&size=100")
+      .then(async (projectPayload) => {
         const nextProjects = projectPayload.items;
-        const nextScopes = scopePayload;
         const environmentPayloads = await Promise.all(nextProjects.map((project) =>
           apiData<Environment[]>(
             `/api/v1/projects/${encodeURIComponent(project.id)}/environments`,
@@ -186,14 +170,13 @@ export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyI
         if (!current) return;
         setProjects(nextProjects);
         setEnvironments(nextEnvironments);
-        setScopes(nextScopes);
         const activeProjectId = readActiveProjectId();
         setProjectId((selected) => nextProjects.some((project) => project.id === activeProjectId)
           ? activeProjectId
           : nextProjects.some((project) => project.id === selected) ? selected : nextProjects[0]?.id ?? "");
       })
       .catch((requestError: unknown) => {
-        if (current) setError(getUserMessage(requestError, "Could not load projects and credential scopes."));
+        if (current) setError(getUserMessage(requestError, "Could not load projects and environments."));
       })
       .finally(() => {
         if (current) setLoading(false);
@@ -269,13 +252,6 @@ export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyI
   }, [canRead, environmentId, isAuthenticated, projectId]);
 
   useEffect(() => {
-    if (selectedScopes.length > 0 || scopes.length === 0) return;
-    const firstUsableScope = scopes.find((scope) =>
-      scope.apiKeyAssignable && !scope.deprecated && !scope.restricted);
-    if (firstUsableScope) setSelectedScopes([firstUsableScope.name]);
-  }, [scopes, selectedScopes.length]);
-
-  useEffect(() => {
     if (!createDialogOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !saving) {
@@ -322,17 +298,12 @@ export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyI
       setError("API keys can only be issued for an active environment.");
       return;
     }
-    if (selectedScopes.length === 0) {
-      setError("Select at least one API scope for this key.");
-      return;
-    }
     setSaving(true);
     setError("");
     setNotice("");
     try {
       const body = {
         name: name.trim(),
-        scopes: [...selectedScopes].sort(),
         expiresIn,
       };
       const fingerprint = JSON.stringify([projectId, environmentId, body]);
@@ -574,7 +545,7 @@ export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyI
         <div className="credential-hero-copy">
           <span className="section-eyebrow">CREDENTIAL CONTROL</span>
           <h2>Keys designed for least-privilege access</h2>
-          <p>Bind every key to one environment, grant only the scopes it needs, and rotate or revoke access from this workspace.</p>
+          <p>Bind every key to one environment. Supported read permissions are assigned automatically, and you can rotate or revoke access here.</p>
           <div className="credential-hero-points">
             <span><i />Environment-bound</span>
             <span><i />Scoped permissions</span>
@@ -683,7 +654,7 @@ export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyI
               <div className="panel-heading">
                 <div className="credential-create-heading">
                   <span className="credential-modal-icon"><KeyRound size={18} /></span>
-                  <div><span className="section-eyebrow">ONE-TIME SECRET</span><h2 id="credential-create-title">Create API key</h2><p>Choose an environment and grant only the access this key needs.</p></div>
+                  <div><span className="section-eyebrow">ONE-TIME SECRET</span><h2 id="credential-create-title">Create API key</h2><p>Choose an environment to assign its supported read permissions.</p></div>
                 </div>
                 <button className="credential-modal-close" type="button" aria-label="Close create API key dialog" disabled={saving} onClick={() => { setCreateDialogOpen(false); setError(""); }}><X size={18} /></button>
               </div>
@@ -714,33 +685,11 @@ export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyI
                     </select>
                   </div>
                 </div>
-                <fieldset className="credential-scope-fieldset">
-                  <legend>Allowed API scopes</legend>
-                  <p className="field-help">Only the selected scopes will be attached to this credential.</p>
-                  {scopes.length === 0
-                    ? <p className="credential-empty-scopes">{loading ? "Loading scope catalog…" : "No scopes are available to assign."}</p>
-                    : <div className="credential-scope-list">{scopes.map((scope) => {
-                      const disabled = !scope.apiKeyAssignable || scope.deprecated || scope.restricted;
-                      const unavailableNote = !scope.apiKeyAssignable ? " · Not implemented for API keys" : "";
-                      return (
-                        <label className={`credential-scope${disabled ? " credential-scope--disabled" : ""}`} key={scope.name}>
-                          <input
-                            type="checkbox"
-                            checked={selectedScopes.includes(scope.name)}
-                            disabled={disabled}
-                            onChange={(event) => setSelectedScopes((current) => event.target.checked
-                              ? [...current, scope.name]
-                              : current.filter((item) => item !== scope.name))}
-                          />
-                          <span><strong>{scope.name}</strong><small>{scope.description}{unavailableNote}{scope.deprecated ? " · Deprecated" : scope.restricted ? " · Restricted by policy" : ""}</small></span>
-                        </label>
-                      );
-                    })}</div>}
-                </fieldset>
+                <p className="field-help">This environment assigns the API key its supported read permissions automatically. You can review them after creation.</p>
                 {selectedEnvironment && selectedEnvironment.status !== "ACTIVE" && <p className="field-help">This environment is not active, so key issuance is disabled.</p>}
                 <div className="credential-modal-actions">
                   <button className="button button--secondary" type="button" disabled={saving} onClick={() => { setCreateDialogOpen(false); setError(""); }}>Cancel</button>
-                  <button className="button button--primary" type="submit" disabled={saving || loading || !isAuthenticated || !selectedEnvironment || selectedEnvironment.status !== "ACTIVE" || scopes.length === 0}>
+                  <button className="button button--primary" type="submit" disabled={saving || loading || !isAuthenticated || !selectedEnvironment || selectedEnvironment.status !== "ACTIVE"}>
                     <Plus size={15} />{saving ? "Creating…" : "Create API key"}
                   </button>
                 </div>
