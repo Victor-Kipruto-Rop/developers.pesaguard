@@ -9,3 +9,23 @@
 .webhook-catalog-dialog{color:inherit;width:min(570px,calc(100vw - 24px));max-height:90dvh;overflow:auto;margin:auto}
 .webhook-catalog-dialog::backdrop{background:#10182780}
 .webhook-catalog-dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:.65rem;border:1px solid var(--border,#d6d9de);border-radius:.5rem}
+.webhook-inventory-filters input{min-height:38px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper-raised);color:var(--text);font:13px var(--font-sans);}
+.webhook-table-scroll{overflow-x:auto;max-width:100%}
+.webhook-inventory-table{width:100%;border-collapse:collapse;min-width:690px;font-size:13px;text-align:left}
+.webhook-inventory-table th,.webhook-inventory-table td{padding:11px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+.webhook-inventory-table thead th{color:var(--text-muted);font-size:12px;white-space:nowrap}
+.webhook-inventory-table td code,.webhook-inventory-table th[scope=row] code{overflow-wrap:anywhere}
+.webhook-row-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.managed-webhook-dialog{margin:auto;width:min(560px,calc(100% - 24px))}
+.managed-webhook-dialog::backdrop{background:#10182780}
+.managed-webhook-dialog--drawer{position:fixed;inset:0 0 0 auto;margin:0;height:100%;max-height:100dvh;width:min(100%,520px);max-width:100%;border-radius:14px 0 0 14px;animation:webhook-drawer-enter .18s ease-out}
+.webhook-delivery-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:9px;margin:1rem 0}
+.webhook-delivery-facts dt{font-size:12px;color:var(--text-muted)}
+.webhook-delivery-facts dd{margin:0;overflow-wrap:anywhere}
+@keyframes webhook-drawer-enter{from{transform:translateX(15%);opacity:.6}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.managed-webhook-dialog--drawer{animation:none}}
+.webhook-drawer-form{display:grid;gap:14px}
+.webhook-drawer-section{display:grid;gap:11px;min-width:0;margin:0;padding:10px 12px 12px;border:1px solid var(--line);border-radius:10px}
+.webhook-drawer-section legend{padding:0 5px;font-size:13px;font-weight:600}
+.webhook-drawer-section .webhook-catalog-group{margin:0;padding:7px 9px}
+.webhook-drawer-section input[readonly]{color:var(--text-muted);background:var(--paper)}

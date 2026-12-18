@@ -1,3 +1,4 @@
+import { ManagedWebhookDialog } from "./ManagedWebhookDialog";
 import { WebhookCatalog, isCatalogResponse, type EventType } from "./WebhookCatalog";
 import "./webhook-catalog.css";
 import { ActionFeedback } from "../../components/ui/ToastProvider";
@@ -6,6 +7,7 @@ import { getUserMessage } from "../../lib/errors";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   Activity,
+  BookOpen,
   AlertCircle,
   Check,
   Copy,
@@ -68,6 +70,14 @@ type Delivery = {
 };
 type PageResponse<T> = { items: T[]; totalElements: number };
 type DialogMode = "create" | "secret" | null;
+const ENDPOINT_PAGE_SIZE = 12;
+const validDestination = (value: string) => {
+  try {
+    const target = new URL(value.trim());
+    return target.protocol === "https:" && !!target.hostname && !target.username && !target.password && !target.hash;
+  } catch { return false; }
+};
+
 
 function formatTimestamp(value: string | null | undefined) {
   if (!value) return "—";
@@ -96,7 +106,16 @@ export function WebhooksPage() {
   const [selectedEndpointId, setSelectedEndpointId] = useState("");
   const [catalog, setCatalog] = useState<EventType[]>([]);
   const [catalogUnavailable, setCatalogUnavailable] = useState(false);
-  const [tab, setTab] = useState<"endpoints"|"catalog"|"deliveries">("endpoints");
+  const [tab, setTab] = useState<"endpoints"|"catalog"|"deliveries"|"settings">("endpoints");
+  const [endpointQuery, setEndpointQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [endpointSort, setEndpointSort] = useState<"newest"|"oldest"|"name">("newest");
+  const [endpointPage, setEndpointPage] = useState(1);
+  const [deliveryQuery, setDeliveryQuery] = useState("");
+  const [details, setDetails] = useState<Delivery|null>(null);
+  const [loadedEndpoints, setLoadedEndpoints] = useState(false);
+  const [loadedDeliveries, setLoadedDeliveries] = useState(false);
+  const [subscriptionTotal, setSubscriptionTotal] = useState<number|null>(null);
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
   const [deliveryTotal, setDeliveryTotal] = useState(0);
@@ -108,6 +127,7 @@ export function WebhooksPage() {
   const [created, setCreated] = useState<CreatedEndpoint | null>(null);
   const [endpointName, setEndpointName] = useState("");
   const [url, setUrl] = useState("");
+  const [urlTouched, setUrlTouched] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const [editingEndpointId, setEditingEndpointId] = useState("");
@@ -126,13 +146,31 @@ export function WebhooksPage() {
 
   const selectedEndpoint = endpoints.find((endpoint) => endpoint.id === selectedEndpointId) ?? null;
   const activeEndpoints = endpoints.filter((endpoint) => endpoint.status === "ACTIVE");
-  const activeSubscriptions = subscriptions.filter((subscription) => subscription.status === "ACTIVE").length;
+  const counts = new Map<string, number>();
+  for (const subscription of subscriptions) {
+    if (subscription.status === "ACTIVE") counts.set(subscription.endpointId, (counts.get(subscription.endpointId) ?? 0) + 1);
+  }
+  const deliverySearch = deliveryQuery.trim().toLowerCase();
+  const queryText = endpointQuery.trim().toLowerCase();
+  const endpointResults = endpoints.filter(row => (statusFilter === "ALL" || row.status === statusFilter) &&
+    [row.name, row.url].some(value => value.toLowerCase().includes(queryText))).sort((a,b) =>
+    endpointSort === "name" ? a.name.localeCompare(b.name) :
+      endpointSort === "oldest" ? a.createdAt.localeCompare(b.createdAt) : b.createdAt.localeCompare(a.createdAt));
+  const endpointPageCount = Math.max(1, Math.ceil(endpointResults.length / ENDPOINT_PAGE_SIZE));
+  const currentEndpointPage = Math.min(endpointPage, endpointPageCount);
+  const endpointRows = endpointResults.slice((currentEndpointPage - 1) * ENDPOINT_PAGE_SIZE, currentEndpointPage * ENDPOINT_PAGE_SIZE);
+  const delivered = deliveries.filter(row => row.status === "DELIVERED").length;
+  const categories = new Map<string, EventType[]>();
+  for (const row of catalog) categories.set(row.category,[...(categories.get(row.category)??[]),row]);
+  const completeSubscriptionList = subscriptionTotal !== null && subscriptionTotal === subscriptions.length;
   const failedDeliveries = deliveries.filter((delivery) =>
     delivery.status === "FAILED" || delivery.status === "DEAD_LETTERED").length;
   const filteredDeliveries = deliveries.filter((delivery) => {
     const endpointMatches = deliveryEndpointFilter === "ALL" || delivery.endpointId === deliveryEndpointFilter;
     const statusMatches = deliveryStatusFilter === "ALL" || delivery.status === deliveryStatusFilter;
-    return endpointMatches && statusMatches;
+    const searched = !deliverySearch || [delivery.id, delivery.eventType, endpointNameFor(delivery.endpointId)]
+      .some(value => value.toLowerCase().includes(deliverySearch));
+    return endpointMatches && statusMatches && searched;
   });
 
   useEffect(() => {
@@ -147,13 +185,15 @@ export function WebhooksPage() {
       return;
     }
     const controller = new AbortController();
+    setLoadedEndpoints(false);
+    setLoadedDeliveries(false);
+    setSubscriptionTotal(null);
     setEndpoints([]);
     setCatalog([]);
     setCatalogUnavailable(false);
     setSubscriptions([]);
     setDeliveries([]);
     setDeliveryTotal(0);
-    setSelectedEndpointId("");
     setLoading(true);
     setError("");
     void Promise.allSettled([
@@ -175,6 +215,7 @@ export function WebhooksPage() {
       const failures: string[] = [];
 
       if (endpointResult.status === "fulfilled" && Array.isArray(endpointResult.value)) {
+        setLoadedEndpoints(true);
         setEndpoints(endpointResult.value);
         setSelectedEndpointId((current) =>
           endpointResult.value.some((endpoint) => endpoint.id === current)
@@ -191,6 +232,7 @@ export function WebhooksPage() {
       if (deliveryResult.status === "fulfilled"
         && deliveryResult.value
         && Array.isArray(deliveryResult.value.items)) {
+        setLoadedDeliveries(true);
         setDeliveries(deliveryResult.value.items);
         setDeliveryTotal(deliveryResult.value.totalElements);
       } else {
@@ -214,6 +256,7 @@ export function WebhooksPage() {
 
       if (subscriptionResult.status === "fulfilled" && Array.isArray(subscriptionResult.value.items)) {
         setSubscriptions(subscriptionResult.value.items);
+        setSubscriptionTotal(subscriptionResult.value.totalElements);
       } else {
         failures.push(subscriptionResult.status === "rejected"
           ? getUserMessage(subscriptionResult.reason, "Subscriptions could not be loaded.")
@@ -227,24 +270,10 @@ export function WebhooksPage() {
   }, [isAuthenticated, canRead, projectId, environmentId, deliveryPage, refreshKey]);
 
   useEffect(() => {
-    if (!activeEndpoints.some((endpoint) => endpoint.id === subscriptionEndpointId)) {
+    if (!loading && !activeEndpoints.some((endpoint) => endpoint.id === subscriptionEndpointId)) {
       setSubscriptionEndpointId(activeEndpoints[0]?.id ?? "");
     }
-  }, [activeEndpoints, subscriptionEndpointId]);
-
-  useEffect(() => {
-    if (!dialogMode) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !saving) closeDialog();
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [dialogMode, saving]);
+  }, [activeEndpoints, loading, subscriptionEndpointId]);
 
   function closeDialog() {
     setDialogMode(null);
@@ -254,6 +283,8 @@ export function WebhooksPage() {
 
   async function createEndpoint(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving || !canCreate || !projectId || !environmentId) return;
+    if (!validDestination(url)) { setError("Use an HTTPS URL without credentials or a fragment."); return; }
     setSaving(true);
     setError("");
     setMessage("");
@@ -297,7 +328,8 @@ export function WebhooksPage() {
 
   async function saveEndpoint(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selectedEndpoint) return;
+    if (!selectedEndpoint || !canUpdate || saving) return;
+    if (!validDestination(editUrl)) { setError("Use an HTTPS URL without credentials or a fragment."); return; }
     setSaving(true);
     setError("");
     setMessage("");
@@ -344,7 +376,9 @@ export function WebhooksPage() {
 
   async function createSubscription(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!projectId || !environmentId || !subscriptionEndpointId || !eventType) return;
+    if (!canCreate || saving || !projectId || !environmentId ||
+      !activeEndpoints.some(item => item.id === subscriptionEndpointId) ||
+      !catalog.some(item => item.name === eventType && item.lifecycle === "ACTIVE")) return;
     setSaving(true);
     setError("");
     setMessage("");
@@ -387,6 +421,9 @@ export function WebhooksPage() {
   }
 
   async function replayDelivery(delivery: Delivery) {
+    if (!canUpdate || replayingDeliveryId || delivery.environmentId !== environmentId ||
+      !["FAILED","DEAD_LETTERED"].includes(delivery.status)) return;
+    if (!window.confirm("Replay this delivery to its configured Test endpoint?")) return;
     setError("");
     setMessage("");
     setReplayingDeliveryId(delivery.id);
@@ -395,6 +432,7 @@ export function WebhooksPage() {
         `/api/v1/events/deliveries/${encodeURIComponent(delivery.id)}/replay?environmentId=${encodeURIComponent(delivery.environmentId)}`,
         { method: "POST" },
       );
+      setDetails(null);
       setMessage(`Replay recorded as attempt ${attempt.attempt} (${attempt.status.toLowerCase()}).`);
       setRefreshKey((key) => key + 1);
     } catch (requestError) {
@@ -449,15 +487,17 @@ export function WebhooksPage() {
       <PageHeader
         eyebrow="INTEGRATIONS"
         title="Webhooks"
-        description="Connect event streams to your services and inspect delivery outcomes."
+        description="Receive event notifications in your application and inspect delivery outcomes."
         action={
           <div className="usage-header-actions">
             <button className="button button--secondary" type="button" disabled={loading || !canRead} onClick={() => setRefreshKey((key) => key + 1)}>
               <RefreshCw size={14} />Refresh
             </button>
-            <button className="button button--primary" type="button" disabled={loading || !canRead || !projectId || !environmentId || exportingDeliveries} onClick={() => void exportDeliveryHistory()}>
-              <Download size={14} />{exportingDeliveries ? "Preparing CSV…" : "Export delivery history"}
-            </button>
+            <a className="button button--secondary" href="https://docs.pesaguard.co.ke/api-reference/"><BookOpen size={14} />Documentation</a>
+            {canCreate && <button className="button button--primary" type="button"
+              disabled={!projectId || !environmentId || saving} onClick={() => {
+                setError(""); setEndpointName(""); setUrl(""); setUrlTouched(false); setDialogMode("create");
+              }}><Plus size={15} />Create webhook</button>}
           </div>
         }
       />
@@ -470,24 +510,7 @@ export function WebhooksPage() {
 
       {isAuthenticated && (canRead || canCreate) && (
         <>
-          <div className="webhooks-toolbar">
-            <p className="field-help">Endpoints and delivery history shown here belong to Test.</p>
-            {canCreate && (
-              <button
-                className="button button--primary"
-                type="button"
-                disabled={!projectId || !environmentId || saving}
-                onClick={() => {
-                  setError("");
-                  setEndpointName("");
-                  setUrl("");
-                  setDialogMode("create");
-                }}
-              >
-                <Plus size={15} />Add endpoint
-              </button>
-            )}
-          </div>
+          <p className="field-help">Sandbox (Test) · Endpoints and delivery logs are scoped to this workspace’s managed Test environment.</p>
 
           <ActionFeedback kind="error" message={error} />
           <ActionFeedback kind="success" message={message} />
@@ -497,74 +520,77 @@ export function WebhooksPage() {
               <section className="webhooks-summary-grid" aria-label="Webhook activity summary">
                 <article className="webhooks-summary-card">
                   <span className="webhooks-summary-icon"><Webhook size={17} /></span>
-                  <span><small>Active endpoints</small><strong>{activeEndpoints.length}</strong></span>
+                  <span><small>Total endpoints</small><strong>{loadedEndpoints ? endpoints.filter(row=>row.status!=="DELETED").length : "—"}</strong></span>
                 </article>
                 <article className="webhooks-summary-card">
                   <span className="webhooks-summary-icon"><Zap size={17} /></span>
-                  <span><small>Active subscriptions</small><strong>{activeSubscriptions}</strong></span>
+                  <span><small>Active endpoints</small><strong>{loadedEndpoints ? activeEndpoints.length : "—"}</strong></span>
                 </article>
                 <article className="webhooks-summary-card">
                   <span className="webhooks-summary-icon webhooks-summary-icon--warn"><AlertCircle size={17} /></span>
-                  <span><small>Failed attempts</small><strong>{failedDeliveries}</strong><em>of latest {deliveries.length}</em></span>
+                  <span><small>Failed attempts</small><strong>{loadedDeliveries ? failedDeliveries : "—"}</strong><em>On this page</em></span>
                 </article>
                 <article className="webhooks-summary-card">
                   <span className="webhooks-summary-icon"><Activity size={17} /></span>
-                  <span><small>Total attempts</small><strong>{deliveryTotal}</strong></span>
+                  <span><small>Successful deliveries</small><strong>{loadedDeliveries ? delivered : "—"}</strong><em>On this page</em></span>
                 </article>
               </section>
 
               <div className="webhook-catalog-nav" role="group" aria-label="Webhook views">
-                {([["endpoints","Endpoints"],["catalog","Event catalog"],["deliveries","Delivery logs"]] as const).map(([id,title])=>
+                {([["endpoints","Endpoints"],["catalog","Event catalog"],["deliveries","Delivery logs"],["settings","Settings"]] as const).map(([id,title])=>
                   <button key={id} type="button" className={`button button--${tab===id?"primary":"secondary"}`}
                     aria-pressed={tab===id} onClick={()=>setTab(id)}>{title}</button>)}
               </div>
               {tab==="catalog" && <WebhookCatalog events={catalog} loading={loading} unavailable={catalogUnavailable}
                 retry={()=>setRefreshKey(key=>key+1)}/>}
               {tab==="endpoints" && <>
-              <div className="webhooks-workspace">
-                <section className="panel webhooks-panel webhooks-endpoint-panel">
-                  <div className="webhooks-section-heading">
-                    <div><span className="webhooks-eyebrow">DESTINATIONS</span><h2>Endpoints</h2></div>
-                    <span className="webhooks-count">{endpoints.length}</span>
+                <section className="panel webhooks-panel" aria-labelledby="webhook-endpoints-title">
+                  <div className="webhooks-section-heading"><div><h2 id="webhook-endpoints-title">Endpoints</h2>
+                    <p>Inspect registered destinations or open Settings to manage a specific endpoint.</p></div></div>
+                  <div className="webhooks-delivery-filters webhook-inventory-filters">
+                    <label>Search endpoints<input type="search" value={endpointQuery} onChange={event=>{setEndpointQuery(event.target.value);setEndpointPage(1);}} placeholder="Name or URL"/></label>
+                    <label>Endpoint status<select value={statusFilter} onChange={event=>{setStatusFilter(event.target.value);setEndpointPage(1);}}>
+                      <option value="ALL">All statuses</option><option value="ACTIVE">Active</option><option value="SUSPENDED">Suspended</option><option value="DELETED">Deleted</option>
+                    </select></label>
+                    <label>Sort endpoints<select value={endpointSort} onChange={event=>{setEndpointSort(event.target.value as typeof endpointSort);setEndpointPage(1);}}>
+                      <option value="newest">Newest</option><option value="oldest">Oldest</option><option value="name">Name</option>
+                    </select></label>
                   </div>
-                  {loading && endpoints.length === 0 ? (
-                    <p className="workflow-hint" role="status">Loading endpoints…</p>
-                  ) : endpoints.length === 0 ? (
-                    <div className="webhooks-empty">
-                      <Webhook size={20} />
-                      <strong>No endpoints yet</strong>
-                      <span>Register an HTTPS destination to start receiving events.</span>
-                      {canCreate && <button className="text-button" type="button" onClick={() => setDialogMode("create")}><Plus size={14} />Add endpoint</button>}
-                    </div>
-                  ) : (
-                    <div className="webhooks-endpoint-list">
-                      {endpoints.map((endpoint) => {
-                        const endpointSubscriptions = subscriptions.filter((item) => item.endpointId === endpoint.id);
-                        return (
-                          <button
-                            className={`webhooks-endpoint-card${endpoint.id === selectedEndpointId ? " webhooks-endpoint-card--selected" : ""}`}
-                            type="button"
-                            key={endpoint.id}
-                            aria-pressed={endpoint.id === selectedEndpointId}
-                            onClick={() => {
-                              setSelectedEndpointId(endpoint.id);
-                              setEditingEndpointId("");
-                            }}
-                          >
-                            <span className={`webhooks-endpoint-glyph webhooks-tone--${statusTone(endpoint.status)}`}><Webhook size={16} /></span>
-                            <span className="webhooks-endpoint-copy">
-                              <strong>{endpoint.name}</strong>
-                              <code title={endpoint.url}>{endpoint.url}</code>
-                              <small>{endpointSubscriptions.length} subscription{endpointSubscriptions.length === 1 ? "" : "s"}</small>
-                            </span>
-                            <span className={`webhooks-status webhooks-status--${statusTone(endpoint.status)}`}>{endpoint.status}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+                  {loading ? <p className="workflow-hint" role="status">Loading endpoints…</p> :
+                    !loadedEndpoints ? <p className="workflow-error">The endpoint inventory couldn’t be loaded.</p> :
+                    !endpointRows.length ? <p className="workflow-hint">{endpoints.length ? "No endpoints match these filters." : "No endpoints registered yet."}</p> :
+                    <div className="webhook-table-scroll" role="region" aria-label="Webhook endpoint inventory" tabIndex={0}>
+                      <table className="webhook-inventory-table">
+                        <thead><tr>{["Name","Endpoint URL","Environment","Active subscriptions","Status","Created","Actions"].map(heading=><th key={heading} scope="col">{heading}</th>)}</tr></thead>
+                        <tbody>{endpointRows.map(endpoint=><tr key={endpoint.id}>
+                          <th scope="row">{endpoint.name}</th><td><code>{endpoint.url}</code></td><td>Test</td>
+                          <td>{completeSubscriptionList ? counts.get(endpoint.id)??0 : "—"}</td>
+                          <td><span className={`webhooks-status webhooks-status--${statusTone(endpoint.status)}`}>{endpoint.status}</span></td>
+                          <td>{formatTimestamp(endpoint.createdAt)}</td>
+                          <td><div className="webhook-row-actions">
+                            <button type="button" className="text-button" aria-label={`View details for ${endpoint.name}`}
+                              onClick={()=>{setSelectedEndpointId(endpoint.id);setEditingEndpointId("");setTab("settings");}}>View details</button>
+                            <button type="button" className="text-button" aria-label={`View delivery logs for ${endpoint.name}`}
+                              onClick={()=>{setDeliveryEndpointFilter(endpoint.id);setDeliveryStatusFilter("ALL");setDeliveryQuery("");setTab("deliveries");}}>Delivery logs</button>
+                          </div></td>
+                        </tr>)}</tbody>
+                      </table>
+                    </div>}
+                  {loadedEndpoints && !!endpointResults.length && <div className="webhooks-pagination">
+                    <span>Page {currentEndpointPage} of {endpointPageCount} · {endpointResults.length} endpoints</span>
+                    {endpointPageCount>1 && <div>
+                      <button className="button button--secondary" type="button" disabled={currentEndpointPage<=1} onClick={()=>setEndpointPage(currentEndpointPage-1)}>Previous</button>
+                      <button className="button button--secondary" type="button" disabled={currentEndpointPage>=endpointPageCount} onClick={()=>setEndpointPage(currentEndpointPage+1)}>Next</button>
+                    </div>}
+                  </div>}
                 </section>
-
+              </>}
+              {tab==="settings" && <>
+                <div className="webhooks-toolbar">
+                  <label>Endpoint to configure<select value={selectedEndpointId} onChange={event=>{setSelectedEndpointId(event.target.value);setEditingEndpointId("");}}>
+                    <option value="">Select an endpoint</option>{endpoints.map(endpoint=><option key={endpoint.id} value={endpoint.id}>{endpoint.name}</option>)}
+                  </select></label>
+                </div>
                 <section className="panel webhooks-panel webhooks-detail-panel">
                   {!selectedEndpoint ? (
                     <div className="webhooks-empty webhooks-empty--detail">
@@ -601,7 +627,7 @@ export function WebhooksPage() {
                         <>
                           <div className="webhooks-detail-facts">
                             <span><small>Created</small><strong>{formatTimestamp(selectedEndpoint.createdAt)}</strong></span>
-                            <span><small>Subscriptions</small><strong>{subscriptions.filter((item) => item.endpointId === selectedEndpoint.id).length}</strong></span>
+                            <span><small>Active subscriptions</small><strong>{completeSubscriptionList ? counts.get(selectedEndpoint.id)??0 : "—"}</strong></span>
                             <span><small>Endpoint ID</small><code title={selectedEndpoint.id}>{selectedEndpoint.id}</code></span>
                           </div>
                           <p className="webhooks-security-note"><ShieldCheck size={15} />Signing secrets are only returned when created or rotated.</p>
@@ -645,7 +671,6 @@ export function WebhooksPage() {
                     </>
                   )}
                 </section>
-              </div>
 
               <section className="panel webhooks-panel webhooks-subscriptions-panel">
                 <div className="webhooks-section-heading">
@@ -665,9 +690,11 @@ export function WebhooksPage() {
                       <span>Event type</span>
                       <select required value={eventType} onChange={(event) => setEventType(event.target.value)} disabled={saving || catalog.every((type) => type.lifecycle !== "ACTIVE")}>
                         <option value="">Select an event</option>
-                        {catalog.filter((type) => type.lifecycle === "ACTIVE").map((type) => (
-                          <option key={type.name} value={type.name}>{type.name} · v{type.version}</option>
-                        ))}
+                        {Array.from(categories.entries()).sort(([a],[b])=>a.localeCompare(b)).map(([category,types])=>
+                          <optgroup key={category} label={category.replaceAll("_"," ")}>{types.map(type=>
+                            <option key={type.name} value={type.name} disabled={type.lifecycle!=="ACTIVE"}>
+                              {type.name} · v{type.version}{type.lifecycle!=="ACTIVE" ? ` · ${type.lifecycle.toLowerCase()}` : ""}
+                            </option>)}</optgroup>)}
                       </select>
                     </label>
                     <button className="button button--primary" type="submit" disabled={saving || !projectId || !subscriptionEndpointId || !eventType || activeEndpoints.length === 0}>
@@ -717,9 +744,13 @@ export function WebhooksPage() {
               <section className="panel webhooks-panel webhooks-deliveries-panel">
                 <div className="webhooks-section-heading webhooks-deliveries-heading">
                   <div><span className="webhooks-eyebrow">OBSERVABILITY</span><h2>Delivery attempts</h2><p>System-recorded outcomes. Failed attempts can be replayed when the endpoint and subscription are active.</p></div>
-                  <span className="webhooks-count">{deliveryTotal}</span>
+                  <div className="webhook-row-actions"><span className="webhooks-count">{loadedDeliveries ? deliveryTotal : "—"}</span>
+                    <button type="button" className="button button--secondary" disabled={loading||!loadedDeliveries||exportingDeliveries}
+                      onClick={()=>void exportDeliveryHistory()}><Download size={14}/>{exportingDeliveries?"Preparing CSV…":"Export delivery history"}</button>
+                  </div>
                 </div>
-                <div className="webhooks-delivery-filters">
+                <div className="webhooks-delivery-filters webhook-inventory-filters">
+                  <label>Search deliveries<input type="search" value={deliveryQuery} placeholder="ID, event or endpoint" onChange={event=>setDeliveryQuery(event.target.value)}/></label>
                   <label>
                     <span>Endpoint</span>
                     <select value={deliveryEndpointFilter} onChange={(event) => setDeliveryEndpointFilter(event.target.value)}>
@@ -751,38 +782,17 @@ export function WebhooksPage() {
                     <span>{deliveries.length ? "Change the filters to see other results on this page." : "Delivery results will appear here when subscribed events are emitted."}</span>
                   </div>
                 ) : (
-                  <div className="webhooks-delivery-list">
-                    {filteredDeliveries.map((delivery) => (
-                      <article className="webhooks-delivery-card" key={delivery.id}>
-                        <div className="webhooks-delivery-topline">
-                          <div className="webhooks-delivery-event">
-                            <span className="webhooks-delivery-icon"><Send size={15} /></span>
-                            <span><strong>{delivery.eventType}</strong><small>{formatTimestamp(delivery.createdAt)}</small></span>
-                          </div>
-                          <span className={`webhooks-status webhooks-status--${statusTone(delivery.status)}`}>{delivery.status.replaceAll("_", " ")}</span>
-                        </div>
-                        <div className="webhooks-delivery-meta">
-                          <span><small>Endpoint</small><strong title={delivery.endpointId}>{endpointNameFor(delivery.endpointId)}</strong></span>
-                          <span><small>Attempt</small><strong>#{delivery.attempt}</strong></span>
-                          <span><small>HTTP</small><strong>{delivery.responseCode ?? "—"}</strong></span>
-                          <span><small>Latency</small><strong>{delivery.latencyMs == null ? "—" : `${delivery.latencyMs} ms`}</strong></span>
-                          <span><small>Next retry</small><strong>{formatTimestamp(delivery.nextAttemptAt)}</strong></span>
-                        </div>
-                        {delivery.errorCode && <p className="webhooks-delivery-error"><AlertCircle size={13} />{delivery.errorCode}</p>}
-                        {(delivery.status === "FAILED" || delivery.status === "DEAD_LETTERED") && canUpdate && (
-                          <div className="webhooks-delivery-actions">
-                            <button
-                              className="button button--secondary"
-                              type="button"
-                              disabled={replayingDeliveryId === delivery.id}
-                              onClick={() => void replayDelivery(delivery)}
-                            >
-                              <RotateCw size={14} />{replayingDeliveryId === delivery.id ? "Replaying…" : "Replay delivery"}
-                            </button>
-                          </div>
-                        )}
-                      </article>
-                    ))}
+                  <div className="webhook-table-scroll" role="region" aria-label="Webhook delivery inventory" tabIndex={0}>
+                    <table className="webhook-inventory-table">
+                      <thead><tr>{["Delivery ID","Event","Endpoint","HTTP","Status","Attempt","Latency","Timestamp",""].map(label=><th key={label} scope="col">{label||"Details"}</th>)}</tr></thead>
+                      <tbody>{filteredDeliveries.map(row=><tr key={row.id}>
+                        <th scope="row"><code>{row.id}</code></th><td><code>{row.eventType}</code></td>
+                        <td>{endpointNameFor(row.endpointId)}</td><td>{row.responseCode??"—"}</td>
+                        <td><span className={`webhooks-status webhooks-status--${statusTone(row.status)}`}>{row.status.replaceAll("_"," ")}</span></td>
+                        <td>{row.attempt}</td><td>{row.latencyMs==null?"—":`${row.latencyMs} ms`}</td><td>{formatTimestamp(row.createdAt)}</td>
+                        <td><button type="button" className="text-button" aria-label={`View delivery ${row.id}`} onClick={()=>setDetails(row)}>View details</button></td>
+                      </tr>)}</tbody>
+                    </table>
                   </div>
                 )}
                 <div className="webhooks-pagination">
@@ -798,19 +808,33 @@ export function WebhooksPage() {
         </>
       )}
 
+      {details && <ManagedWebhookDialog titleId="webhook-delivery-detail" locked={!!replayingDeliveryId} onClose={()=>setDetails(null)}>
+        <div className="webhooks-dialog-heading">
+          <h2 id="webhook-delivery-detail">Delivery details</h2>
+          <button type="button" className="webhooks-dialog-close" aria-label="Close delivery details" disabled={!!replayingDeliveryId} onClick={()=>setDetails(null)}><X size={18}/></button>
+        </div>
+        <dl className="webhook-delivery-facts">
+          {[
+            ["Delivery ID",details.id],["Event",details.eventType],["Endpoint",endpointNameFor(details.endpointId)],
+            ["Environment","Test"],["Status",details.status.replaceAll("_"," ")],["HTTP status",details.responseCode??"—"],
+            ["Attempt",details.attempt],["Response time",details.latencyMs===null?"—":`${details.latencyMs} ms`],
+            ["Timestamp",formatTimestamp(details.createdAt)],["Next retry",formatTimestamp(details.nextAttemptAt)],
+            ["Failure code",details.errorCode??"—"],
+          ].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+        </dl>
+        <p className="field-help">Request bodies, response bodies, credentials, and signing secrets are not shown in delivery history.</p>
+        {error&&<p className="workflow-error" role="alert">{error}</p>}
+        {canUpdate && ["FAILED","DEAD_LETTERED"].includes(details.status) && details.environmentId===environmentId &&
+          <button className="button button--secondary" type="button" disabled={!!replayingDeliveryId}
+            onClick={()=>void replayDelivery(details)}><RotateCw size={14}/>{replayingDeliveryId?"Replaying…":"Replay delivery"}</button>}
+      </ManagedWebhookDialog>}
+
       {dialogMode && (
-        <div
-          className="webhooks-dialog-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !saving) closeDialog();
-          }}
-        >
-          <section className="webhooks-dialog" role="dialog" aria-modal="true" aria-labelledby="webhooks-dialog-title">
+        <ManagedWebhookDialog titleId="webhooks-dialog-title" drawer={dialogMode==="create"} locked={saving} onClose={closeDialog}>
             <div className="webhooks-dialog-heading">
               <div>
                 <span className="webhooks-eyebrow">{dialogMode === "secret" ? "SAVE THIS CREDENTIAL" : "NEW DESTINATION"}</span>
-                <h2 id="webhooks-dialog-title">{dialogMode === "secret" ? "Signing secret" : "Add webhook endpoint"}</h2>
+                <h2 id="webhooks-dialog-title">{dialogMode === "secret" ? "Signing secret" : "Create webhook"}</h2>
                 <p>{dialogMode === "secret"
                   ? "This secret is shown once. Copy it now and store it in your secret manager."
                   : "Register an HTTPS endpoint to receive signed event notifications."}</p>
@@ -818,21 +842,49 @@ export function WebhooksPage() {
               <button className="webhooks-dialog-close" type="button" aria-label="Close dialog" disabled={saving} onClick={closeDialog}><X size={18} /></button>
             </div>
 
+            {error&&<p className="workflow-error" role="alert">{error}</p>}
             {dialogMode === "create" ? (
-              <ValidatedForm className="webhooks-create-form" onSubmit={(event) => void createEndpoint(event)}>
-                <label>
-                  <span>Endpoint name</span>
-                  <input required maxLength={120} value={endpointName} onChange={(event) => setEndpointName(event.target.value)} placeholder="Production notifications" disabled={saving} />
-                </label>
-                <label>
-                  <span>HTTPS destination URL</span>
-                  <input type="url" required maxLength={2048} value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://example.com/webhooks/pesaguard" disabled={saving} />
-                  <small>Public HTTPS targets only. Redirects are not followed during delivery.</small>
-                </label>
-                <div className="webhooks-dialog-security"><ShieldCheck size={16} /><span>Requests include a signature header. Keep your signing secret private.</span></div>
+              <ValidatedForm className="webhooks-create-form webhook-drawer-form" onSubmit={(event) => void createEndpoint(event)}>
+                <fieldset className="webhook-drawer-section">
+                  <legend>Endpoint configuration</legend>
+                  <label>
+                    <span>Endpoint name</span>
+                    <input autoFocus required maxLength={120} value={endpointName} onChange={(event) => setEndpointName(event.target.value)} placeholder="Reconciliation notifications" disabled={saving} />
+                  </label>
+                  <label>
+                    <span id="webhook-destination-label">HTTPS destination URL</span>
+                    <input aria-labelledby="webhook-destination-label" type="url" required maxLength={2048} value={url} onChange={(event) => setUrl(event.target.value)}
+                      onBlur={()=>setUrlTouched(true)} aria-invalid={urlTouched && !!url && !validDestination(url) ? true : undefined}
+                      aria-describedby="webhook-destination-help" placeholder="https://example.com/webhooks/pesaguard" disabled={saving} />
+                    <small id="webhook-destination-help">{urlTouched && !!url && !validDestination(url)
+                      ? "Enter a valid HTTPS URL without credentials or a fragment."
+                      : "Public HTTPS targets only. Redirects are not followed during delivery."}</small>
+                  </label>
+                  <label>
+                    <span id="webhook-environment-label">Environment</span>
+                    <input aria-labelledby="webhook-environment-label" value="Sandbox (Test)" readOnly aria-describedby="webhook-environment-help"/>
+                    <small id="webhook-environment-help">This drawer uses your workspace’s managed Test environment. It cannot create a Production endpoint.</small>
+                  </label>
+                </fieldset>
+                <fieldset className="webhook-drawer-section">
+                  <legend>Event subscriptions</legend>
+                  <p className="field-help">Save the endpoint first, then manage subscriptions in Settings. Registered definitions below are not a guarantee of outbound delivery.</p>
+                  {loading ? <p className="field-help" role="status">Loading registry categories…</p> : catalogUnavailable ?
+                    <p className="field-help">The event registry is unavailable. You can still register a destination.</p> :
+                    Array.from(categories.entries()).sort(([a],[b])=>a.localeCompare(b)).map(([category,types])=>
+                      <details className="webhook-catalog-group" key={category}>
+                        <summary>{category.replaceAll("_"," ")} <span className="field-help">({types.length})</span></summary>
+                        <ul>{types.map(type=><li key={`${type.name}:${type.version}`}>
+                          <code>{type.name}</code> <span className="field-help">v{type.version} · {type.lifecycle.toLowerCase()}</span>
+                        </li>)}</ul>
+                      </details>)}
+                </fieldset>
+                <div className="webhooks-dialog-security"><ShieldCheck size={16}/><span>Signing is enabled by the Developer API. The signing secret is shown once after creation.</span></div>
                 <div className="webhooks-dialog-actions">
                   <button className="button button--secondary" type="button" disabled={saving} onClick={closeDialog}>Cancel</button>
-                  <button className="button button--primary" type="submit" disabled={saving || !projectId}>{saving ? "Registering…" : "Register endpoint"}</button>
+                  <button className="button button--primary" type="submit" disabled={saving || !projectId || !environmentId || !endpointName.trim() || !validDestination(url)}>
+                    {saving ? "Registering…" : "Create webhook"}
+                  </button>
                 </div>
               </ValidatedForm>
             ) : (
@@ -845,12 +897,15 @@ export function WebhooksPage() {
                 <p>This value will not be available after closing this dialog.</p>
                 <div className="webhooks-dialog-actions">
                   <button className="button button--secondary" type="button" onClick={() => void copySecret()}>{copied ? <Check size={14} /> : <Copy size={14} />}{copied ? "Copied" : "Copy secret"}</button>
-                  <button className="button button--primary" type="button" onClick={closeDialog}>I’ve saved it</button>
+                  <button className="button button--primary" type="button" onClick={()=>{
+                    const id=created?.endpoint.id;
+                    closeDialog();
+                    if(id){setSelectedEndpointId(id);setSubscriptionEndpointId(id);setTab("settings");}
+                  }}>I’ve saved it</button>
                 </div>
               </div>
             )}
-          </section>
-        </div>
+        </ManagedWebhookDialog>
       )}
     </>
   );

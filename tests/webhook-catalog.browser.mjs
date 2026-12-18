@@ -17,7 +17,7 @@ const future = new Date(Date.now() + 3_600_000).toISOString();
 const session = { user, organization, accessToken: "fixture-access", tokenType: "Bearer",
   expiresAt: future, refreshToken: "fixture-refresh", refreshTokenExpiresAt: future };
 const authorities = ["project:read", "project:create", "environment:read", "credential:read", "credential:create",
-  "usage:read", "webhook:read", "audit:read", "production:view"];
+  "usage:read", "webhook:read", "webhook:create", "audit:read", "production:view"];
 const project = { id: "fixture-project", name: "Payments connector", status: "ACTIVE" };
 const environments = [
   { id: "fixture-sandbox", projectId: project.id, name: "Sandbox", type: "SANDBOX", status: "ACTIVE" },
@@ -32,6 +32,15 @@ try {
     const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
     const requests = [];
     let unavailable = false;
+    const endpoints = Array.from({length:13}, (_, index)=>({
+      id:`fixture-endpoint-${index+1}`, name:`Fixture endpoint ${index+1}`, url:`https://example.invalid/hooks/${index+1}`,
+      projectId:project.id, environmentId:environments[0].id, status:index===12?"SUSPENDED":"ACTIVE",
+      createdAt:new Date(Date.UTC(2026,11,index+1)).toISOString(),
+    }));
+    const recorded = {id:"fixture-attempt-1",eventId:"fixture-event-1",eventType:"fixture.platform.ready",
+      subscriptionId:"fixture-subscription-1",environmentId:environments[0].id,endpointId:endpoints[0].id,attempt:1,
+      status:"DELIVERED",responseCode:204,errorCode:null,latencyMs:31,nextAttemptAt:null,createdAt:"2026-12-18T12:00:00Z"};
+    let createdRequest;
     await context.route("**/*", async (route) => {
       const req = route.request();
       const url = new URL(req.url());
@@ -56,14 +65,22 @@ try {
           ? route.fulfill({ headers, status: 403, json: { error: { code: "FORBIDDEN" } } })
           : route.fulfill({ headers, json: { data: usage } });
       }
-      if (url.pathname === "/api/v1/webhooks/endpoints") return route.fulfill({ headers, json: { data: [] } });
+      if (url.pathname === "/api/v1/webhooks/endpoints") {
+        if (req.method()==="POST") {
+          createdRequest=req.postDataJSON();
+          const saved={...createdRequest,id:"fixture-new-endpoint",status:"ACTIVE",createdAt:"2026-12-20T12:00:00Z"};
+          endpoints.push(saved);
+          return route.fulfill({headers,json:{data:{endpoint:saved,signingSecret:"fixture-single-display-secret"}}});
+        }
+        return route.fulfill({headers,json:{data:endpoints}});
+      }
       if (url.pathname === "/api/v1/events/catalog") return route.fulfill({ headers, json: { data: [
         { name:"fixture.platform.ready", description:"Synthetic platform event", category:"PLATFORM", version:2, schema:'{"type":"object"}', lifecycle:"ACTIVE" },
         { name:"fixture.notification.sent", description:"Synthetic notification event", category:"NOTIFICATIONS", version:1, lifecycle:"DEPRECATED" },
       ] } });
       if (url.pathname === "/api/v1/events/deliveries") {
         return route.fulfill({ headers, json: { data: unavailable
-          ? { items: [], totalElements: 0 } : {items:[],totalElements:0} } });
+          ? { items: [], totalElements: 0 } : {items:[recorded],totalElements:1} } });
       }
       return route.fulfill({ headers, json: { data: { items: [], totalElements: 0, unreadCount: 0 } } });
     });
@@ -77,6 +94,35 @@ try {
     await page.getByRole("heading", { name: organization.name }).waitFor();
     if (width < 851) await page.getByRole("button", { name: "Open navigation" }).click();
     await page.getByRole("navigation",{name:"Main navigation"}).getByRole("button",{name:"Webhooks",exact:true}).click();
+    const inventory=page.getByRole("region",{name:"Webhook endpoint inventory"});
+    await inventory.waitFor();
+    assert.equal(await inventory.getByRole("row").count(),13);
+    await page.getByRole("button",{name:"Next",exact:true}).click();
+    await inventory.getByText("Fixture endpoint 1",{exact:true}).waitFor();
+    await page.getByLabel("Endpoint status").selectOption("SUSPENDED");
+    assert.equal(await inventory.getByRole("row").count(),2);
+    await inventory.getByText("Fixture endpoint 13",{exact:true}).waitFor();
+    await page.getByLabel("Endpoint status").selectOption("ALL");
+    await page.getByLabel("Search endpoints").fill("fixture endpoint 7");
+    assert.equal(await inventory.getByRole("row").count(),2);
+    await inventory.getByRole("button",{name:"View details for Fixture endpoint 7",exact:true}).click();
+    await page.getByRole("heading",{name:"Fixture endpoint 7",exact:true}).waitFor();
+    await page.getByRole("button",{name:"Create webhook",exact:true}).click();
+    const drawer=page.getByRole("dialog",{name:"Create webhook"});
+    await drawer.getByText("Endpoint configuration",{exact:true}).waitFor();
+    await drawer.getByText("Event subscriptions",{exact:true}).waitFor();
+    assert.equal(await drawer.getByLabel("Environment",{exact:true}).inputValue(),"Sandbox (Test)");
+    await drawer.getByLabel("Endpoint name").fill("New fixture destination");
+    await drawer.getByLabel("HTTPS destination URL").fill("http://example.invalid/new");
+    assert(await drawer.getByRole("button",{name:"Create webhook",exact:true}).isDisabled());
+    await drawer.getByLabel("HTTPS destination URL").fill("https://example.invalid/new");
+    await drawer.getByRole("button",{name:"Create webhook",exact:true}).click();
+    const key=page.getByRole("dialog",{name:"Signing secret"});
+    await key.getByText("fixture-single-display-secret",{exact:true}).waitFor();
+    assert.deepEqual(createdRequest,{projectId:project.id,environmentId:environments[0].id,name:"New fixture destination",url:"https://example.invalid/new"});
+    await key.getByRole("button",{name:"I’ve saved it",exact:true}).click();
+    await page.getByRole("heading",{name:"New fixture destination",exact:true}).waitFor();
+    assert.equal(await page.getByText("fixture-single-display-secret",{exact:true}).count(),0);
     await page.getByRole("button",{name:"Event catalog",exact:true}).click();
     const catalog=page.getByRole("region",{name:"Event catalog"});
     await catalog.getByText("2 events found",{exact:true}).waitFor();
@@ -89,10 +135,17 @@ try {
     await modal.waitFor({state:"hidden"});
     await page.getByRole("button",{name:"Delivery logs",exact:true}).click();
     await page.getByRole("heading",{name:"Delivery attempts",exact:true}).waitFor();
+    await page.getByLabel("Search deliveries").fill("fixture-attempt-1");
+    await page.getByRole("button",{name:"View delivery fixture-attempt-1",exact:true}).click();
+    const delivery=page.getByRole("dialog",{name:"Delivery details",exact:true});
+    await delivery.getByText("204",{exact:true}).waitFor();
+    await delivery.getByText("31 ms",{exact:true}).waitFor();
+    await page.keyboard.press("Escape");
+    await delivery.waitFor({state:"hidden"});
     assert(requests.some(r=>r.path==="/api/v1/events/catalog"));
-    assert(requests.filter(r=>r.path==="/api/v1/webhooks/endpoints").every(r=>r.parameters.environmentId===environments[0].id));
-    assert(requests.every(r=>r.method==="GET"||r.path==="/api/v1/auth/login"));
-    console.log(`PASS ${width}px: grouped API event catalog, search, supplied schema, independent delivery view, managed Test scope`);
+    assert(requests.filter(r=>r.method==="GET"&&r.path==="/api/v1/webhooks/endpoints").every(r=>r.parameters.environmentId===environments[0].id));
+    assert(requests.every(r=>r.method==="GET"||r.path==="/api/v1/auth/login"||r.path==="/api/v1/webhooks/endpoints"));
+    console.log(`PASS ${width}px: endpoint pagination/filters, scoped create drawer and one-time secret, event catalog, safe delivery details`);
     await context.close();
   }
 } finally {
