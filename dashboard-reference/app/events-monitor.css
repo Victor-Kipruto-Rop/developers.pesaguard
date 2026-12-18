@@ -1,0 +1,55 @@
+.ev-page .rl-heading>.page-heading{max-width:670px}
+.ev-page .rl-heading p{max-width:62ch}
+.ev-page :is(button,input,select){scroll-margin-top:84px}
+.ev-summary-note{margin:-7px 1px 0;font-size:11px}
+.keys-table.ev-table :is(th,td):nth-child(1){width:27%}
+.keys-table.ev-table :is(th,td):nth-child(2){width:15%}
+.keys-table.ev-table :is(th,td):nth-child(3){width:11%}
+.keys-table.ev-table :is(th,td):nth-child(4){width:16%}
+.keys-table.ev-table :is(th,td):nth-child(5){width:13%}
+.ev-table{min-width:900px}
+.ev-event-title{display:inline-flex;align-items:center;gap:7px}
+.ev-event-title svg{flex:none;color:var(--primary)}
+.ev-neutral{color:var(--nav);background:var(--subtle)}
+.ev-series-total{background:var(--primary)}
+.ev-series-delivered{background:#229760}
+.ev-series-pending{background:#CE8008}
+.ev-series-failed{background:#DC2626}
+.ev-series-notSubscribed{background:#CBD5E1}
+.ev-stack:not(.is-empty){border-top:2px solid var(--primary)}
+.ev-filter-field{display:grid;gap:4px;color:var(--muted);font-size:11px;font-weight:600;min-width:0}
+.ev-type-trigger{justify-content:space-between;padding:0 9px;min-height:36px;width:100%;font-size:12px;font-weight:400;border-radius:8px}
+.ev-type-menu{width:min(325px,calc(100vw - 20px));z-index:36;padding:7px;max-height:var(--radix-dropdown-menu-content-available-height);overflow:auto}
+.ev-type-menu .rl-search{width:100%;margin-bottom:5px}
+.ev-type-list{max-height:300px;overflow:auto}
+.ev-type-list [role=group]>[data-radix-collection-item]{line-height:1.2}
+.ev-type-list [role=group]>div:not([role]){color:var(--muted);font-size:11px;padding:7px 8px 3px;font-weight:600}
+.ev-type-list .key-action-item{font-size:11px;min-height:33px;overflow-wrap:anywhere}
+.ev-checkbox{width:16px;height:16px;border:1px solid var(--border);border-radius:4px;display:grid;place-items:center;flex:none;color:var(--primary)}
+.ev-drawer{width:min(100%,704px)}
+.ev-drawer .rl-detail-header h2{overflow-wrap:anywhere}
+.ev-json-light .rl-code{background:var(--bg);color:var(--text);border:1px solid var(--border)}
+.ev-json-light .json-key{color:var(--soft-text)}.ev-json-light .json-string{color:#166534}.ev-json-light .json-value{color:#92400E}
+.ev-json-light>p{margin:7px 0;font-size:12px}
+.ev-copy-line{display:grid;grid-template-columns:minmax(64px,.45fr) minmax(0,1fr) auto;gap:8px;align-items:center;border-bottom:1px solid var(--border);font-size:12px}
+.ev-copy-line>span{color:var(--muted)}
+.ev-copy-line code{overflow-wrap:anywhere}
+.ev-copy-line button{width:34px;min-height:36px}
+.ev-delivery-scroll{margin:9px 0}
+.ev-delivery-table{min-width:810px;font-size:12px}
+.ev-delivery-table th,.ev-delivery-table td{white-space:nowrap}
+.ev-delivery-table td small{display:block;color:var(--muted);font-size:10px}
+.ev-delivery-detail{margin:12px 0 4px;border:1px solid var(--border);border-radius:8px;padding:10px}
+.ev-delivery-detail summary{cursor:pointer;font-weight:600}
+.ev-delivery-detail .rl-disclosure{margin-top:7px}
+.ev-related{list-style:none;margin:10px 0;padding:0;display:grid;gap:5px}
+.ev-related button{width:100%;text-align:left;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:6px;padding:8px;border:1px solid var(--border);border-radius:7px}
+.ev-related button:hover{background:var(--bg)}
+.ev-related code,.ev-related small{overflow-wrap:anywhere}
+.ev-related small{display:block;color:var(--muted);margin-top:4px}
+.ev-check,.form .ev-check{display:flex;gap:6px;align-items:center;justify-content:flex-start;font-size:12px}
+.ev-check input,.form .ev-check input{width:16px;height:16px;min-height:0;accent-color:var(--primary)}
+.ev-confirm fieldset{border:1px solid var(--border);padding:7px 10px;border-radius:8px}
+.ev-confirm legend{color:var(--muted);font-size:12px;padding:0 4px}
+.ev-confirm fieldset label{min-height:32px}
+@media(max-width:650px){.ev-type-trigger{min-height:44px}.ev-copy-line button{min-height:44px}.ev-drawer .rl-timeline code{white-space:normal}.ev-drawer .rl-detail-header h2{font-size:13px}.ev-confirm .rl-pairs:first-of-type>div{grid-template-columns:95px minmax(0,1fr)}}

@@ -39,16 +39,16 @@ export function LogMenu({row,onSelect,onEvents,more=false}:{row:Log;onSelect:(el
    <Dropdown.Item className="key-action-item" onSelect={()=>{moved.current=!more;onEvents(trigger.current??undefined);}}><History size={15}/> View related events</Dropdown.Item>
   </Dropdown.Content></Dropdown.Portal></Dropdown.Root>;
 }
-function Pairs({items}:{items:Record<string,string|number>}){
+export function Pairs({items}:{items:Record<string,string|number>}){
  return Object.keys(items).length?<dl className="rl-pairs">{Object.entries(items).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>:<p className="muted">None recorded.</p>;
 }
 function Section({title,children,open=true}:{title:string;children:ReactNode;open?:boolean}){
  return <details open={open} className="rl-disclosure"><summary>{title}<ChevronDown size={15}/></summary><div>{children}</div></details>;
 }
 const highlight=/("(?:\\.|[^"\\])*"\s*:|"(?:\\.|[^"\\])*"|\b(?:true|false|null)\b|-?\b\d+(?:\.\d+)?)/g;
-function JsonBody({body,empty}:{body:unknown;empty:string}){
+export function JsonBody({body,empty,light=false,filename}:{body:unknown;empty:string;light?:boolean;filename?:string}){
  const [expanded,expand]=useState(true),[raw,setRaw]=useState(false),[pretty,setPretty]=useState(true),[query,setQuery]=useState("");
- const copy=useLogCopy();
+ const copy=useLogCopy(),notify=useNotification();
  if(body===undefined)return <p className="muted">{empty}</p>;
  const formatted=JSON.stringify(body,null,pretty&&!raw?2:0);
  const parts=raw?[formatted]:formatted.split(highlight);
@@ -60,13 +60,18 @@ function JsonBody({body,empty}:{body:unknown;empty:string}){
   while((index=lower.indexOf(needle,start))!==-1){out.push(value.slice(start,index),<mark key={index}>{value.slice(index,index+needle.length)}</mark>);start=index+needle.length;}
   return [...out,value.slice(start)];
  }
- return <div className="rl-json">
+ return <div className={light?"rl-json ev-json-light":"rl-json"}>
   <div className="rl-json-buttons">
    <button type="button" className="secondary" aria-expanded={expanded} onClick={()=>expand(!expanded)}>{expanded?"Collapse JSON":"Expand JSON"}</button>
    <button type="button" className="secondary" aria-pressed={raw} onClick={()=>setRaw(!raw)}>{raw?"Formatted view":"Raw view"}</button>
    <button type="button" className="secondary" aria-pressed={pretty&&!raw} disabled={raw} onClick={()=>setPretty(!pretty)}>Pretty print</button>
    <button type="button" className="secondary" onClick={()=>void copy(formatted,"Sanitized JSON copied.")}><Copy size={14}/> Copy JSON</button>
+   {filename&&<button type="button" className="secondary" onClick={()=>{
+    try{saveLogFile(formatted,filename,"application/json");notify("success","Sanitized payload downloaded.");}
+    catch{notify("error","Unable to download this payload.");}
+   }}><Download size={14}/> Download payload</button>}
   </div>
+  {filename&&<p className="muted">{new TextEncoder().encode(JSON.stringify(body)).length} B · Sanitized sample payload</p>}
   {expanded&&<><label className="rl-json-search"><span className="sr-only">Search within JSON</span><input placeholder="Search within JSON" value={query} onChange={e=>setQuery(e.target.value)}/>{term&&<small role="status">{matches} matches</small>}</label>
    <pre className="rl-code" tabIndex={0}><code>{parts.map((part,i)=><span key={i} className={!raw&&i%2?(part.trimEnd().endsWith(":")?"json-key":part.startsWith('"')?"json-string":"json-value"):undefined}>{marked(part)}</span>)}</code></pre></>}
  </div>;

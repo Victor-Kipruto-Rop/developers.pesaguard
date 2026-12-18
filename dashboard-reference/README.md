@@ -56,3 +56,11 @@ Open `/logs/` in the preview. The dated snapshot contains independent sample rec
 This static preview does not implement production tracing, RBAC, retention, or export authorization. Any live adapter must enforce these server-side, including workspace/project/environment isolation and redaction before returning data. Exports in the preview allowlist metadata and omit headers, cookies, and bodies.
 
 Browser check: `TEST_ORIGIN=http://127.0.0.1:3001 node tests/request-logs.browser.mjs` (use the same Playwright/Chromium overrides as the dashboard tests if needed).
+
+### Events
+
+Open `/events/` to inspect independent Test and Live event fixtures. The seven-day Test snapshot contains 12,846 events: 12,653 delivered, 148 pending or retrying, 44 failed or partially delivered, and one unsubscribed event included only in the total. The event catalog is illustrative and does not advertise production subscriptions. Security and webhook operations are inspection-only and cannot produce recursive deliveries.
+
+Use the Events drawer to inspect sanitized payloads, deliveries, correlated events, and sample lifecycle timing. Replay and retry require confirmation and create only a local queued attempt and audit record. They never contact a webhook, execute a payment, or rerun reconciliation. Replay keeps the original event ID and payload. Retry stays attached to the original failed delivery. These sample changes survive in-app navigation and reset on reload. A production adapter still needs verified event contracts, server-side scope and access enforcement, redaction, retention, durable audit, signing, and delivery scheduling.
+
+Browser check: `TEST_ORIGIN=http://127.0.0.1:3001 node tests/events.browser.mjs` (same Playwright/Chromium overrides as the dashboard tests).

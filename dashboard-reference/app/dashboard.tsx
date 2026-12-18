@@ -1,5 +1,6 @@
 "use client";
 
+import { EventsMonitor } from "./events-monitor";
 import { RequestLogs } from "./request-logs";
 import { DeveloperOverview } from "./overview";
 import { NotificationBell, NotificationSlot, useNotification } from "./notifications";
@@ -113,7 +114,7 @@ function Shell({page}:{page:string}) {
      {!context.data ? <State kind={context.isError?"error":"loading"} message="Couldn’t load this sample workspace." retry={context.isError?()=>void context.refetch():undefined}/> :
       lockReason(entry,context.data)?<Card title={entry.label}><State kind="empty" message={lockReason(entry,context.data)}/></Card> :
       !dashboard.data?<State kind={dashboard.isError?"error":"loading"} message="Couldn’t load sample dashboard data." retry={dashboard.isError?()=>void dashboard.refetch():undefined}/>:
-      <Page key={`${page}:${env}`} page={page} env={env} data={dashboard.data} workspace={context.data.workspace} project={context.data.project}/>}
+      <Page key={`${page}:${env}`} page={page} env={env} data={dashboard.data} workspace={context.data.workspace} project={context.data.project} manage={context.data.permissions.includes("manage")}/>}
     </main>
    </div>
  </div>
@@ -209,7 +210,11 @@ function ScopedRequestLogs({workspace,project,env}:{workspace:string;project:str
  const scope=useMemo(()=>({workspace,project,env}),[workspace,project,env]);
  return <RequestLogs key={JSON.stringify(scope)} scope={scope}/>;
 }
-function Page(props:Props & {page:string;workspace:string;project:string}) {
+function ScopedEvents({workspace,project,env,manage}:{workspace:string;project:string;env:Environment;manage:boolean}){
+ const scope=useMemo(()=>({workspace,project,env}),[workspace,project,env]);
+ return <EventsMonitor key={JSON.stringify(scope)} scope={scope} manage={manage}/>;
+}
+function Page(props:Props & {page:string;workspace:string;project:string;manage:boolean}) {
  const {page,env,data}=props;
  switch(page){
  case "home":return <DeveloperOverview workspace={props.workspace} env={env} setup={data.setup}/>;
@@ -218,7 +223,8 @@ function Page(props:Props & {page:string;workspace:string;project:string}) {
  case "webhooks":return <Webhooks {...props}/>;
  case "playground":return <Playground initialLive={props.env==="live"}/>;
  case "logs":return <ScopedRequestLogs workspace={props.workspace} project={props.project} env={env}/>;
- case "events":case "errors":return <Logs data={data} kind={page}/>;
+ case "events":return <ScopedEvents workspace={props.workspace} project={props.project} env={env} manage={props.manage}/>;
+ case "errors":return <Logs data={data} kind={page}/>;
  case "usage":return <><Title title="Usage" subtitle="Sample request and latency trends."/><Metrics data={data}/><UsageChart data={data}/><Card title="Request breakdown"><Recent rows={data.samples}/></Card></>;
  case "status":return <><Title title="API status" subtitle="Simulated health, not live service status."/><Health data={data}/></>;
  case "changelog":return <><Title title="Changelog" subtitle="Sample product updates."/><News full/></>;
