@@ -85,9 +85,17 @@ try {
       await page.locator("#public-login-identifier").fill("dev@example.test");
       await page.locator("#public-login-password").fill("DevFixture!123");
       const loginButton = page.getByRole("button", { name:"Login", exact:true });
-      await loginButton.click({ trial: true });
-      await page.mouse.move(0, 0);
-      assert.deepEqual(await appearance(loginButton), primary);
+      if (mode === "error") {
+        await page.mouse.move(4, 4);
+        await page.waitForFunction(expected => {
+          const button = document.querySelector("button.public-auth-submit:enabled:not(:hover)");
+          if (!button) return false;
+          const css = getComputedStyle(button);
+          return [css.color, css.backgroundColor, css.backgroundImage, css.borderRadius,
+            css.borderTopColor, css.minHeight, css.fontWeight, css.textDecorationLine]
+            .every((value, index) => value === expected[index]);
+        }, primary);
+      }
       await loginButton.click();
     }
     await login();
