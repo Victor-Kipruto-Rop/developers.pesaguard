@@ -1,5 +1,6 @@
 "use client";
 import { NotificationProvider, NotificationSlot, useNotification } from "./notifications";
+import { Webhooks } from "./webhooks";
 import { ApiKeys } from "./api-keys";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Tabs from "@radix-ui/react-tabs";
@@ -13,7 +14,7 @@ import { useRouter, usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip as GraphTooltip } from "recharts";
 import { activeEntry, GROUPS, lockReason, NAV, type Context, type Environment, type IconName } from "../lib/navigation";
-import { CHANGELOG, EVENT_TYPES, mockApi, type Dashboard, type RequestRow } from "../lib/mock-api";
+import { CHANGELOG, mockApi, type Dashboard, type RequestRow } from "../lib/mock-api";
 const ICONS:Record<IconName,typeof House>={home:House,rocket:Rocket,key:KeyRound,webhook:Webhook,terminal:Terminal,box:Box,
   list:List,pulse:Activity,chart:BarChart3,error:CircleAlert,book:BookOpen,code:Code,spark:Sparkles,radio:Radio,users:Users,card:CreditCard,settings:Settings};
 const FOOTER_TABS = ["cURL", "Node.js", "Python"] as const;
@@ -168,24 +169,6 @@ function useFormAction() {
  }
  return {busy,run};
 }
-function Secret({value,close}:{value:string;close:()=>void}){
- const notify=useNotification();
- return <Modal open={!!value} onChange={v=>{if(!v)close();}} title="Copy your sample secret" description="Shown once. This value is generated locally and is not a real credential.">
- <pre className="secret">{value}</pre><button type="button" className="primary" onClick={async()=>{try{await navigator.clipboard.writeText(value);notify("success","Sample secret copied.");}catch{notify("warning","Clipboard isn’t available. Select the displayed value to copy it.");}}}>Copy secret</button></Modal>;
-}
-function Hooks({env}:Props) {
- const q=useQuery({queryKey:["hooks",env],queryFn:()=>mockApi.hooks(env)}); const a=useFormAction();
- const [url,setUrl]=useState("");const [types,setTypes]=useState<string[]>([]);const [secret,setSecret]=useState("");
- return <><Title title="Webhooks" subtitle="Select sample event types, then inspect delivery attempts."/>
- <Card title="Add a webhook endpoint"><form className="form" onSubmit={e=>{e.preventDefault();void a.run(async()=>{setSecret(await mockApi.addHook(env,url,types));setUrl("");setTypes([]);},"Sample endpoint registered. No request was sent.");}}>
-  <label>HTTPS destination<input type="url" required value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://example.com/webhook"/></label>
-  <fieldset className="event-pick"><legend>Event types</legend><div className="inline"><button className="text-link" type="button" onClick={()=>setTypes(EVENT_TYPES)}>Select all</button><button type="button" className="text-link" onClick={()=>setTypes([])}>Clear</button></div>
-   {EVENT_TYPES.map(t=><label key={t}><input type="checkbox" checked={types.includes(t)} onChange={e=>setTypes(e.target.checked?[...types,t]:types.filter(x=>x!==t))}/><code>{t}</code></label>)}
-  </fieldset><button className="primary" type="submit" disabled={!types.length||a.busy||env!=="test"}>Register endpoint</button>
- </form></Card>
- <Card title="Endpoints and delivery attempts">{q.isError?<State kind="error" message="Couldn’t load endpoints." retry={()=>void q.refetch()}/>:q.isPending?<State kind="loading"/>:q.data.length?
- <ul className="rows">{q.data.map(h=><li key={h.id}><div><strong className="break">{h.url}</strong><p className="muted">{h.types.join(", ")}</p><p>{h.attempts} simulated retry attempts</p></div><button className="secondary" disabled={a.busy||env!=="test"} onClick={()=>void a.run(()=>mockApi.retry(env,h.id),"Sample retry recorded.")}>Retry delivery</button></li>)}</ul>:<State kind="empty" message="No endpoints are registered here."/>}</Card><Secret value={secret} close={()=>setSecret("")}/></>;
-}
 function Playground({env}:Props){
  const [method,setMethod]=useState<RequestRow["method"]>("POST");const [endpoint,setEndpoint]=useState("/v1/items");const [raw,setRaw]=useState('{ "name": "Hello" }');const [output,setOutput]=useState<Awaited<ReturnType<typeof mockApi.run>>|null>(null);const a=useFormAction();
  return <><Title title="API playground" subtitle="Build a request and inspect a simulated response. Nothing is sent over the network."/>
@@ -224,7 +207,7 @@ function Page(props:Props & {page:string;workspace:string}) {
  case "home":return <Home {...props}/>;
  case "getting-started":return <><Title title="Getting started" subtitle="Make a test request and register a sample webhook."/><div className="pair"><ProgressCard {...props}/><Quickstart env={env}/></div><div className="inline"><Link className="primary" href="/playground/">Open API playground</Link><Link className="secondary" href="/webhooks/">Manage webhooks</Link></div></>;
  case "api-keys":return <ApiKeys {...props}/>;
- case "webhooks":return <Hooks {...props}/>;
+ case "webhooks":return <Webhooks {...props}/>;
  case "playground":return <Playground {...props}/>;
  case "logs":case "events":case "errors":return <Logs data={data} kind={page}/>;
  case "usage":return <><Title title="Usage" subtitle="Sample request and latency trends."/><Metrics data={data}/><UsageChart data={data}/><Card title="Request breakdown"><Recent rows={data.samples}/></Card></>;

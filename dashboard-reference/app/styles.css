@@ -159,3 +159,36 @@ table code{font-size:12px}.wide-pair .panel:last-child{min-height:248px}
 .dashboard-toast button:hover{background:#0f172a0d}
 .dashboard-toast .toast-handle{cursor:grab;touch-action:none}.dashboard-toast .toast-handle:active{cursor:grabbing}
 @keyframes toast-appear{from{opacity:0}to{opacity:1}}
+
+/* Webhooks: compact inventory, lightweight row actions and a separate add form. */
+.hooks-heading{margin-bottom:4px}
+.hooks-inventory{min-width:0}
+.hooks-table{min-width:600px;border-collapse:separate;border-spacing:0}
+.hooks-table thead th{background:var(--subtle);border-block:1px solid var(--border);padding:7px 12px}
+.hooks-table thead th:first-child{border-left:1px solid var(--border);border-radius:10px 0 0 10px}
+.hooks-table thead th:last-child{border-right:1px solid var(--border);border-radius:0 10px 10px 0}
+.hooks-table td{padding:5px 12px}
+.hooks-table tbody tr:last-child td{border-bottom:1px solid var(--border)}
+.hooks-table :is(th,td):first-child{width:49%}
+.hooks-table :is(th,td):nth-child(2){width:32%}
+.hooks-table :is(th,td):nth-child(3){width:13%}
+.hooks-table :is(th,td):last-child{text-align:right}
+.hook-endpoint{display:flex;align-items:center;gap:10px;min-height:44px;min-width:0;max-width:100%;padding:0 2px;border:0;text-align:left;background:transparent;color:var(--text)}
+.hook-endpoint:hover span:last-child{color:var(--link);text-decoration:underline}
+.hook-endpoint span:last-child{white-space:normal;overflow-wrap:anywhere}
+.hook-symbol{display:grid;place-items:center;border-radius:9px;width:32px;height:32px;flex:none;background:var(--good-bg);color:var(--good-text)}
+.hook-pagination{justify-content:flex-start;margin-top:4px}
+.hook-dialog .icon-button{border:0;background:transparent}
+.hook-dialog .icon-button:hover{background:var(--subtle)}
+.hook-dialog .pill{margin:0 4px 4px 0}
+.hook-dialog .secret{white-space:pre-wrap;overflow-wrap:anywhere}
+.hook-form{gap:16px;margin-top:8px}
+.hook-form .hook-field-label{margin-bottom:5px;color:var(--nav);font-size:13px}
+.hook-event-button{width:100%;justify-content:space-between;color:var(--nav);font-weight:500}
+.hook-event-picker{margin-top:6px}
+.hook-event-picker .inline button{min-height:36px}
+.hook-dialog-buttons kbd{font-family:var(--mono);font-size:10px;background:#8883;border-radius:4px;padding:2px 4px}
+.hook-menu-divider{height:1px;margin:3px 0;background:var(--border)}
+@media(max-width:800px){
+  .hooks-table tbody td:last-child{position:sticky;right:0;background:var(--bg);box-shadow:-3px 0 5px -5px var(--muted)}
+}
