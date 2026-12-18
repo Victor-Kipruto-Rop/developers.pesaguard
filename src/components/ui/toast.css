@@ -1,0 +1,96 @@
+.global-toast-region {
+  position: fixed;
+  z-index: 2000;
+  inset: 0;
+  pointer-events: none;
+}
+
+.global-toast-region .global-toast {
+  --toast-accent: #315d66;
+  --toast-tint: #e8f4f5;
+  position: absolute;
+  top: max(18px, env(safe-area-inset-top));
+  right: max(18px, env(safe-area-inset-right));
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 11px;
+  width: min(420px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  align-items: start;
+  overflow-y: auto;
+  padding: 12px;
+  color: #173a2a;
+  border: 1px solid #bed5c4;
+  border-inline-start: 4px solid var(--toast-accent);
+  border-radius: 18px;
+  background: #f4fbf2;
+  box-shadow: 0 16px 48px rgb(19 57 40 / 18%), inset 0 1px rgb(255 255 255 / 92%);
+  pointer-events: auto;
+  animation: developer-toast-enter .2s ease-out both;
+}
+
+@supports (backdrop-filter: blur(12px)) {
+  .global-toast-region .global-toast {
+    background: linear-gradient(130deg, rgb(253 255 250 / 96%), rgb(232 247 231 / 93%));
+    backdrop-filter: blur(18px) saturate(1.35);
+  }
+}
+
+.global-toast-region .global-toast--success { --toast-accent: #17643a; --toast-tint: #dff4e2; }
+.global-toast-region .global-toast--warning { --toast-accent: #805400; --toast-tint: #fff0ca; }
+.global-toast-region .global-toast--error { --toast-accent: #9d3039; --toast-tint: #fbe9eb; }
+.global-toast-region .global-toast--moved { animation: none; }
+
+.global-toast__icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--toast-accent);
+  background: var(--toast-tint);
+  border-radius: 11px;
+}
+
+.global-toast__copy { min-width: 0; display: grid; gap: 3px; align-self: center; overflow-wrap: anywhere; }
+.global-toast__copy strong { font-size: 14px; line-height: 1.38; }
+.global-toast__copy span { color: #40594d; font-size: 13px; line-height: 1.45; }
+
+.global-toast__tools { display: flex; align-items: center; gap: 2px; }
+.global-toast__tools button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 36px;
+  padding: 0;
+  color: #315342;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+.global-toast__tools button:hover { background: #e4f2e5; border-color: #bdd7c2; }
+.global-toast__tools button:focus-visible { outline: 2px solid #17643a; outline-offset: 1px; }
+.global-toast__tools .global-toast__handle { cursor: grab; touch-action: none; }
+.global-toast__tools .global-toast__handle:active { cursor: grabbing; }
+
+@keyframes developer-toast-enter {
+  from { opacity: 0; transform: translate(8px, -7px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (max-width: 620px) {
+  .global-toast-region .global-toast {
+    top: max(10px, env(safe-area-inset-top));
+    right: max(10px, env(safe-area-inset-right));
+    width: calc(100vw - 20px);
+  }
+  .global-toast__tools button { width: 36px; height: 40px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .global-toast-region .global-toast { animation: none; }
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .global-toast-region .global-toast { background: #f4fbf2; backdrop-filter: none; }
+}

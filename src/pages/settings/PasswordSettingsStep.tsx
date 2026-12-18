@@ -1,3 +1,4 @@
+import { ActionFeedback } from "../../components/ui/ToastProvider";
 import { useState, type FormEvent } from "react";
 import { KeyRound, LoaderCircle, ShieldCheck, X } from "lucide-react";
 import { getUserMessage } from "../../lib/errors";
@@ -94,8 +95,8 @@ export function PasswordSettingsStep() {
           <span className="table-tag">EMAIL VERIFICATION</span>
         </div>
 
-        {error && !challenge && <p className="notification-alert" role="alert">{error}</p>}
-        {notice && <p className="notification-success" role="status">{notice}</p>}
+        <ActionFeedback kind="error" message={!challenge ? error : ""} />
+        <ActionFeedback kind="success" message={notice} />
         <form className="account-password-form" onSubmit={(event) => void beginChange(event)} noValidate>
           <label>Current password
             <input className="field-control" type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} aria-invalid={attempted && !currentPassword || undefined} />
@@ -125,7 +126,7 @@ export function PasswordSettingsStep() {
             <span className="section-eyebrow">VERIFY PASSWORD CHANGE</span>
             <h2 id="password-code-title">Enter your email code</h2>
             <p>We sent a six-digit code to <strong>{challenge.maskedEmail}</strong>. It expires at {new Date(challenge.expiresAt).toLocaleTimeString()}.</p>
-            {error && <p className="notification-alert" role="alert">{error}</p>}
+            <ActionFeedback kind="error" message={error} />
             <form onSubmit={(event) => void confirmChange(event)}>
               <label htmlFor="password-change-code">Verification code</label>
               <input

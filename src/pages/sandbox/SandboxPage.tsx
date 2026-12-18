@@ -1,10 +1,9 @@
+import { ActionFeedback } from "../../components/ui/ToastProvider";
 import { getUserMessage } from "../../lib/errors";
 import { useEffect, useState } from "react";
 import {
   Activity,
-  AlertTriangle,
   ArrowRight,
-  Check,
   Clock3,
   Copy,
   Database,
@@ -278,8 +277,7 @@ export function SandboxPage() {
     <>
       <PageHeader eyebrow="BUILD · SAFE TEST ENVIRONMENT" title="Sandbox laboratory" description="Run scenarios against saved sandbox instances and inspect persisted execution history." action={<button className="button button--secondary" onClick={() => void loadSandboxWorkspace()} disabled={loading}><RotateCcw size={14} />{loading ? "Refreshing…" : "Refresh sandbox"}</button>} />
       <div className="preview-notice sandbox-notice"><span className="notice-icon"><FlaskConical size={15} /></span><p><strong>Production isolation enforced</strong> — Every scenario requires an active, persisted sandbox instance pinned to a SANDBOX environment. Executions and history are saved by the system.</p><span className="preview-badge">Sandbox API</span></div>
-      {error && <div className="sandbox-alert sandbox-alert--error" role="alert"><AlertTriangle size={15} />{error}</div>}
-      {notice && <div className="sandbox-alert sandbox-alert--success" role="status"><Check size={15} />{notice}</div>}
+      <ActionFeedback kind={error ? "error" : "info"} message={error || notice} />
 
       <section className="sandbox-summary-grid">
         <SummaryCard label="Sandbox instances" value={String(sandboxes.length)} caption="Tenant-scoped" icon={<Database size={15} />} />

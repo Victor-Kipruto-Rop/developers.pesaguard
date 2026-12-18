@@ -1,3 +1,4 @@
+import { useToast } from "../../components/ui/ToastProvider";
 import { getUserMessage } from "../../lib/errors";
 import { useEffect, useMemo, useState } from "react";
 import { Check, Clipboard, Eye, EyeOff, KeyRound, Play, ShieldCheck, Terminal, Timer } from "lucide-react";
@@ -51,6 +52,7 @@ const apiKeyEndpoints: Endpoint[] = [
 ];
 
 export function ApiExplorerPage() {
+  const { showToast } = useToast();
   const [authenticationMode, setAuthenticationMode] = useState<AuthenticationMode>("session");
   const [apiKey, setApiKey] = useState("");
   const [apiKeyVisible, setApiKeyVisible] = useState(false);
@@ -70,7 +72,6 @@ export function ApiExplorerPage() {
   const [preferencesError, setPreferencesError] = useState("");
   const [policyRetry, setPolicyRetry] = useState(0);
   const [copyState, setCopyState] = useState<"idle" | "request" | "response">("idle");
-  const [copyError, setCopyError] = useState("");
 
   const availableEndpoints = authenticationMode === "session" ? sessionEndpoints : apiKeyEndpoints;
   const endpoint = availableEndpoints.find((item) => item.id === endpointId) ?? availableEndpoints[0];
@@ -171,7 +172,6 @@ export function ApiExplorerPage() {
     setResponse("");
     setError("");
     setDurationMs(null);
-    setCopyError("");
     setCopyState("idle");
   }
 
@@ -250,13 +250,13 @@ export function ApiExplorerPage() {
   }
 
   async function copyText(text: string, kind: "request" | "response") {
-    setCopyError("");
     try {
       await copyTextToClipboard(text);
+      showToast({ kind: "success", title: kind === "request" ? "Request copied" : "Response copied" });
       setCopyState(kind);
       window.setTimeout(() => setCopyState((current) => current === kind ? "idle" : current), 1800);
     } catch {
-      setCopyError("Clipboard access is unavailable. Select and copy the text manually.");
+      showToast({ kind: "warning", title: "Clipboard unavailable", message: "Select and copy the text manually." });
     }
   }
 
@@ -412,7 +412,6 @@ export function ApiExplorerPage() {
                 <strong>{loading ? "Waiting for the server" : "Ready when you are"}</strong>
                 <span>{loading ? "The request is in progress." : "Send a request to see live data from this endpoint."}</span>
               </div>}
-          {copyError && <p className="api-live-copy-error" role="status">{copyError}</p>}
         </section>
         </section>
       </div>

@@ -15,6 +15,7 @@ import {
   type ReactNode,
 } from "react";
 import "../../styles/form-validation.css";
+import { invalidFormToast, useToast } from "../ui/ToastProvider";
 import { FIELD_VALIDATION_EVENT, withValidationForm } from "../../lib/formValidation";
 import type { ApiViolation } from "../../types/auth";
 
@@ -148,6 +149,7 @@ export const ValidatedForm = forwardRef<HTMLFormElement, ValidatedFormProps>(fun
   onChangeCapture,
   ...props
 }, forwardedRef) {
+  const { showToast } = useToast();
   const [errors, setErrors] = useState<ValidationErrors>({});
   const [serverErrors, setServerErrors] = useState<ValidationErrors>({});
   const [touched, setTouched] = useState<Set<string>>(() => new Set());
@@ -195,12 +197,15 @@ export const ValidatedForm = forwardRef<HTMLFormElement, ValidatedFormProps>(fun
       if (!firstInvalidKey) return;
       setServerErrors((previous) => ({ ...previous, ...nextErrors }));
       pendingFocus.current = firstInvalidKey;
-      if (!hasUnmappedViolation) event.preventDefault();
+      if (!hasUnmappedViolation) {
+        event.preventDefault();
+        showToast(invalidFormToast);
+      }
     }
 
     validationForm.addEventListener(FIELD_VALIDATION_EVENT, handleFieldViolations);
     return () => validationForm.removeEventListener(FIELD_VALIDATION_EVENT, handleFieldViolations);
-  }, []);
+  }, [showToast]);
 
   useLayoutEffect(() => {
     const key = pendingFocus.current;
@@ -274,6 +279,7 @@ export const ValidatedForm = forwardRef<HTMLFormElement, ValidatedFormProps>(fun
         return next;
       });
       pendingFocus.current = fieldKey(invalidFields[0].field);
+      showToast(invalidFormToast);
       return;
     }
 

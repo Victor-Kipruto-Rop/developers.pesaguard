@@ -1,3 +1,4 @@
+import { ActionFeedback } from "../../components/ui/ToastProvider";
 import { ValidatedForm } from "../../components/forms/ValidatedForm";
 import { getUserMessage } from "../../lib/errors";
 import { ArrowRight, CloudCog, Plus, X } from "lucide-react";
@@ -148,7 +149,7 @@ export function EnvironmentsPage({ onNavigate }: { onNavigate: (page: "environme
       />
 
       {!isAuthenticated && <div className="preview-notice"><span className="notice-icon"><CloudCog size={16} /></span><p><strong>Sign in required</strong> — Environments are loaded from your authenticated projects. No sample environments are shown.</p></div>}
-      {success && <p className="workflow-success" role="status">{success}</p>}
+      <ActionFeedback kind="success" message={success} />
       {loadError && <div className="workflow-error" role="alert"><p>Unable to load environments: {loadError}</p><button className="text-button" type="button" onClick={() => setReloadKey((current) => current + 1)}>Retry</button></div>}
 
       <section className="panel environment-directory">
@@ -199,7 +200,7 @@ export function EnvironmentsPage({ onNavigate }: { onNavigate: (page: "environme
               <p className="workflow-hint">Each project can have one environment per tier. Choose any tier that does not already exist for this project.</p>
               {environmentTemplates.every((template) => projectHasEnvironmentType(template.type)) && <p className="workflow-hint">This project already has all four environment tiers.</p>}
               <p className="workflow-hint">{selectedTemplate.type === "PRODUCTION" ? "Production uses live traffic. Confirm your project, scopes, and key restrictions before integration." : "This environment will be created for the selected project."}</p>
-              {error && <p className="workflow-error" role="alert">{error}</p>}
+              <ActionFeedback kind="error" message={error} />
               <div className="workflow-form-actions"><button className="button button--secondary" type="button" disabled={saving} onClick={() => setSelectedTemplate(null)}>Cancel</button><button className="button button--primary" type="submit" disabled={saving || !projectId || environmentName.trim().length < 2 || projectHasEnvironmentType(selectedTemplate.type)}><Plus size={15} />{saving ? "Creating…" : "Create environment"}</button></div>
             </ValidatedForm>
           </section>

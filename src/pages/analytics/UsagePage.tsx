@@ -1,3 +1,4 @@
+import { ActionFeedback } from "../../components/ui/ToastProvider";
 import { getUserMessage } from "../../lib/errors";
 import { Activity, AlertCircle, CheckCircle2, Download, Gauge, RefreshCw, TimerReset, TrendingUp } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -347,7 +348,7 @@ export function UsagePage({ apiKeyId }: { apiKeyId?: string }) {
       {apiKeyId && <div className="api-key-scope-banner"><Activity size={16} /><span>Showing usage for one API key</span><code>{apiKeyId}</code></div>}
 
       {!isAuthenticated && <div className="preview-notice"><span className="notice-icon"><Gauge size={16} /></span><p><strong>Sign in required</strong> — Usage is workspace-scoped and no sample billing or request data is shown.</p></div>}
-      {exportError && <p className="workflow-error" role="alert">Unable to export usage: {exportError}</p>}
+      <ActionFeedback kind="error" message={`${exportError ? "Unable to export usage: " + exportError : ""}`} />
       {exportTruncated && <p className="workflow-hint" role="status">The export reached the 5,000-row limit. Narrow the date or project filters and export again.</p>}
       {error && isAuthenticated && <div className="workflow-error" role="alert"><p>Unable to load usage: {error}</p><button className="text-button" type="button" onClick={() => setRetryKey((current) => current + 1)}>Retry</button></div>}
       {projectError && <p className="workflow-error" role="alert">Project filters unavailable: {projectError}</p>}

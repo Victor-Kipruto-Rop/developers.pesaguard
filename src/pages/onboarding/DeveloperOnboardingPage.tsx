@@ -1,3 +1,4 @@
+import { ActionFeedback } from "../../components/ui/ToastProvider";
 import { ValidatedForm } from "../../components/forms/ValidatedForm";
 import { FloatingField } from "../../components/forms/FloatingField";
 import { getUserMessage } from "../../lib/errors";
@@ -1140,13 +1141,13 @@ export function DeveloperOnboardingPage({
               </div> : invitationDeclined ? <p className="onboarding-success" role="status">You declined this invitation.</p>
                 : isAuthenticated ? <div className="onboarding-form" aria-busy={busy}>
                   <p>Signed in as <strong>{user?.email}</strong>. The system will verify this account matches the invited address before joining.</p>
-                  {error && <p className="onboarding-error" role="alert">{error}</p>}
+                  <ActionFeedback kind="error" message={error} />
                   <button className="onboarding-primary" type="button" disabled={busy || !invitationToken || invitationPreview?.status !== "PENDING"} onClick={() => void acceptInvitation()}>
                     {busy ? "Accepting invitation…" : "Accept invitation"}{!busy && <ArrowRight size={17} />}
                   </button>
                   <button className="onboarding-secondary" type="button" disabled={busy || !invitationToken || invitationPreview?.status !== "PENDING"} onClick={() => void declineInvitation()}>Decline invitation</button>
                 </div> : <div className="onboarding-form">
-                  {error && <p className="onboarding-error" role="alert">{error}</p>}
+                  <ActionFeedback kind="error" message={error} />
                   <button className="onboarding-primary" type="button" disabled={!invitationToken || invitationPreview?.status !== "PENDING"} onClick={() => { setError(""); setAuthMode("signup"); setStep("auth"); }}>
                     Create account to accept<ArrowRight size={17} />
                   </button>
@@ -1268,7 +1269,7 @@ export function DeveloperOnboardingPage({
                 <span className="onboarding-step-label">YOUR DEVELOPER ACCOUNT</span>
                 <h2 id="onboarding-title">{authMode === "signup" ? "Create your account" : "Welcome back"}</h2>
                 <p>{authMode === "signup" ? "Create your developer identity, then set up your organization in the next step." : "Sign in to continue to your developer workspace."}</p>
-                {verificationNotice && <p className="onboarding-verification-notice" role="status">{verificationNotice}</p>}
+                <ActionFeedback kind="info" message={verificationNotice} />
               </div>
               <div className="onboarding-tabs" role="group" aria-label="Choose an account action">
                 <button type="button" aria-pressed={authMode === "signup"} onClick={() => changeAuthMode("signup")}>Create account</button>
@@ -1302,7 +1303,7 @@ export function DeveloperOnboardingPage({
                     <span>I accept the <a href="/terms">developer terms</a> and <a href="/privacy">developer privacy policy</a>.</span>
                   </label>
                 </>}
-                {error && <p className="onboarding-error" role="alert">{error}</p>}
+                <ActionFeedback kind="error" message={error} />
                 <button className="onboarding-primary" type="submit" disabled={busy}>
                   {busy ? <><LoaderCircle size={17} aria-hidden="true" /> {authMode === "signup" ? "Continuing…" : "Signing in…"}</> : <>{authMode === "signup" ? "Continue to organization setup" : "Sign in"}<ArrowRight size={17} /></>}
                 </button>
@@ -1422,7 +1423,7 @@ export function DeveloperOnboardingPage({
                   onChange={(event) => setMfaRecoveryCodesSaved(event.target.checked)} />
                 <span>I have saved my recovery codes in a secure place.</span>
               </label>
-              {error && <p className="onboarding-error" role="alert">{error}</p>}
+              <ActionFeedback kind="error" message={error} />
               <button className="onboarding-primary" type="button" disabled={busy || !mfaRecoveryCodesSaved}
                 onClick={() => void confirmSecuritySetup()}>
                 {busy ? "Saving security setup…" : <>Continue to profile<ArrowRight size={17} /></>}
@@ -1437,7 +1438,7 @@ export function DeveloperOnboardingPage({
                 <FloatingField id="security-authenticator-code" label="Enter your authenticator code"><input id="security-authenticator-code" autoComplete="one-time-code" inputMode="numeric" minLength={6}
                   maxLength={6} placeholder="" required value={mfaEnrollmentCode}
                   onChange={(event) => setMfaEnrollmentCode(event.target.value.replace(/\D/g, "").slice(0, 6))} /></FloatingField>
-                {error && <p className="onboarding-error" role="alert">{error}</p>}
+                <ActionFeedback kind="error" message={error} />
                 <button className="onboarding-primary" type="submit"
                   disabled={busy || !mfaEnrollment || mfaEnrollmentCode.length !== 6}>
                   {busy ? "Verifying authenticator…" : "Verify authenticator"} <ArrowRight size={17} />
@@ -1474,7 +1475,7 @@ export function DeveloperOnboardingPage({
                 </div>}
                 <ValidatedForm className="onboarding-form" onSubmit={(event) => void confirmRequiredMfaEnrollment(event)} aria-busy={busy}>
                   <FloatingField id="mfa-authenticator-code" label="Enter your authenticator code"><input id="mfa-authenticator-code" autoComplete="one-time-code" inputMode="numeric" minLength={6} maxLength={6} placeholder="" required value={mfaEnrollmentCode} onChange={(event) => setMfaEnrollmentCode(event.target.value.replace(/\D/g, "").slice(0, 6))} /></FloatingField>
-                  {error && <p className="onboarding-error" role="alert">{error}</p>}
+                  <ActionFeedback kind="error" message={error} />
                   <button className="onboarding-primary" type="submit" disabled={busy || !mfaEnrollment || mfaEnrollmentCode.length !== 6}>
                     {busy ? "Verifying…" : "Verify authenticator and save recovery codes"} <ArrowRight size={17} />
                   </button>
@@ -1502,7 +1503,7 @@ export function DeveloperOnboardingPage({
               } finally { setBusy(false); }
             }} aria-busy={busy}>
               <FloatingField id="forgot-email" label="Enter your email address"><input id="forgot-email" type="email" autoComplete="email" placeholder="" required value={email} onChange={(event) => { setEmail(event.target.value); if (verificationNotice) setVerificationNotice(""); }} /></FloatingField>
-              {error && <p className="onboarding-error" role="alert">{error}</p>}
+              <ActionFeedback kind="error" message={error} />
               <button className="onboarding-primary" type="submit" disabled={busy}>{busy ? <><LoaderCircle size={17} aria-hidden="true" /> Checking account…</> : <>Send reset link<ArrowRight size={17} /></>}</button>
             </ValidatedForm>
             <button className="onboarding-secondary" type="button" onClick={() => { setStep("auth"); setAuthMode("signin"); }}>Return to sign in</button>
@@ -1557,7 +1558,7 @@ export function DeveloperOnboardingPage({
                   {passwordMismatch ? "Passwords do not match." : passwordMatch ? "Passwords match." : "Re-enter the same password."}
                 </small>
               </div>
-              {error && <p className="onboarding-error" role="alert">{error}</p>}
+              <ActionFeedback kind="error" message={error} />
               <button className="onboarding-primary" type="submit" disabled={busy}>{busy ? <><LoaderCircle size={17} aria-hidden="true" /> Updating password…</> : <>Update password<ArrowRight size={17} /></>}</button>
             </ValidatedForm>}
           </div>}
@@ -1594,7 +1595,7 @@ export function DeveloperOnboardingPage({
             </div>
             <ValidatedForm className="onboarding-form" onSubmit={saveProfile}>
               <FloatingField id="profile-full-name" label="Enter your full name"><input id="profile-full-name" autoFocus placeholder="" required minLength={2} maxLength={120} value={displayName} onChange={(event) => setDisplayName(toUppercaseOnboardingText(event.target.value))} /></FloatingField>
-              {error && <p className="onboarding-error" role="alert">{error}</p>}
+              <ActionFeedback kind="error" message={error} />
               <button className="onboarding-primary" type="submit" disabled={busy}>{busy ? "Saving…" : "Save profile"}<ArrowRight size={17} /></button>
             </ValidatedForm>
           </>}
@@ -1609,7 +1610,7 @@ export function DeveloperOnboardingPage({
               <ValidatedForm className="onboarding-form" onSubmit={submitOrganizationStep} aria-busy={busy}>
                 <FloatingField id="organization-name" label="Enter your organization name"><input id="organization-name" autoFocus placeholder="" required minLength={2} maxLength={120} value={newOrganizationName} onChange={(event) => setNewOrganizationName(toUppercaseOnboardingText(event.target.value))} /></FloatingField>
                 <FloatingField id="organization-description" label="Enter an organization description" className="floating-group--textarea"><textarea id="organization-description" placeholder="" required minLength={10} maxLength={500} rows={4} value={newOrganizationDescription} onChange={(event) => setNewOrganizationDescription(toUppercaseOnboardingText(event.target.value))} /></FloatingField>
-                {error && <p className="onboarding-error" role="alert">{error}</p>}
+                <ActionFeedback kind="error" message={error} />
                 <button className="onboarding-primary" type="submit" disabled={busy}>{busy
                   ? status === "authenticated" ? "Saving organization…" : "Creating account…"
                   : status === "authenticated" ? "Save and continue" : "Create account and organization"}<ArrowRight size={17} /></button>
@@ -1641,7 +1642,7 @@ export function DeveloperOnboardingPage({
                     </label>
                   ))}
                 </fieldset>
-                {error && <p className="onboarding-error" role="alert">{error}</p>}
+                <ActionFeedback kind="error" message={error} />
                 <button className="onboarding-primary" type="submit" disabled={busy || !hasPermission("project:create")}>
                   {busy ? "Creating project…" : "Create project"}
                   {!busy && <ArrowRight size={17} />}
@@ -1662,7 +1663,7 @@ export function DeveloperOnboardingPage({
               {bootstrap?.environment ? <button className="onboarding-primary" type="button" disabled={busy} onClick={() => void advanceWizard("api-key", "environment")}>Continue to API key <ArrowRight size={17} /></button> : <ValidatedForm className="onboarding-form" onSubmit={createEnvironment}>
                 <FloatingField id="environment-name" label="Enter your environment name"><input id="environment-name" autoFocus placeholder="" required minLength={2} maxLength={80} value={environmentName} onChange={(event) => setEnvironmentName(toUppercaseOnboardingText(event.target.value))} /></FloatingField>
                 <p className="onboarding-footnote"><strong>Sandbox</strong> is recommended for first testing. It contains test data and is separate from production.</p>
-                {error && <p className="onboarding-error" role="alert">{error}</p>}
+                <ActionFeedback kind="error" message={error} />
                 <button className="onboarding-primary" type="submit" disabled={busy || !bootstrap?.project.id}>{busy ? "Creating environment…" : "Create sandbox environment"}<ArrowRight size={17} /></button>
               </ValidatedForm>}
             </div>
@@ -1674,7 +1675,7 @@ export function DeveloperOnboardingPage({
               <span className="onboarding-step-label">STEP 4 · API KEY</span>
               <h2 id="onboarding-title">Create your first API key</h2>
               <p>Issue a scoped key for the selected sandbox. The full secret is shown only once.</p>
-              {error && <p className="onboarding-error" role="alert">{error}</p>}
+              <ActionFeedback kind="error" message={error} />
               <button className="onboarding-primary" type="button" disabled={busy || !bootstrap?.environment?.id} onClick={() => void createFirstApiKey()}>{busy ? "Creating scoped key…" : "Create sandbox API key"}<ArrowRight size={17} /></button>
             </div>
           )}
@@ -1696,7 +1697,7 @@ export function DeveloperOnboardingPage({
                 <small>Keep the key in a trusted server-side secret manager. Never embed it in browser or mobile application code.</small>
               </div>
               <p className="onboarding-warning">This key is shown once. Keep it private; it expires {new Date(bootstrap.apiKey.expiresAt).toLocaleDateString()}.</p>
-              {error && <p className="onboarding-error" role="alert">{error}</p>}
+              <ActionFeedback kind="error" message={error} />
               <button className="onboarding-primary" type="button" onClick={() => setStep("first-request")}>Continue to first request <ArrowRight size={17} /></button>
             </div>
           )}
@@ -1708,7 +1709,7 @@ export function DeveloperOnboardingPage({
               <h2 id="onboarding-title">Make your first sandbox request</h2>
               <p>We will request <code>GET {bootstrap?.firstEndpoint}</code> using your sandbox key. This request is made to the sandbox API, not production.</p>
               {firstRequestResult && <pre className="onboarding-request-result"><code>{firstRequestResult}</code></pre>}
-              {error && <p className="onboarding-error" role="alert">{error}</p>}
+              <ActionFeedback kind="error" message={error} />
               <button className="onboarding-primary" type="button" disabled={busy || !bootstrap?.apiKey?.key} onClick={() => void sendFirstRequest()}>{busy ? "Sending request…" : "Send first request"}<ArrowRight size={17} /></button>
             </div>
           )}
@@ -1757,7 +1758,7 @@ export function DeveloperOnboardingPage({
                 <li><Check size={15} /> Configure monitoring, error handling, and idempotency</li>
                 <li><Check size={15} /> Complete required account and compliance reviews</li>
               </ul>
-              {error && <p className="onboarding-error" role="alert">{error}</p>}
+              <ActionFeedback kind="error" message={error} />
               <button className="onboarding-primary" type="button" disabled={busy || !bootstrap?.environment} onClick={() => void finishOnboarding()}>{busy ? "Completing setup…" : "Complete onboarding"}<ArrowRight size={17} /></button>
             </div>
           )}
@@ -1775,7 +1776,7 @@ export function DeveloperOnboardingPage({
               <h3>Recommended next steps</h3>
               <ul>{recommendations.map((recommendation) => <li key={recommendation}>{recommendation}</li>)}</ul>
             </div> : null}
-            {error && <p className="onboarding-error" role="alert">{error}</p>}
+            <ActionFeedback kind="error" message={error} />
             <button className="onboarding-primary" onClick={() => {
               setBusy(true);
               setError("");

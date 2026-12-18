@@ -1,3 +1,4 @@
+import { ActionFeedback } from "../../components/ui/ToastProvider";
 import { ValidatedForm } from "../../components/forms/ValidatedForm";
 import { AppError, getUserMessage } from "../../lib/errors";
 import { Activity, Check, CloudCog, Copy, KeyRound, Plus, RefreshCw, Save, ShieldCheck, Trash2 } from "lucide-react";
@@ -405,7 +406,7 @@ export function EnvironmentPage() {
           : undefined}
       />
       {error && <div className="workflow-error" role="alert"><p>{loading ? "Loading environment…" : error}</p><button className="text-button" type="button" onClick={() => setReloadKey((current) => current + 1)}>Retry</button></div>}
-      {message && <p className="workflow-success" role="status">{message}</p>}
+      <ActionFeedback kind="success" message={message} />
       {loading && <p className="workflow-hint" role="status">Loading environment details…</p>}
 
       {environment && (
@@ -462,8 +463,8 @@ export function EnvironmentPage() {
               <span className="table-tag">{accessPolicies.length > 0 ? "CUSTOM RULES" : "INHERITED ACCESS"}</span>
             </div>
             <p className="workflow-hint">Without policies, existing project access applies. Once any policy is saved, roles must have a matching policy that grants the requested permission. Organization owners and admins retain administrative access. Optional IP ranges are enforced on every request.</p>
-            {policyError && <p className="workflow-error" role="alert">{policyError}</p>}
-            {policyMessage && <p className="workflow-success" role="status">{policyMessage}</p>}
+            <ActionFeedback kind="error" message={policyError} />
+            <ActionFeedback kind="success" message={policyMessage} />
             {accessPolicies.length > 0 && <div className="table-scroll"><table className="data-table"><thead><tr><th>SUBJECT</th><th>ROLE</th><th>PERMISSIONS</th><th>IP ALLOWLIST</th>{canUpdate && <th>ACTIONS</th>}</tr></thead><tbody>
               {accessPolicies.map((policy) => <tr key={policy.id}>
                 <td>{policy.subjectType === "ORGANIZATION" ? "Organization role" : "Project member"}</td>
@@ -494,8 +495,8 @@ export function EnvironmentPage() {
 
           <section id="environment-limits" className="panel settings-group environment-limits-panel">
             <div className="settings-group-header"><div className="settings-group-title-wrap"><span className="settings-group-icon"><RefreshCw size={17} /></span><div><h2>Rate limits and quotas</h2><p>System-enforced key, credential, and environment request budgets.</p></div></div><span className="table-tag">ENFORCED</span></div>
-            {limitsError && <p className="workflow-error" role="alert">{limitsError}</p>}
-            {limitsMessage && <p className="workflow-success" role="status">{limitsMessage}</p>}
+            <ActionFeedback kind="error" message={limitsError} />
+            <ActionFeedback kind="success" message={limitsMessage} />
             {limits && <ValidatedForm className="workflow-form" onSubmit={(event) => void saveLimits(event)}>
               <label>Requests per minute<input type="number" min={1} max={100000} required value={limits.requestsPerMinute} onChange={(event) => setLimits((current) => current ? { ...current, requestsPerMinute: Number(event.target.value) } : current)} disabled={!canUpdate || limitsSaving} /></label>
               <label>Burst requests per second<input type="number" min={1} max={10000} required value={limits.burstRequests} onChange={(event) => setLimits((current) => current ? { ...current, burstRequests: Number(event.target.value) } : current)} disabled={!canUpdate || limitsSaving} /></label>
@@ -519,8 +520,8 @@ export function EnvironmentPage() {
 
           <section id="environment-credentials" className="panel settings-group environment-credentials-panel">
             <div className="settings-group-header"><div className="settings-group-title-wrap"><span className="settings-group-icon"><KeyRound size={17} /></span><div><h2>Environment credentials</h2><p>Encrypted inventory for environment secrets. Values cannot be viewed or consumed by runtime integrations yet; keep the source secret in your own secret manager. Reuse a name to create a new version, then revoke the old one.</p></div></div><span className="table-tag">ENCRYPTED</span></div>
-            {credentialError && <p className="workflow-error" role="alert">{credentialError}</p>}
-            {credentialMessage && <p className="workflow-success" role="status">{credentialMessage}</p>}
+            <ActionFeedback kind="error" message={credentialError} />
+            <ActionFeedback kind="success" message={credentialMessage} />
             {canUpdate && environment.status === "ACTIVE" && <ValidatedForm className="workflow-form" onSubmit={(event) => void createCredential(event)}>
               <label>Credential name<input required maxLength={120} value={credentialName} onChange={(event) => setCredentialName(event.target.value)} disabled={credentialSaving} placeholder="payments-api" /></label>
               <label>Credential type<select value={credentialType} onChange={(event) => setCredentialType(event.target.value)} disabled={credentialSaving}>{["API_KEY", "WEBHOOK_SECRET", "HMAC_SECRET", "BASIC", "BEARER", "TLS_CERTIFICATE"].map((type) => <option key={type} value={type}>{type.replaceAll("_", " ")}</option>)}</select></label>

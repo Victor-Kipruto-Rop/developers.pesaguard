@@ -1,3 +1,4 @@
+import { ActionFeedback } from "../../components/ui/ToastProvider";
 import { AppError, getUserMessage } from "../../lib/errors";
 import { RefreshCw, Save } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -92,8 +93,8 @@ export function ProjectSettingsPage() {
         description="Read and update the settings map stored for the selected project."
         action={<button className="button button--secondary" type="button" disabled={loading} onClick={() => setReloadKey((current) => current + 1)}><RefreshCw size={14} />Refresh</button>}
       />
-      {error && <p className="workflow-error" role="alert">{error}</p>}
-      {message && <p className="workflow-success" role="status">{message}</p>}
+      <ActionFeedback kind="error" message={error} />
+      <ActionFeedback kind="success" message={message} />
       {loading && <p className="workflow-hint" role="status">Loading project settings…</p>}
       {settings && <section className="premium-context-banner"><span className="premium-icon-tile"><Save size={18} /></span><div><span className="section-eyebrow">CONFIGURATION CONTROL</span><strong>Project settings are saved to the selected project.</strong><small>Last changed {updatedAt}{settings.updatedBy ? ` by ${settings.updatedBy}` : ""}</small></div><span className="premium-live-mark"><i />PERSISTED</span></section>}
       {settings && (

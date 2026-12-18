@@ -1,3 +1,4 @@
+import { ActionFeedback } from "../../components/ui/ToastProvider";
 import { getUserMessage } from "../../lib/errors";
 import { ArrowRight, FolderKanban, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -128,7 +129,7 @@ export function ProjectOverviewPage({ onNavigate }: { onNavigate: (page: PageId)
         </div>}
       />
       {error && <div className="workflow-error" role="alert"><p>{loading ? "Loading project…" : error}</p><button className="text-button" type="button" onClick={() => setReloadKey((current) => current + 1)}>Retry</button></div>}
-      {message && <p className="workflow-success" role="status">{message}</p>}
+      <ActionFeedback kind="success" message={message} />
       {loading && <p className="workflow-hint" role="status">Loading project details…</p>}
 
       {project && (

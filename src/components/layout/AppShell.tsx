@@ -24,7 +24,6 @@ import {
   PanelLeftOpen,
   RotateCw,
   Search,
-  Sparkles,
   ShieldCheck,
   UserRound,
   X,
@@ -189,7 +188,6 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
   const connected = status === "authenticated";
   const profileName = user?.displayName || user?.email || "Developer";
   const welcomeName = user?.displayName?.trim().split(/\s+/)[0] || "developer";
-  const [welcomeVisible, setWelcomeVisible] = useState(false);
   const [sessionRemainingMs, setSessionRemainingMs] = useState<number | null>(null);
   const [sessionExtending, setSessionExtending] = useState(false);
   const [sessionExtendError, setSessionExtendError] = useState("");
@@ -216,14 +214,8 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
   useEffect(() => {
     if (!welcomePending) return;
     consumeWelcome();
-    setWelcomeVisible(true);
-  }, [consumeWelcome, welcomePending]);
-
-  useEffect(() => {
-    if (!welcomeVisible) return;
-    const timeout = window.setTimeout(() => setWelcomeVisible(false), 4500);
-    return () => window.clearTimeout(timeout);
-  }, [welcomeVisible]);
+    showToast({ kind: "success", title: `Welcome, ${welcomeName}`, message: "Your developer workspace is ready." });
+  }, [consumeWelcome, showToast, welcomeName, welcomePending]);
 
   useEffect(() => {
     document.title = `${activeNavigationLabel} | PesaGuard Developer Platform`;
@@ -1181,21 +1173,6 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
       </div>
 
       {shortcutHint && <div className="shortcut-hint" role="status">{shortcutHint}</div>}
-
-      {welcomeVisible && (
-        <section className="welcome-toast" role="status" aria-live="polite" aria-label="Welcome to PesaGuard">
-          <span className="welcome-toast__icon" aria-hidden="true"><Sparkles size={20} /></span>
-          <div className="welcome-toast__copy">
-            <span className="welcome-toast__eyebrow">WELCOME TO PESAGUARD</span>
-            <strong>Welcome, {welcomeName}</strong>
-            <span>Your developer workspace is ready. Let's build with confidence.</span>
-          </div>
-          <button className="welcome-toast__dismiss" type="button" aria-label="Dismiss welcome message" onClick={() => setWelcomeVisible(false)}>
-            <X size={16} />
-          </button>
-          <span className="welcome-toast__progress" aria-hidden="true" />
-        </section>
-      )}
 
       {shortcutHelpOpen && !sessionTimeoutVisible && (
         <div className="dialog-backdrop shortcut-help-backdrop" onMouseDown={(event) => {

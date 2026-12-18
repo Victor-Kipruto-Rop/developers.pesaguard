@@ -1,3 +1,4 @@
+import { ActionFeedback } from "../../components/ui/ToastProvider";
 import { ValidatedForm } from "../../components/forms/ValidatedForm";
 import { getUserMessage } from "../../lib/errors";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
@@ -625,8 +626,8 @@ export function LoadTestingPage() {
       {!context.projectId || !context.environmentId
         ? <p className="workflow-hint load-test-context-warning" role="status">Select a project and environment in the workspace header to create a load test and scope this view.</p>
         : <p className="workflow-hint load-test-context">Current context: {context.projectName || "Selected project"} · {context.environmentName || "Selected environment"} ({context.environmentType || "environment type unavailable"})</p>}
-      {error && <p className="workflow-error load-test-feedback" role="alert">{error}</p>}
-      {message && <p className="workflow-success load-test-feedback" role="status">{message}</p>}
+      <ActionFeedback kind="error" message={error} />
+      <ActionFeedback kind="info" message={message} />
 
       <div className="load-test-layout">
         <section className="panel load-test-list-panel" aria-labelledby="load-test-list-title">

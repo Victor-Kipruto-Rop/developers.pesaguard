@@ -1,3 +1,4 @@
+import { ActionFeedback } from "../../components/ui/ToastProvider";
 import { getUserMessage } from "../../lib/errors";
 import { useEffect, useState } from "react";
 import { MonitorSmartphone, RefreshCw } from "lucide-react";
@@ -75,8 +76,8 @@ export function SessionsPage() {
           <button className="button button--secondary" type="button" disabled={loading || revokingOthers || Boolean(revokingId) || !sessions.some((session) => !session.current)} onClick={() => void endOtherSessions()}>{revokingOthers ? "Revoking…" : "Revoke other sessions"}</button>
         </div>}
       />
-      {error && <p className="notification-alert" role="alert">{error}</p>}
-      {notice && <p className="notification-success" role="status">{notice}</p>}
+      <ActionFeedback kind="error" message={error} />
+      <ActionFeedback kind="success" message={notice} />
       <section className="stats-grid stats-grid--three">
         <article className="stat-card"><div className="stat-card-top"><span>Active sessions</span><MonitorSmartphone size={17} /></div><div className="stat-value">{loading && sessions.length === 0 ? "—" : sessions.length}</div><div className="stat-foot">{error || "Current sessions returned by the system"}</div></article>
       </section>

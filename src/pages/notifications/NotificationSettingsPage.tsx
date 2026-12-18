@@ -1,3 +1,4 @@
+import { ActionFeedback, useToast } from "../../components/ui/ToastProvider";
 import { getUserMessage } from "../../lib/errors";
 import { useEffect, useState } from "react";
 import { Bell, Check, Mail, RotateCcw } from "lucide-react";
@@ -41,6 +42,7 @@ export function NotificationSettingsPage({ standalone = false }: { standalone?: 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const { showToast } = useToast();
 
   async function load() {
     setLoading(true);
@@ -105,7 +107,7 @@ export function NotificationSettingsPage({ standalone = false }: { standalone?: 
       setDraft(next);
       setNotice("Notification preferences saved.");
     } catch (requestError) {
-      setError(getUserMessage(requestError, "Could not save notification preferences."));
+      showToast({ kind: "error", title: "Could not save preferences", message: getUserMessage(requestError, "Try again.") });
     } finally {
       setSaving(false);
     }
@@ -131,7 +133,7 @@ export function NotificationSettingsPage({ standalone = false }: { standalone?: 
       setDraft(next);
       setNotice("Notification preferences restored to defaults.");
     } catch (requestError) {
-      setError(getUserMessage(requestError, "Could not restore notification preferences."));
+      showToast({ kind: "error", title: "Could not restore preferences", message: getUserMessage(requestError, "Try again.") });
     } finally {
       setSaving(false);
     }
@@ -146,7 +148,7 @@ export function NotificationSettingsPage({ standalone = false }: { standalone?: 
         <button className="button button--ghost" type="button" disabled={saving || loading} onClick={() => void resetPreferences()}><RotateCcw size={14} />Restore defaults</button>
       </div>
       {error && <p className="notification-alert" role="alert">{error}</p>}
-      {notice && <p className="notification-success" role="status">{notice}</p>}
+      <ActionFeedback kind="success" message={notice} />
       {unavailableChannels.length > 0 && <p className="notification-alert" role="status">
         Not configured yet: {unavailableChannels.map((channel) => channel.replaceAll("_", " ").toLowerCase()).join(", ")}.
         These channels cannot be enabled until a delivery provider is configured.

@@ -1,3 +1,4 @@
+import { ActionFeedback } from "../../components/ui/ToastProvider";
 import { ValidatedForm } from "../../components/forms/ValidatedForm";
 import { getUserMessage } from "../../lib/errors";
 import { Archive, FolderKanban, Plus, RotateCcw, Search, X } from "lucide-react";
@@ -174,8 +175,7 @@ export function ProjectsPage({ onNavigate }: { onNavigate: (page: PageId) => voi
       />
 
       {!isAuthenticated && <div className="preview-notice"><span className="notice-icon"><FolderKanban size={16} /></span><p><strong>Sign in required</strong> — Project data and actions are available only through an authenticated workspace session. No sample projects are shown.</p></div>}
-      {success && <p className="workflow-success" role="status">{success}</p>}
-      {error && !createDialogOpen && <p className="workflow-error" role="alert">{error}</p>}
+      <ActionFeedback kind={error ? "error" : "success"} message={error || success} />
 
       <section className="panel project-directory">
         <div className="project-directory-heading">
@@ -222,7 +222,6 @@ export function ProjectsPage({ onNavigate }: { onNavigate: (page: PageId) => voi
               <label>Project name<input required minLength={2} maxLength={120} value={projectName} onChange={(event) => setProjectName(event.target.value)} placeholder="Payments integration" /></label>
               {projectNameDraftRestored && <p className="workflow-hint" role="status">Recovered your unfinished project name from this browser.</p>}
               <p className="workflow-hint">The project is created in the authenticated organization. External services are not provisioned.</p>
-              {error && <p className="workflow-error" role="alert">{error}</p>}
               <div className="workflow-form-actions"><button className="button button--secondary" type="button" disabled={saving} onClick={() => setCreateDialogOpen(false)}>Cancel</button><button className="button button--primary" type="submit" disabled={saving || projectName.trim().length < 2}><Plus size={15} />{saving ? "Creating…" : "Create project"}</button></div>
             </ValidatedForm>
           </section>
@@ -235,7 +234,6 @@ export function ProjectsPage({ onNavigate }: { onNavigate: (page: PageId) => voi
               <div><span className="section-eyebrow">PROJECT MANAGEMENT</span><h2 id="archive-project-title">Archive “{archiveTarget.name}”?</h2><p>The project will be archived in the system and will no longer be available for active development.</p></div>
               <button className="icon-button" type="button" aria-label="Close dialog" onClick={() => setArchiveTarget(null)}><X size={17} /></button>
             </div>
-            {error && <p className="workflow-error" role="alert">{error}</p>}
             <div className="workflow-form-actions"><button className="button button--secondary" type="button" disabled={saving} onClick={() => setArchiveTarget(null)}>Cancel</button><button className="button button--primary" type="button" disabled={saving} onClick={() => void archiveProject()}><Archive size={14} />{saving ? "Archiving…" : "Archive project"}</button></div>
           </section>
         </div>
@@ -247,7 +245,6 @@ export function ProjectsPage({ onNavigate }: { onNavigate: (page: PageId) => voi
               <div><span className="section-eyebrow">PROJECT MANAGEMENT</span><h2 id="restore-project-title">Restore â€œ{restoreTarget.name}â€?</h2><p>The project will become active again. Its existing historical data remains unchanged.</p></div>
               <button className="icon-button" type="button" aria-label="Close dialog" onClick={() => setRestoreTarget(null)}><X size={17} /></button>
             </div>
-            {error && <p className="workflow-error" role="alert">{error}</p>}
             <div className="workflow-form-actions"><button className="button button--secondary" type="button" disabled={saving} onClick={() => setRestoreTarget(null)}>Cancel</button><button className="button button--primary" type="button" disabled={saving} onClick={() => void restoreProject()}><RotateCcw size={14} />{saving ? "Restoringâ€¦" : "Restore project"}</button></div>
           </section>
         </div>
