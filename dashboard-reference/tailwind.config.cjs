@@ -1,5 +1,5 @@
-import type { Config } from "tailwindcss";
-export default {
+/** @type {import("tailwindcss").Config} */
+module.exports = {
   content: ["./app/**/*.{ts,tsx}", "./lib/**/*.{ts,tsx}"],
   theme: { extend: {
     colors: { canvas:"#FAFAFB", surface:"#FFFFFF", border:"#E5E7EB", subtle:"#F3F4F6",
@@ -10,4 +10,4 @@ export default {
     fontFamily:{sans:["Inter","system-ui","sans-serif"],mono:["JetBrains Mono","monospace"]},
     borderRadius:{card:"12px",control:"10px",nav:"8px"}
   } }
-} satisfies Config;
+};
