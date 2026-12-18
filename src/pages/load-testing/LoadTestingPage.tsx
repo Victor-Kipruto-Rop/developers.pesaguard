@@ -16,7 +16,8 @@ import {
 } from "lucide-react";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { apiData } from "../../lib/api";
-import { readActiveEnvironmentContext } from "../../lib/activeEnvironment";
+import type { ActiveEnvironmentContext } from "../../lib/activeEnvironment";
+import { useDeveloperWorkspace } from "../../components/layout/AppShell";
 
 type LoadTestStage = { durationSeconds: number; targetVus: number };
 type LoadTestThreshold = { metric: string; operator: string; value: number };
@@ -183,12 +184,12 @@ function isActive(status?: string | null) {
   return Boolean(status && ACTIVE_RUN_STATUSES.has(status.toUpperCase()));
 }
 
-function environmentIsProduction(test: LoadTest, context: ReturnType<typeof readActiveEnvironmentContext>) {
+function environmentIsProduction(test: LoadTest, context: ActiveEnvironmentContext) {
   return test.environmentId === context.environmentId
     && context.environmentType.toUpperCase() === "PRODUCTION";
 }
 
-function requiresExplicitRunConfirmation(test: LoadTest, context: ReturnType<typeof readActiveEnvironmentContext>) {
+function requiresExplicitRunConfirmation(test: LoadTest, context: ActiveEnvironmentContext) {
   if (environmentIsProduction(test, context)) return true;
   const selectedType = test.environmentId === context.environmentId ? context.environmentType.trim() : "";
   return !selectedType;
@@ -229,7 +230,11 @@ function draftFromTest(test: LoadTest): TestDraft {
 }
 
 export function LoadTestingPage() {
-  const [context, setContext] = useState(readActiveEnvironmentContext);
+  const { testContext } = useDeveloperWorkspace();
+  const context: ActiveEnvironmentContext = {
+    projectId: testContext?.projectId ?? "", environmentId: testContext?.environmentId ?? "",
+    projectName: "", environmentName: "Test", environmentType: "SANDBOX",
+  };
   const [tests, setTests] = useState<LoadTest[]>([]);
   const [apiKeys, setApiKeys] = useState<ApiKeyOption[]>([]);
   const [selectedId, setSelectedId] = useState("");
@@ -249,18 +254,6 @@ export function LoadTestingPage() {
   const [productionConfirmation, setProductionConfirmation] = useState(false);
   const [productionAcknowledged, setProductionAcknowledged] = useState(false);
   const [productionPhrase, setProductionPhrase] = useState("");
-
-  useEffect(() => {
-    const syncContext = () => setContext(readActiveEnvironmentContext());
-    window.addEventListener("pesaguard:active-context-changed", syncContext);
-    window.addEventListener("pesaguard:environment-selected", syncContext);
-    window.addEventListener("pesaguard:project-selected", syncContext);
-    return () => {
-      window.removeEventListener("pesaguard:active-context-changed", syncContext);
-      window.removeEventListener("pesaguard:environment-selected", syncContext);
-      window.removeEventListener("pesaguard:project-selected", syncContext);
-    };
-  }, []);
 
   const reload = useCallback(() => setRefreshKey((key) => key + 1), []);
 
@@ -317,8 +310,8 @@ export function LoadTestingPage() {
         const loaded = normalizeLoadTests(payload);
         setTests(loaded);
         const matching = loaded.filter((test) =>
-          (!context.projectId || !test.projectId || test.projectId === context.projectId)
-          && (!context.environmentId || !test.environmentId || test.environmentId === context.environmentId),
+          (test.projectId === context.projectId)
+          && (test.environmentId === context.environmentId),
         );
         setSelectedId((current) => matching.some((test) => test.id === current) ? current : matching[0]?.id ?? "");
       })
@@ -336,8 +329,8 @@ export function LoadTestingPage() {
   }, [context.environmentId, context.projectId, refreshKey]);
 
   const visibleTests = useMemo(() => tests.filter((test) =>
-    (!context.projectId || !test.projectId || test.projectId === context.projectId)
-    && (!context.environmentId || !test.environmentId || test.environmentId === context.environmentId),
+    (test.projectId === context.projectId)
+    && (test.environmentId === context.environmentId),
   ), [context.environmentId, context.projectId, tests]);
 
   useEffect(() => {
@@ -428,7 +421,7 @@ export function LoadTestingPage() {
     setError("");
     setMessage("");
     if (!context.projectId || !context.environmentId) {
-      setError("Select a project and environment in the workspace header before configuring a load test.");
+      setError("The API has not confirmed Test access. Open API Keys to check your setup.");
       return;
     }
     if (apiKeys.length > 0 && !draft.apiKeyId) {
@@ -624,8 +617,8 @@ export function LoadTestingPage() {
         <p><strong>Use safe targets only.</strong> Test only supported API routes intended for repeated requests. Do not target routes that move money, send messages, invoke third parties, or cause other financial or external side effects. Production runs require an additional explicit confirmation.</p>
       </aside>
       {!context.projectId || !context.environmentId
-        ? <p className="workflow-hint load-test-context-warning" role="status">Select a project and environment in the workspace header to create a load test and scope this view.</p>
-        : <p className="workflow-hint load-test-context">Current context: {context.projectName || "Selected project"} · {context.environmentName || "Selected environment"} ({context.environmentType || "environment type unavailable"})</p>}
+        ? <p className="workflow-hint load-test-context-warning" role="status">Test access is required to configure a load test.</p>
+        : <p className="workflow-hint load-test-context">Requests are scoped to Test.</p>}
       <ActionFeedback kind="error" message={error} />
       <ActionFeedback kind="info" message={message} />
 

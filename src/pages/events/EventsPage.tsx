@@ -6,16 +6,8 @@ import { Activity, RefreshCw } from "lucide-react";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { useAuth } from "../../context/AuthContext";
 import { apiData } from "../../lib/api";
-import {
-  readActiveEnvironmentContext,
-  readActiveEnvironmentId,
-  readActiveProjectId,
-  setActiveEnvironment,
-  setActiveProject,
-} from "../../lib/activeEnvironment";
+import { useDeveloperWorkspace } from "../../components/layout/AppShell";
 
-type Project = { id: string; name: string };
-type Environment = { id: string; projectId: string; name: string; type: string; status: string; baseUrl?: string };
 type EventType = { name: string; description: string; category: string; version: number; lifecycle: string };
 type EmittedEvent = {
   id: string;
@@ -36,10 +28,9 @@ type Endpoint = { id: string; name: string; status: string };
 
 export function EventsPage() {
   const { isAuthenticated } = useAuth();
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [projectId, setProjectId] = useState("");
-  const [environments, setEnvironments] = useState<Environment[]>([]);
-  const [environmentId, setEnvironmentId] = useState("");
+  const { testContext } = useDeveloperWorkspace();
+  const projectId = testContext?.projectId ?? "";
+  const environmentId = testContext?.environmentId ?? "";
   const [catalog, setCatalog] = useState<EventType[]>([]);
   const [events, setEvents] = useState<EmittedEvent[]>([]);
   const [eventPage, setEventPage] = useState(0);
@@ -64,71 +55,15 @@ export function EventsPage() {
     const controller = new AbortController();
     setLoading(true);
     setError("");
-    void Promise.all([
-      apiData<PageResponse<Project>>("/api/v1/projects?page=0&size=100", { signal: controller.signal }),
-      apiData<EventType[]>("/api/v1/events/catalog", { signal: controller.signal }),
-    ]).then(([projectResult, eventTypes]) => {
-      if (!Array.isArray(projectResult.items) || !Array.isArray(eventTypes)) {
-        throw new Error("The events API returned an invalid response.");
-      }
-      setProjects(projectResult.items);
+    void apiData<EventType[]>("/api/v1/events/catalog", { signal: controller.signal }).then((eventTypes) => {
+      if (!Array.isArray(eventTypes) || controller.signal.aborted) return;
       setCatalog(eventTypes);
-      const selected = projectResult.items.find((project) => project.id === readActiveProjectId())
-        ?? projectResult.items[0];
-      setProjectId((current) => projectResult.items.some((project) => project.id === current)
-        ? current : selected?.id ?? "");
-      if (selected) setActiveProject(selected);
       setEventType((current) => current || eventTypes[0]?.name || "");
     }).catch((requestError: unknown) => {
       if (!controller.signal.aborted) setError(getUserMessage(requestError, "Event data could not be loaded."));
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [isAuthenticated, refreshKey]);
-
-  useEffect(() => {
-    if (!isAuthenticated || !projectId) {
-      setEnvironments([]);
-      setEnvironmentId("");
-      setEvents([]);
-      setSubscriptions([]);
-      setEventTotal(0);
-      setSubscriptionTotal(0);
-      return;
-    }
-    const project = projects.find((item) => item.id === projectId);
-    if (!project) return;
-    const controller = new AbortController();
-    void apiData<Environment[]>(
-      `/api/v1/projects/${encodeURIComponent(projectId)}/environments`,
-      { signal: controller.signal },
-    ).then((result) => {
-      if (!Array.isArray(result)) throw new Error("The environments API returned an invalid response.");
-      if (controller.signal.aborted) return;
-      setEnvironments(result);
-      const selected = result.find((environment) => environment.id === readActiveEnvironmentId(projectId))
-        ?? result.find((environment) => environment.type === "SANDBOX" && environment.status === "ACTIVE")
-        ?? result.find((environment) => environment.status === "ACTIVE");
-      setEnvironmentId(selected?.id ?? "");
-      if (selected) setActiveEnvironment(project, selected);
-    }).catch((requestError: unknown) => {
-      if (!controller.signal.aborted) {
-        setEnvironments([]);
-        setEnvironmentId("");
-        setError(getUserMessage(requestError, "Project environments could not be loaded."));
-      }
-    });
-    return () => controller.abort();
-  }, [isAuthenticated, projectId, projects]);
-
-  useEffect(() => {
-    function syncActiveEnvironment() {
-      const context = readActiveEnvironmentContext();
-      setProjectId(context.projectId);
-      setEnvironmentId(context.environmentId);
-    }
-    window.addEventListener("pesaguard:active-context-changed", syncActiveEnvironment);
-    return () => window.removeEventListener("pesaguard:active-context-changed", syncActiveEnvironment);
-  }, []);
 
   useEffect(() => {
     if (!isAuthenticated || !projectId || !environmentId) {
@@ -233,26 +168,8 @@ export function EventsPage() {
           <div className="table-scroll"><table className="data-table"><thead><tr><th>EVENT TYPE</th><th>DESCRIPTION</th><th>CATEGORY</th><th>VERSION</th><th>LIFECYCLE</th></tr></thead><tbody>{catalog.map((type) => <tr key={type.name}><td><code>{type.name}</code></td><td>{type.description}</td><td>{type.category}</td><td>v{type.version}</td><td>{type.lifecycle}</td></tr>)}</tbody></table></div>}
       </section>
       <section className="panel">
-        <div className="panel-heading"><div><h2>Subscribe a webhook endpoint</h2><p>Subscriptions are scoped to an organization project and a registered endpoint.</p></div></div>
+        <div className="panel-heading"><div><h2>Subscribe a webhook endpoint</h2><p>Subscriptions use your Test workspace and the registered endpoint you choose.</p></div></div>
         <ValidatedForm className="workflow-form" onSubmit={createSubscription}>
-          <label>Project<select required value={projectId} onChange={(event) => {
-            const project = projects.find((item) => item.id === event.target.value);
-            if (!project) return;
-            setProjectId(project.id);
-            setEnvironmentId("");
-            setEventPage(0);
-            setSubscriptionPage(0);
-            setActiveProject(project);
-          }} disabled={!isAuthenticated || saving || projects.length === 0}><option value="">Select a project</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>
-          <label>Environment<select required value={environmentId} onChange={(event) => {
-            const project = projects.find((item) => item.id === projectId);
-            const environment = environments.find((item) => item.id === event.target.value);
-            if (!project || !environment) return;
-            setEnvironmentId(environment.id);
-            setEventPage(0);
-            setSubscriptionPage(0);
-            setActiveEnvironment(project, environment);
-          }} disabled={!projectId || saving || environments.length === 0}><option value="">Select an environment</option>{environments.map((environment) => <option key={environment.id} value={environment.id}>{environment.name} ({environment.type})</option>)}</select></label>
           <label>Webhook endpoint<select required value={endpointId} onChange={(event) => setEndpointId(event.target.value)} disabled={!projectId || saving || endpoints.length === 0}><option value="">Select an active endpoint</option>{endpoints.map((endpoint) => <option key={endpoint.id} value={endpoint.id}>{endpoint.name}</option>)}</select></label>
           <label>Event type<select required value={eventType} onChange={(event) => setEventType(event.target.value)} disabled={saving || catalog.length === 0}>{catalog.map((type) => <option key={type.name} value={type.name}>{type.name}</option>)}</select></label>
           <div className="workflow-form-actions"><button className="button button--primary" type="submit" disabled={!isAuthenticated || saving || !projectId || !environmentId || !endpointId || !eventType}>{saving ? "Saving…" : "Create subscription"}</button></div>
@@ -260,7 +177,7 @@ export function EventsPage() {
       </section>
       <section className="panel table-panel">
         <div className="panel-heading"><div><h2>Committed platform events</h2><p>Latest outbox records. Payload bodies are intentionally not exposed in this list.</p></div><span className="table-tag">{eventTotal} RECORDS</span></div>
-        {loading ? <p className="workflow-hint" role="status">Loading event records…</p> : events.length === 0 ? <div className="organization-live-empty"><Activity size={18} />No events are available for this organization.</div> :
+        {loading ? <p className="workflow-hint" role="status">Loading event records…</p> : events.length === 0 ? <div className="organization-live-empty"><Activity size={18} />No events have been recorded for Test.</div> :
           <div className="table-scroll"><table className="data-table"><thead><tr><th>CREATED</th><th>TYPE</th><th>PROJECT</th><th>OUTBOX STATUS</th><th>ATTEMPTS</th><th>TRACE ID</th></tr></thead><tbody>{events.map((item) => <tr key={item.id}><td>{new Date(item.createdAt).toLocaleString()}</td><td><code>{item.eventType}</code></td><td>{item.projectId ?? "Organization"}</td><td>{item.status}</td><td>{item.attemptCount}</td><td>{item.traceId ? <code>{item.traceId}</code> : "—"}</td></tr>)}</tbody></table></div>}
         {eventTotal > 50 && <div className="events-pagination"><span>Page {eventPage + 1} of {Math.max(1, Math.ceil(eventTotal / 50))}</span><div><button className="button button--secondary" type="button" disabled={loading || eventPage === 0} onClick={() => setEventPage((current) => Math.max(0, current - 1))}>Previous</button><button className="button button--secondary" type="button" disabled={loading || (eventPage + 1) * 50 >= eventTotal} onClick={() => setEventPage((current) => current + 1)}>Next</button></div></div>}
       </section>

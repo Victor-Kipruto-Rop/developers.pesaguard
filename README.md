@@ -62,29 +62,19 @@ For an isolated browser fixture build only:
 `VITE_API_BASE_URL=http://127.0.0.1:4205 npm run build -- --mode fixture`.
 Do not deploy a fixture build.
 
-### Production API key workflow
+### API keys and managed Test access
 
-In the signed-in portal, choose a project, then **API Keys → Production**.
-The access card is scoped to that exact project and environment. First-time
-requesters confirm the prefilled workspace and application details, select real
-API scopes, and add their expected usage and security details. Review and
-activation remain backend decisions; approval alone does not unlock issuance.
-An active, unexpired grant allows authorized teammates to create additional keys
-with scopes listed on that grant without another application. The existing
-credential API still checks role and environment policy, and the secret is shown
-once. Verify and launch live traffic separately in **Go Live**.
+Open **API Keys → Add API key**, then enter a name, optional description, and
+the server-approved permissions. The API sets up the managed Test workspace
+when the first Test key is created. New keys from this portal are Test only;
+expiration follows server policy and the secret is displayed once.
 
-On backends with the scoped issuance policy, the **Add API key** dialog asks
-only for a name, an optional description and permissions. A backend-allowed
-read-only preset is shown when available. The current project and Test or Live
-environment are shown outside the editable fields; expiration is determined by
-backend policy. The server must approve the precise environment and permissions
-on creation. An older API that lacks the policy endpoint keeps the earlier
-expiration and rename controls. An authorization or service error is not
-treated as an invitation to fall back.
+Existing keys are listed by type, as permitted by the signed-in role. Eligible
+existing keys can still be edited, rotated or revoked, including Live keys.
+For production onboarding, contact Developer Support. The signed-in portal no
+longer provides manual project or environment management.
 
-To run the browser fixture, build and preview in fixture mode with
-`VITE_API_BASE_URL=http://127.0.0.1:4397`, then run
-`node tests/developer-production.browser.mjs` with Playwright and Chromium
-available. The fixture intercepts all API calls; it does not request access or
-create credentials on a real server.
+Build and preview in fixture mode with
+`VITE_API_BASE_URL=http://127.0.0.1:4397 npm run build -- --mode fixture`, then run
+`node tests/api-key-inventory.browser.mjs` with Playwright and Chromium available.
+The fixture intercepts all API calls and never creates real credentials.

@@ -1,3 +1,4 @@
+import { useDeveloperWorkspace } from "../../components/layout/AppShell";
 import { getUserMessage } from "../../lib/errors";
 import { useEffect, useState } from "react";
 import { Activity } from "lucide-react";
@@ -5,7 +6,7 @@ import { PageHeader } from "../../components/ui/PageHeader";
 import { useAuth } from "../../context/AuthContext";
 import { apiData } from "../../lib/api";
 
-type SandboxInstance = { id: string; name: string; status: string };
+type SandboxInstance = { id: string; name: string; status: string; environmentId: string };
 type Execution = {
   id: string;
   environmentType: string;
@@ -21,12 +22,14 @@ type ActivityRow = Execution & { sandboxName: string };
 
 export function SandboxActivityPage() {
   const { isAuthenticated } = useAuth();
+  const { testContext } = useDeveloperWorkspace();
+  const environmentId = testContext?.environmentId;
   const [rows, setRows] = useState<ActivityRow[]>([]);
   const [loading, setLoading] = useState(isAuthenticated);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (!isAuthenticated || !environmentId) {
       setRows([]);
       setLoading(false);
       return;
@@ -37,7 +40,7 @@ export function SandboxActivityPage() {
     void apiData<SandboxInstance[]>("/api/v1/sandboxes")
       .then(async (sandboxes) => {
         if (!Array.isArray(sandboxes)) throw new Error("The sandbox API returned an invalid list.");
-        const executions = await Promise.all(sandboxes.map(async (sandbox) => {
+        const executions = await Promise.all(sandboxes.filter((sandbox) => sandbox.environmentId === environmentId).map(async (sandbox) => {
           const items = await apiData<Execution[]>(`/api/v1/sandboxes/${encodeURIComponent(sandbox.id)}/executions?limit=100`);
           if (!Array.isArray(items)) throw new Error(`The execution API returned an invalid list for ${sandbox.name}.`);
           return items.map((item) => ({ ...item, sandboxName: sandbox.name }));
@@ -49,7 +52,7 @@ export function SandboxActivityPage() {
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, environmentId]);
 
   return (
     <>

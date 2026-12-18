@@ -1,7 +1,7 @@
 import "./DeveloperWorkspace.css";
 import { DeveloperBrandMark } from "../brand/DeveloperBrandMark";
 import { getUserMessage } from "../../lib/errors";
-import { createContext, useContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { Fragment, createContext, useContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   Activity,
   ArrowRight,
@@ -12,11 +12,9 @@ import {
   CircleHelp,
   Command,
   FileText,
-  FolderKanban,
   KeyRound,
   LogOut,
   ExternalLink,
-  Globe,
   Gauge,
   LayoutDashboard,
   LifeBuoy,
@@ -26,7 +24,6 @@ import {
   PanelLeftOpen,
   RotateCw,
   Search,
-  ShieldCheck,
   UserRound,
   X,
   Webhook,
@@ -43,13 +40,7 @@ import { useAuth } from "../../context/AuthContext";
 import { apiData, refreshSession } from "../../lib/api";
 import { isFeatureEnabled, featureForPage } from "../../lib/runtimeFeatures";
 import { useToast } from "../ui/ToastProvider";
-import {
-  readActiveEnvironmentContext,
-  readActiveEnvironmentId,
-  readActiveProjectId,
-  setActiveEnvironment,
-  setActiveProject,
-} from "../../lib/activeEnvironment";
+import { parseTestKeyIssuance, testKeyInventoryPath, type TestKeyIssuance } from "../../lib/keyIssuancePolicy";
 
 type NotificationItem = {
   id: string;
@@ -59,19 +50,19 @@ type NotificationItem = {
   createdAt: string;
 };
 type NotificationInbox = { items: NotificationItem[]; unreadCount: number };
-type HeaderProject = { id: string; name: string };
-type HeaderEnvironment = { id: string; projectId: string; name: string; type: string; status: string; baseUrl: string };
 type DeveloperWorkspaceContext = {
-  project: HeaderProject | undefined;
-  environment: HeaderEnvironment | undefined;
+  policy: TestKeyIssuance | undefined;
+  testContext: { projectId: string; environmentId: string } | undefined;
+  refreshPolicy: () => void;
   loading: boolean;
   error: string;
   featureEnabled: (page: PageId) => boolean;
 };
 
 const DeveloperWorkspace = createContext<DeveloperWorkspaceContext>({
-  project: undefined,
-  environment: undefined,
+  policy: undefined,
+  testContext: undefined,
+  refreshPolicy: () => undefined,
   loading: true,
   error: "",
   featureEnabled: () => false,
@@ -81,7 +72,6 @@ export function useDeveloperWorkspace() {
   return useContext(DeveloperWorkspace);
 }
 
-type HeaderProjectList = { items: HeaderProject[] };
 type WorkspaceSearchResult = { id: string; type: "PROJECT" | "ENVIRONMENT" | "API_KEY" | "WEBHOOK" | "LOG"; label: string; detail: string; projectId: string | null };
 type ChangelogEntry = {
   id: string;
@@ -141,12 +131,6 @@ function readPageUsage(storageKey: string): PageUsage[] {
 }
 
 const workspaceNavigationParents: Partial<Record<PageId, PageId>> = {
-  "project-overview": "projects",
-  "project-settings": "projects",
-  "project-activity": "projects",
-  environments: "projects",
-  "environment-detail": "projects",
-  "environment-settings": "projects",
   "oauth-applications": "api-keys",
   "service-accounts": "api-keys",
   "api-catalog": "api-explorer",
@@ -195,28 +179,24 @@ function recommendationScore(entry: CommandEntry, query: string, usage: PageUsag
 
 const shortcutPages: Record<string, PageId> = {
   d: "overview",
-  p: "projects",
+  k: "api-keys",
   a: "api-catalog",
   w: "webhooks",
   l: "logs",
 };
 
 const commandEntries: CommandEntry[] = [
-  { id: "create-project", label: "Create project", detail: "Start a new project from a template.", keywords: ["new", "project", "template"], group: "Commands", icon: FolderKanban, action: { kind: "navigate", page: "projects", intent: "create-project" } },
   { id: "create-api-key", label: "Create API key", detail: "Open the connected API credential manager.", keywords: ["new", "credential", "token", "api key"], group: "Commands", icon: KeyRound, action: { kind: "navigate", page: "api-keys" } },
   { id: "create-webhook", label: "Create webhook", detail: "Open connected webhook management.", keywords: ["new", "endpoint", "events", "webhook"], group: "Commands", icon: Webhook, action: { kind: "navigate", page: "webhooks" } },
   { id: "open-api-explorer", label: "Open API Explorer", detail: "Browse endpoint request examples.", keywords: ["api", "endpoints", "explorer", "request"], group: "Commands", icon: Network, action: { kind: "navigate", page: "api-explorer" } },
   { id: "view-api-logs", label: "View API logs", detail: "Search request, response, auth, event, webhook, and audit logs.", keywords: ["logs", "requests", "usage", "analytics", "activity"], group: "Commands", icon: Activity, action: { kind: "navigate", page: "logs" } },
   { id: "rotate-credential", label: "Rotate credential", detail: "Open credentials to rotate an existing API key.", keywords: ["api key", "rotate", "secret", "credential"], group: "Commands", icon: RotateCw, action: { kind: "navigate", page: "api-keys" } },
-  { id: "open-golive", label: "Open Go-Live", detail: "Verify Production readiness and launch an integration.", keywords: ["production", "go-live", "readiness", "launch", "deploy"], group: "Commands", icon: ShieldCheck, action: { kind: "navigate", page: "go-live" } },
   { id: "open-documentation", label: "Open documentation", detail: "Open the PesaGuard developer documentation.", keywords: ["docs", "help", "guides", "reference"], group: "Commands", icon: BookOpenText, action: { kind: "external", href: externalLinks.docs } },
   { id: "report-issue", label: "Contact PesaGuard Support", detail: "Search help articles or submit a support ticket from the Support Center.", keywords: ["bug", "feedback", "support", "problem", "ticket"], group: "Commands", icon: FileText, action: { kind: "navigate", page: "support-hub" } },
   { id: "search-dashboard", label: "Dashboard", detail: "Open the workspace command overview.", keywords: ["home", "overview", "dashboard"], group: "Pages", icon: LayoutDashboard, action: { kind: "navigate", page: "overview" } },
   { id: "search-apis", label: "APIs", detail: "Browse API products and versions.", keywords: ["api", "products", "catalog"], group: "Pages", icon: Network, action: { kind: "navigate", page: "api-catalog" } },
   { id: "search-load-testing", label: "Load testing", detail: "Open sandbox load testing.", keywords: ["load", "sandbox", "performance"], group: "Pages", icon: Gauge, action: { kind: "navigate", page: "load-testing" } },
   { id: "search-api-lifecycle", label: "API lifecycle", detail: "Follow an integration from discovery to production operations.", keywords: ["api lifecycle", "integration", "onboarding", "production", "deploy"], group: "Pages", icon: Activity, action: { kind: "navigate", page: "api-lifecycle" } },
-  { id: "search-projects", label: "Projects", detail: "Search and manage projects.", keywords: ["project", "workspace"], group: "Pages", icon: FolderKanban, action: { kind: "navigate", page: "projects" } },
-  { id: "search-environments", label: "Environments", detail: "Browse project environments.", keywords: ["environment", "sandbox", "staging", "production"], group: "Pages", icon: Globe, action: { kind: "navigate", page: "environments" } },
   { id: "search-api-keys", label: "API keys", detail: "Open credentials.", keywords: ["api key", "keys", "credential", "secret"], group: "Pages", icon: KeyRound, action: { kind: "navigate", page: "api-keys" } },
   { id: "search-oauth", label: "OAuth applications", detail: "Browse OAuth applications.", keywords: ["oauth", "applications", "clients"], group: "Pages", icon: KeyRound, action: { kind: "navigate", page: "oauth-applications" } },
   { id: "search-webhooks", label: "Webhooks", detail: "Browse webhook setup and delivery guidance.", keywords: ["webhook", "delivery", "events"], group: "Pages", icon: Webhook, action: { kind: "navigate", page: "webhooks" } },
@@ -250,15 +230,19 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
   const openSidebarRef = useRef<HTMLButtonElement>(null);
   const closeSidebarRef = useRef<HTMLButtonElement>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => readSidebarCollapsed(sidebarStorageKey));
-  const [selectorProjects, setSelectorProjects] = useState<HeaderProject[]>([]);
-  const [selectorEnvironments, setSelectorEnvironments] = useState<HeaderEnvironment[]>([]);
-  const [selectedProjectId, setSelectedProjectId] = useState(readActiveProjectId);
-  const [selectedEnvironmentId, setSelectedEnvironmentId] = useState(
-    () => readActiveEnvironmentContext().environmentId,
-  );
-  const [selectorLoading, setSelectorLoading] = useState(true);
-  const [workspaceReadyFor, setWorkspaceReadyFor] = useState<string | undefined>(undefined);
-  const [selectorError, setSelectorError] = useState("");
+  const [policyRevision, setPolicyRevision] = useState(0);
+  const policyIdentity = JSON.stringify([organization?.id, user?.id, policyRevision]);
+  const [policyResult, setPolicyResult] = useState<{ identity: string; policy?: TestKeyIssuance; error?: string }>();
+  const currentPolicy = policyResult?.identity === policyIdentity ? policyResult : undefined;
+  const policy = currentPolicy?.policy;
+  const hasTestContext = policy?.projectId && policy.environmentId
+    && !["PROJECT_INACTIVE", "ENVIRONMENT_INACTIVE", "TEST_CONTEXT_UNAVAILABLE"].includes(policy.reason || "");
+  const testContext = hasTestContext && policy?.projectId && policy.environmentId
+    ? { projectId: policy.projectId, environmentId: policy.environmentId } : undefined;
+  const scopedPages: PageId[] = ["usage", "logs", "debugging", "webhooks", "events", "sandbox", "sandbox-activity", "sandbox-settings", "load-testing"];
+  const needsTestContext = scopedPages.includes(activePage);
+  const canAccessKeys = hasPermission("credential:read") || hasPermission("credential:create");
+  const refreshPolicy = () => setPolicyRevision((value) => value + 1);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
 
@@ -453,101 +437,20 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
   }, [activePage, connected, features, navigationDrawer, permissionsLoaded, sidebarOpen]);
 
   useEffect(() => {
-    if (!connected) {
-      setSelectorProjects([]);
-      setSelectorEnvironments([]);
-      setSelectedProjectId("");
-      setSelectedEnvironmentId("");
-      return;
-    }
+    if (!connected || !permissionsLoaded) return;
     const controller = new AbortController();
-    setSelectorLoading(true);
-    setSelectorError("");
-    apiData<HeaderProjectList>("/api/v1/projects?page=0&size=100", { signal: controller.signal })
-      .then((result) => {
-        if (!Array.isArray(result.items)) throw new Error("The projects API returned an invalid list.");
-        if (controller.signal.aborted) return;
-        setWorkspaceReadyFor(organization?.id ?? "personal");
-        setSelectorProjects(result.items);
-        const savedProjectId = readActiveProjectId();
-        const project = result.items.find((item) => item.id === savedProjectId)
-          ?? result.items[0];
-        if (!project) {
-          setSelectorEnvironments([]);
-          setSelectedProjectId("");
-          setSelectedEnvironmentId("");
-          return;
-        }
-        setSelectedProjectId(project.id);
-        setActiveProject(project);
+    void apiData<TestKeyIssuance>(`${testKeyInventoryPath}/issuance`, { signal: controller.signal })
+      .then(parseTestKeyIssuance)
+      .then((value) => {
+        if (!controller.signal.aborted) setPolicyResult({ identity: policyIdentity, policy: value });
       })
-      .catch((cause: unknown) => {
-        if (!controller.signal.aborted) {
-          setWorkspaceReadyFor(organization?.id ?? "personal");
-          setSelectorError(getUserMessage(cause, "Projects could not be loaded."));
-          setSelectorProjects([]);
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setSelectorLoading(false);
+      .catch(() => {
+        if (!controller.signal.aborted) setPolicyResult({ identity: policyIdentity, error: "Test setup is unavailable right now." });
       });
     return () => controller.abort();
-  }, [connected, organization?.id]);
+  }, [connected, permissionsLoaded, policyIdentity]);
 
-  useEffect(() => {
-    const project = selectorProjects.find((item) => item.id === selectedProjectId);
-    if (!connected || !project) {
-      setSelectorEnvironments([]);
-      return;
-    }
-    const controller = new AbortController();
-    setSelectorLoading(true);
-    setSelectorError("");
-    apiData<HeaderEnvironment[]>(
-      `/api/v1/projects/${encodeURIComponent(project.id)}/environments`,
-      { signal: controller.signal },
-    )
-      .then((result) => {
-        if (!Array.isArray(result)) throw new Error("The environments API returned an invalid list.");
-        if (controller.signal.aborted) return;
-        setSelectorEnvironments(result);
-        const savedEnvironmentId = readActiveEnvironmentId(project.id);
-        const environment = result.find((item) => item.id === savedEnvironmentId)
-          ?? result.find((item) => item.type === "SANDBOX" && item.status === "ACTIVE")
-          ?? result.find((item) => item.status === "ACTIVE")
-          ?? result[0];
-        if (!environment) {
-          setSelectedEnvironmentId("");
-          return;
-        }
-        setSelectedEnvironmentId(environment.id);
-        setActiveEnvironment(project, environment);
-      })
-      .catch((cause: unknown) => {
-        if (!controller.signal.aborted) {
-          setSelectorError(getUserMessage(cause, "Project environments could not be loaded."));
-          setSelectorEnvironments([]);
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setSelectorLoading(false);
-      });
-    return () => controller.abort();
-  }, [connected, selectorProjects, selectedProjectId]);
-
-  useEffect(() => {
-    function syncActiveContext() {
-      const context = readActiveEnvironmentContext();
-      setSelectedProjectId(context.projectId);
-      setSelectedEnvironmentId(context.environmentId);
-    }
-    window.addEventListener("pesaguard:active-context-changed", syncActiveContext);
-    window.addEventListener("pesaguard:environment-selected", syncActiveContext);
-    return () => {
-      window.removeEventListener("pesaguard:active-context-changed", syncActiveContext);
-      window.removeEventListener("pesaguard:environment-selected", syncActiveContext);
-    };
-  }, []);
+  const testProjectId = testContext?.projectId;
 
   useEffect(() => {
     const html = document.documentElement;
@@ -718,25 +621,6 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
     return () => { active = false; };
   }, [navigationDrawer, changelogReload]);
 
-  function changeActiveProject(projectId: string) {
-    const project = selectorProjects.find((item) => item.id === projectId);
-    if (!project) return;
-    setSelectedProjectId(project.id);
-    setSelectedEnvironmentId("");
-    setSelectorEnvironments([]);
-    setActiveProject(project);
-    showToast({ kind: "success", title: "Project changed", message: `Active project: ${project.name}` });
-  }
-
-  function changeActiveEnvironment(environmentId: string) {
-    const project = selectorProjects.find((item) => item.id === selectedProjectId);
-    const environment = selectorEnvironments.find((item) => item.id === environmentId);
-    if (!project || !environment) return;
-    setSelectedEnvironmentId(environment.id);
-    setActiveEnvironment(project, environment);
-    showToast({ kind: "success", title: "Environment changed", message: `Active environment: ${environment.name}` });
-  }
-
   useEffect(() => {
     function onKeyDown(event: globalThis.KeyboardEvent) {
       const target = event.target;
@@ -822,22 +706,21 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
       void apiData<WorkspaceSearchResult[]>(`/api/v1/search?q=${encodeURIComponent(search)}`, { signal: controller.signal })
         .then((results) => {
           if (!Array.isArray(results)) return;
-          setResourceEntries(results.map((result) => ({
+          setResourceEntries(results.filter((result) => result.type === "API_KEY"
+            || (result.type === "WEBHOOK" && result.projectId === testProjectId)).map((result) => ({
             id: `resource-${result.type.toLowerCase()}-${result.id}`,
             label: result.label,
-            detail: `${result.type.replaceAll("_", " ")} · ${result.detail}`,
-            keywords: [result.type.toLowerCase(), result.detail, result.projectId ?? ""],
+            detail: result.type === "API_KEY" ? "API key" : "Webhook",
+            keywords: [result.type.toLowerCase()],
             group: "Resources",
-            icon: result.type === "PROJECT" ? FolderKanban : result.type === "ENVIRONMENT" ? Globe : result.type === "API_KEY" ? KeyRound : result.type === "WEBHOOK" ? Webhook : Activity,
-            action: result.type === "LOG"
-              ? { kind: "navigate", page: "logs", intent: `open-log:${result.id}` }
-              : { kind: "navigate", page: result.type === "PROJECT" ? "projects" : result.type === "ENVIRONMENT" ? "environments" : result.type === "API_KEY" ? "api-keys" : "webhooks" },
+            icon: result.type === "API_KEY" ? KeyRound : Webhook,
+            action: { kind: "navigate", page: result.type === "API_KEY" ? "api-keys" : "webhooks" },
           })));
         })
         .catch(() => { if (!controller.signal.aborted) setResourceEntries([]); });
     }, 180);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [connected, query]);
+  }, [connected, query, testProjectId]);
 
   const filteredEntries = useMemo(() => {
     const search = query.trim().toLowerCase();
@@ -1031,7 +914,7 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
 
         <nav className="side-nav" ref={sideNavRef} aria-label="Main navigation">
           {navigationIndicator && <span className="side-nav-active-indicator" style={navigationIndicator} aria-hidden="true" />}
-          {(["Overview", "Build", "Monitor", "Launch", "Resources"] as const).map((group) => (
+          {(["Overview", "Build", "Monitor", "Resources"] as const).map((group) => (
             <section className="nav-section" key={group} aria-label={group}>
               {(group === "Build" || group === "Monitor") && <p className="nav-section-title">{group}</p>}
               {navigationItems
@@ -1045,9 +928,7 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
                 .filter((item) => {
                   if (!connected || !permissionsLoaded || item.target.kind !== "page") return true;
                   const page = item.target.page;
-                  const required = page === "projects" ? "project:read"
-                      : page === "environments" ? "environment:read"
-                        : page === "api-keys" ? "credential:read"
+                  const required = page === "api-keys" ? "credential:read"
                           : page === "webhooks" ? "webhook:read"
                             : (page === "usage" || page === "logs") ? "usage:read"
                               : page === "activity" ? "audit:read"
@@ -1135,32 +1016,6 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
               <span>Command center</span>
               <kbd><Command size={11} aria-hidden="true" /> K <span className="shortcut-separator">/</span> Ctrl K</kbd>
             </button>
-            <div className={`environment-switcher${selectorEnvironments.find((environment) => environment.id === selectedEnvironmentId)?.type === "PRODUCTION" ? " environment-switcher--production" : " environment-switcher--nonproduction"}`}>
-              <label className="visually-hidden" htmlFor="active-project">Active project</label>
-              <select
-                id="active-project"
-                aria-label="Active project"
-                value={selectedProjectId}
-                disabled={!connected || selectorLoading || selectorProjects.length === 0}
-                onChange={(event) => changeActiveProject(event.target.value)}
-              >
-                {selectorProjects.length === 0 && <option value="">{connected ? "No projects" : "Sign in"}</option>}
-                {selectorProjects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
-              </select>
-              <span className="environment-switcher-divider" aria-hidden="true" />
-              <label className="visually-hidden" htmlFor="active-environment">Active environment</label>
-              <select
-                id="active-environment"
-                aria-label={`Active environment${selectorEnvironments.find((environment) => environment.id === selectedEnvironmentId)?.type === "PRODUCTION" ? ", production selected" : ""}`}
-                value={selectedEnvironmentId}
-                disabled={!connected || selectorLoading || selectorEnvironments.length === 0}
-                onChange={(event) => changeActiveEnvironment(event.target.value)}
-              >
-                {selectorEnvironments.length === 0 && <option value="">Select environment</option>}
-                {selectorEnvironments.map((environment) => <option key={environment.id} value={environment.id} disabled={environment.status !== "ACTIVE"}>{environment.name}{environment.type === "PRODUCTION" && !/production/i.test(environment.name) ? " · Production" : environment.type === "SANDBOX" && !/sandbox/i.test(environment.name) ? " · Sandbox" : ""}</option>)}
-              </select>
-              {selectorError && <span className="visually-hidden" role="status">{selectorError}</span>}
-            </div>
             <div className="notice-wrap">
               <button
                 className="icon-button notification-button"
@@ -1236,13 +1091,6 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
         </header>
 
         <main className="main-content" id="main-content">
-          {(workspaceNavigationParents[activePage] === "projects" || activePage === "projects")
-            && permissionsLoaded && hasPermission("project:read") && hasPermission("environment:read") && (
-              <nav className="workspace-section-nav" aria-label="Project views">
-                <button type="button" aria-current={activePage === "projects" ? "page" : undefined} onClick={() => navigate("projects")}>Projects</button>
-                <button type="button" aria-current={activePage === "environments" ? "page" : undefined} onClick={() => navigate("environments")}>Environments</button>
-              </nav>
-          )}
           {(activePage === "logs" || activePage === "activity") && permissionsLoaded
             && hasPermission("audit:read") && hasPermission("usage:read")
             && isFeatureEnabled(features, featureForPage("activity")) && isFeatureEnabled(features, featureForPage("logs")) && (
@@ -1252,16 +1100,22 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
               </nav>
           )}
           <DeveloperWorkspace.Provider value={{
-            project: workspaceReadyFor === (organization?.id ?? "personal")
-              ? selectorProjects.find((project) => project.id === selectedProjectId) : undefined,
-            environment: workspaceReadyFor === (organization?.id ?? "personal")
-              ? selectorEnvironments.find((environment) => environment.id === selectedEnvironmentId && environment.projectId === selectedProjectId && environment.status === "ACTIVE")
-              : undefined,
-            loading: selectorLoading || workspaceReadyFor !== (organization?.id ?? "personal"),
-            error: selectorError,
+            policy,
+            testContext,
+            refreshPolicy,
+            loading: !currentPolicy,
+            error: currentPolicy?.error || "",
             featureEnabled: (page) => isFeatureEnabled(features, featureForPage(page)),
           }}>
-            {children}
+            {needsTestContext && !testContext && permissionsLoaded ? <section className="panel backend-capability-state" aria-live="polite">
+              <h2>{!currentPolicy ? "Checking Test access…" : currentPolicy.error ? "Test tools unavailable" : "Test workspace not available yet"}</h2>
+              <p>{!currentPolicy ? "Checking the API for your managed Test workspace." : currentPolicy.error
+                ? "The API did not confirm Test access. No requests were sent to a different workspace."
+                : "Test tools become available when the API creates your managed Test workspace with your first key, if your role permits it."}</p>
+              {currentPolicy?.error
+                ? <button className="button button--secondary" type="button" onClick={refreshPolicy}>Retry Test access</button>
+                : currentPolicy && canAccessKeys && <button className="button button--primary" type="button" onClick={() => navigate("api-keys")}>Open API Keys</button>}
+            </section> : needsTestContext ? testContext && <Fragment key={`${testContext.projectId}:${testContext.environmentId}`}>{children}</Fragment> : children}
           </DeveloperWorkspace.Provider>
         </main>
       </div>
@@ -1280,7 +1134,7 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
             <dl className="shortcut-help-list">
               <div><dt>Open global search</dt><dd><kbd>Ctrl</kbd> <span>+</span> <kbd>K</kbd><small>or</small><kbd>⌘</kbd><span>+</span><kbd>K</kbd></dd></div>
               <div><dt>Show this shortcut guide</dt><dd><kbd>?</kbd></dd></div>
-              <div><dt>Go to a page</dt><dd><kbd>G</kbd><small>then</small><kbd>D</kbd>, <kbd>P</kbd>, <kbd>A</kbd>, <kbd>W</kbd>, <kbd>S</kbd>, <small>or</small> <kbd>L</kbd></dd></div>
+              <div><dt>Go to a page</dt><dd><kbd>G</kbd><small>then</small><kbd>D</kbd>, <kbd>K</kbd>, <kbd>A</kbd>, <kbd>W</kbd>, <small>or</small> <kbd>L</kbd></dd></div>
               <div><dt>Close the current menu or dialog</dt><dd><kbd>Esc</kbd></dd></div>
               <div><dt>Move through search results</dt><dd><kbd>↑</kbd> <span>/</span> <kbd>↓</kbd> <small>then</small> <kbd>Enter</kbd></dd></div>
             </dl>

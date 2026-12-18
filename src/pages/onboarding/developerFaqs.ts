@@ -41,7 +41,7 @@ export const developerFaqGroups: DeveloperFaqGroup[] = [
         question: "Can I use developer resources before verifying my email?",
         answer: [
           "No. A correct password for an unverified account is not enough to establish a session. The verification step must succeed before protected developer-platform functionality is available.",
-          "This gate applies to sensitive workspace capabilities such as projects, environments, credentials, API Explorer, webhooks, and usage information. Completing verification does not skip the remaining workspace onboarding steps.",
+          "This gate applies to sensitive workspace capabilities such as credentials, API Explorer, webhooks, and usage information. Verification does not grant Live access.",
         ],
       },
       {
@@ -111,21 +111,21 @@ export const developerFaqGroups: DeveloperFaqGroup[] = [
         question: "What happens after I successfully verify my email?",
         answer: [
           "When you verified as part of a sign-in challenge and the sign-in requirements are satisfied, the application continues authentication and takes you into developer onboarding. If you verified through a standalone link or without the active sign-in credentials, return to the sign-in page to establish a session.",
-          "The dashboard and onboarding pages check the backend for the account's current setup status. They resume at the next required step rather than assuming that profile, organization, project, or environment setup has already been completed.",
+          "After signing in, open API Keys to check whether your workspace can create a Test key. You do not need to set up a project or environment first.",
         ],
       },
       {
-        question: "What does the onboarding process set up?",
+        question: "Do I need to set up a sandbox before creating a key?",
         answer: [
-          "The guided flow collects the developer profile information required by the workspace, then provisions the project and its sandbox environment through the system. The selected starter template is applied during that project setup.",
-          "Provisioning is performed as a system operation. The page reports the project, environment, sandbox, and credential returned by that operation; it does not treat a visual example or placeholder as a completed workspace.",
+          "No. PesaGuard provisions the Test context in the background when you create your first Test key.",
+          "Sign in, open API Keys, name the key, and choose the permissions it needs. Existing keys keep their original access and can still be managed by authorized users.",
         ],
       },
       {
         question: "What kind of API key is created during first-time setup?",
         answer: [
-          "The initial onboarding flow creates a sandbox credential scoped to read transactions. It is not a production payment credential and does not grant permission to initiate payments.",
-          "The raw key is returned once during provisioning so you can copy it and keep it securely. The workspace confirmation includes the expiry returned by the system; the platform does not show the secret again later.",
+          "The workspace create flow issues a Test credential with the permissions you selected. It is not a Live credential and cannot be promoted into one.",
+          "Copy and store the secret when it’s shown once. You can see the masked key and its permissions later, but if you lose the secret you’ll need to rotate the key.",
         ],
       },
       {

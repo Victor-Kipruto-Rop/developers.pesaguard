@@ -1,3 +1,4 @@
+import { useDeveloperWorkspace } from "../../components/layout/AppShell";
 import { ActionFeedback } from "../../components/ui/ToastProvider";
 import { getUserMessage } from "../../lib/errors";
 import { useEffect, useState } from "react";
@@ -45,19 +46,9 @@ interface SandboxInstance {
   createdAt?: string;
 }
 
-interface Project {
-  id: string;
-  name: string;
-  status: string;
-}
 
-interface Environment {
-  id: string;
-  projectId: string;
-  name: string;
-  type: string;
-  status: string;
-}
+
+
 
 interface Execution {
   id: string;
@@ -89,10 +80,10 @@ const scenarioById = new Map(scenarios.map((scenario) => [scenario.id, scenario]
 
 export function SandboxPage() {
   const { isAuthenticated } = useAuth();
+  const { testContext } = useDeveloperWorkspace();
+  const environmentId = testContext?.environmentId ?? "";
   const [activeTab, setActiveTab] = useState<SandboxTab>("Laboratory");
   const [sandboxes, setSandboxes] = useState<SandboxInstance[]>([]);
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [environments, setEnvironments] = useState<Environment[]>([]);
   const [selectedSandboxId, setSelectedSandboxId] = useState("");
   const [executions, setExecutions] = useState<Execution[]>([]);
   const [loading, setLoading] = useState(false);
@@ -100,44 +91,29 @@ export function SandboxPage() {
   const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [projectId, setProjectId] = useState("");
-  const [environmentId, setEnvironmentId] = useState("");
   const [sandboxName, setSandboxName] = useState("");
   const [scenarioId, setScenarioId] = useState<ScenarioId>("SUCCESSFUL_PAYMENT");
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("");
 
   const selectedSandbox = sandboxes.find((sandbox) => sandbox.id === selectedSandboxId);
-  const projectEnvironments = environments.filter((environment) => environment.projectId === projectId && environment.type === "SANDBOX" && environment.status === "ACTIVE");
   const successfulRuns = executions.filter((execution) => execution.outcome === "SUCCEEDED").length;
 
   async function loadSandboxWorkspace() {
     if (!isAuthenticated) {
       setSandboxes([]);
-      setProjects([]);
-      setEnvironments([]);
       return;
     }
     setLoading(true);
     setError("");
     try {
-      const [sandboxPayload, projectPayload] = await Promise.all([
-        apiData<SandboxInstance[]>("/api/v1/sandboxes"),
-        apiData<{ items: Project[] }>("/api/v1/projects?page=0&size=100"),
-      ]);
-      const nextSandboxes = sandboxPayload;
-      const nextProjects = projectPayload.items;
-      const environmentPayloads = await Promise.all(nextProjects.map((project) =>
-        apiData<Environment[]>(`/api/v1/projects/${encodeURIComponent(project.id)}/environments`)));
-      const nextEnvironments = environmentPayloads.flat();
+      if (!environmentId) return;
+      const sandboxPayload = await apiData<SandboxInstance[]>("/api/v1/sandboxes");
+      if (!Array.isArray(sandboxPayload)) throw new Error("Invalid sandbox response");
+      const nextSandboxes = sandboxPayload.filter((sandbox) => sandbox.environmentId === environmentId);
       setSandboxes(nextSandboxes);
-      setProjects(nextProjects);
-      setEnvironments(nextEnvironments);
       setSelectedSandboxId((current) => nextSandboxes.some((sandbox) => sandbox.id === current)
-        ? current
-        : nextSandboxes[0]?.id ?? "");
-      const firstProject = nextProjects[0]?.id ?? "";
-      setProjectId((current) => nextProjects.some((project) => project.id === current) ? current : firstProject);
+        ? current : nextSandboxes[0]?.id ?? "");
       setError("");
     } catch (requestError) {
       setError(getUserMessage(requestError, "Could not load sandbox resources."));
@@ -161,20 +137,15 @@ export function SandboxPage() {
 
   useEffect(() => {
     void loadSandboxWorkspace();
-  }, [isAuthenticated]);
+  }, [isAuthenticated, environmentId]);
 
   useEffect(() => {
     if (selectedSandboxId) void loadExecutions(selectedSandboxId);
   }, [selectedSandboxId, isAuthenticated]);
 
-  useEffect(() => {
-    if (projectEnvironments.some((environment) => environment.id === environmentId)) return;
-    setEnvironmentId(projectEnvironments[0]?.id ?? "");
-  }, [projectId, environments]);
-
   async function createSandbox() {
-    if (!projectId || !environmentId || !sandboxName.trim()) {
-      setError("Choose a project and active sandbox environment, and enter a sandbox name.");
+    if (!environmentId || !sandboxName.trim()) {
+      setError("Enter a sandbox name. Managed Test access is required.");
       return;
     }
     setSaving(true);
@@ -296,7 +267,7 @@ export function SandboxPage() {
           {selectedSandbox ? <div className="sandbox-instance-detail">
             <div className="sandbox-instance-status"><span className={`sandbox-status-dot sandbox-status-dot--${selectedSandbox.status.toLowerCase()}`} /><strong>{selectedSandbox.status}</strong><span>·</span><code>{selectedSandbox.environmentType}</code></div>
             <h3>{selectedSandbox.name}</h3><p>{selectedSandbox.description || "No description provided."}</p>
-            <dl><div><dt>Instance ID</dt><dd>{selectedSandbox.id}</dd></div><div><dt>Environment ID</dt><dd>{selectedSandbox.environmentId}</dd></div><div><dt>Expires</dt><dd>{selectedSandbox.expiresAt ? new Date(selectedSandbox.expiresAt).toLocaleString() : "No expiry provided"}</dd></div><div><dt>Reset count</dt><dd>{selectedSandbox.resetCount}</dd></div></dl>
+            <dl><div><dt>Instance ID</dt><dd>{selectedSandbox.id}</dd></div><div><dt>Expires</dt><dd>{selectedSandbox.expiresAt ? new Date(selectedSandbox.expiresAt).toLocaleString() : "No expiry provided"}</dd></div><div><dt>Reset count</dt><dd>{selectedSandbox.resetCount}</dd></div></dl>
             <div className="sandbox-lifecycle-actions">
               {selectedSandbox.status === "PROVISIONING" && <button className="button button--primary" disabled={saving} onClick={() => void lifecycleAction("activate")}><Play size={13} />Activate</button>}
               {selectedSandbox.status === "ACTIVE" && <button className="button button--secondary" disabled={saving} onClick={() => void lifecycleAction("suspend")}><Clock3 size={13} />Suspend</button>}
@@ -304,15 +275,12 @@ export function SandboxPage() {
               {selectedSandbox.status === "EXPIRED" && <span className="sandbox-readonly-label">Expired instances cannot resume.</span>}
               {selectedSandbox.status !== "DELETED" && <button className="button button--secondary" disabled={saving} onClick={() => void lifecycleAction("reset")}><RotateCcw size={13} />Reset data</button>}
             </div>
-          </div> : <div className="sandbox-empty-state"><Database size={20} /><strong>No sandbox instances yet</strong><p>Create an isolated instance from one of your active SANDBOX environments below.</p></div>}
+          </div> : <div className="sandbox-empty-state"><Database size={20} /><strong>No sandbox instances yet</strong><p>Create an isolated instance in your managed Test workspace.</p></div>}
         </div>
         <div className="panel sandbox-create-panel">
-          <div className="panel-heading"><div><h2>Create a sandbox instance</h2><p>Creates a seven-day instance pinned to an existing sandbox environment.</p></div><span className="table-tag">SANDBOX ONLY</span></div>
-          <label className="sandbox-field">Project<select aria-label="Sandbox project" value={projectId} onChange={(event) => setProjectId(event.target.value)} disabled={loading}><option value="">Select project</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name} · {project.status}</option>)}</select></label>
-          <label className="sandbox-field">Active sandbox environment<select aria-label="Sandbox environment" value={environmentId} onChange={(event) => setEnvironmentId(event.target.value)} disabled={loading || projectEnvironments.length === 0}><option value="">Select sandbox environment</option>{projectEnvironments.map((environment) => <option key={environment.id} value={environment.id}>{environment.name}</option>)}</select></label>
-          {isAuthenticated && projectId && projectEnvironments.length === 0 && <p className="sandbox-inline-note">This project has no active SANDBOX environment. Create or activate one before provisioning a sandbox.</p>}
+          <div className="panel-heading"><div><h2>Create a sandbox instance</h2><p>Creates a seven-day instance in your Test workspace.</p></div><span className="table-tag">SANDBOX ONLY</span></div>
           <label className="sandbox-field">Instance name<input aria-label="Sandbox instance name" placeholder="Enter a name for this sandbox" value={sandboxName} maxLength={120} onChange={(event) => setSandboxName(event.target.value)} /></label>
-          <button className="button button--primary sandbox-create-button" disabled={!projectId || !environmentId || saving} onClick={() => void createSandbox()}><Database size={14} />{saving ? "Working…" : "Create isolated sandbox"}</button>
+          <button className="button button--primary sandbox-create-button" disabled={!environmentId || saving} onClick={() => void createSandbox()}><Database size={14} />{saving ? "Working…" : "Create isolated sandbox"}</button>
         </div>
       </section>}
 
