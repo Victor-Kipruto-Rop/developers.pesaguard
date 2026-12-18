@@ -81,6 +81,32 @@ test("normalizes runtime exceptions without exposing their details", () => {
   assert.doesNotMatch(normalized.message, /database|password|stack trace|10\.0\.0\.4/i);
 });
 
+test("refresh service failure preserves the local session", async () => {
+  const previousStorage = globalThis.localStorage;
+  const values = new Map([
+    ["pesaguard_session_token", "still-valid-access"],
+    ["pesaguard_session_expires_at", new Date(Date.now() + 1000).toISOString()],
+    ["pesaguard_refresh_token", "still-valid-refresh"],
+  ]);
+  const removed = [];
+  globalThis.localStorage = {
+    getItem: key => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: key => { removed.push(key); values.delete(key); },
+  };
+  globalThis.fetch = async (url) => String(url).endsWith("/api/v1/auth/refresh")
+    ? errorResponse(503)
+    : jsonResponse(200, { data: { ok: true } });
+
+  try {
+    assert.deepEqual(await api.apiData("/api/v1/projects"), { ok: true });
+    assert.equal(values.get("pesaguard_refresh_token"), "still-valid-refresh");
+    assert.deepEqual(removed, []);
+  } finally {
+    globalThis.localStorage = previousStorage;
+  }
+});
+
 test("sanitizes diagnostic metadata and excludes exception details", () => {
   const diagnostic = errors.sanitizeError(new Error(leakedDetail), {
     component: "invalid<script>",

@@ -408,17 +408,19 @@ async function performRefresh(): Promise<AuthSession> {
 
   if (!response.ok) {
     const body = await readError(response);
-    // Any refresh failure ends the session: the token is spent, revoked or
-    // expired, and there is nothing further to try.
-    clearSession();
-    publishSignedOut();
-    emitSignedOut();
+    // Only an authentication refusal proves this refresh token is unusable.
+    // Rate limits and service failures leave the local session intact.
+    if (response.status === 400 || response.status === 401 || response.status === 403) {
+      clearSession();
+      publishSignedOut();
+      emitSignedOut();
+    }
     const error = new ApiError(
       response.status,
       body,
       body?.code === "REFRESH_TOKEN_REUSE"
         ? "This session was ended for security reasons. Please sign in again."
-        : "Your session has ended. Please sign in again.",
+        : safeMessageForStatus(response.status, body?.code ?? ""),
       {
         requestId: response.headers.get("X-Request-ID") ?? requestId,
         traceId: requestTraceId(response.headers),
