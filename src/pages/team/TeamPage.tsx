@@ -1,37 +1,27 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowRightLeft, Layers3, Mail, Plus, RefreshCw, Users, X } from "lucide-react";
+import { Activity, ArrowRightLeft, Grid2X2, Layers3, Mail, Plus, RefreshCw, ShieldCheck, Users, X } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../components/ui/ToastProvider";
 import { ApiError, apiData, safeUserErrorMessage } from "../../lib/api";
+import { copyTextToClipboard } from "../../lib/clipboard";
 import type { WorkspaceSummary } from "../../types/auth";
 import "./team.css";
 
-const base = "/api/v1/organization";
-type Member = { id: string; userId: string; email: string; displayName: string; role: string; status: "ACTIVE" | "SUSPENDED" | "REVOKED"; createdAt: string };
-type Invitation = { id: string; email: string; role: string; status: "PENDING" | "ACCEPTED" | "DECLINED" | "REVOKED" | "EXPIRED" | "CANCELLED"; expiresAt: string; createdAt: string; deliveryStatus?: string | null };
+import { TeamAudit, TeamInviteTable, TeamMatrix, TeamMemberTable } from "./TeamAccessTables";
+import { isScope, label, organizationPath as base, parsePolicy, statusAction as verb, verifiedCopyLink, when,
+  type AccessScope, type Invitation, type InvitationPolicy, type Member } from "./teamAccess";
+
 type Team = { id: string; name: string; description: string | null; createdAt: string; memberIds: string[] };
-type Role = { name: string; kind: string; status: string };
 type Delivery = { deliveryStatus: string };
-type Tab = "members" | "invitations" | "teams";
+type Tab = "members" | "invitations" | "matrix" | "audit" | "teams";
 type Dialog = { kind: "invite" } | { kind: "team"; team?: Team } | { kind: "team-members"; team: Team }
   | { kind: "member-status"; member: Member; status: Member["status"] }
-  | { kind: "role"; member: Member }
-  | { kind: "resend" | "revoke"; invitation: Invitation };
+  | { kind: "role"; member: Member; proposedRole?: string }
+  | { kind: "transfer" }
+  | { kind: "resend" | "revoke" | "copy-link"; invitation: Invitation };
 type Collection<T> = { rows: T[]; loading: boolean; error: string };
 const clean = <T,>(): Collection<T> => ({ rows: [], loading: true, error: "" });
-const labels: Record<string, string> = {
-  OWNER: "Owner", ADMIN: "Admin", DEVELOPER: "Developer", SECURITY: "Security",
-  ANALYST: "Analyst", VIEWER: "Viewer", READ_ONLY: "Read only", FINANCE: "Finance", AUDITOR: "Auditor",
-  ACTIVE: "Active", SUSPENDED: "Suspended", REVOKED: "Revoked", PENDING: "Pending", ACCEPTED: "Accepted",
-  DECLINED: "Declined", EXPIRED: "Expired", CANCELLED: "Cancelled",
-  QUEUED: "Email queued", SENT: "Handed to email provider", FAILED: "Email failed", DELIVERED: "Email delivered",
-};
-const label = (value: string) => labels[value] ?? value;
-const verb = (status: Member["status"]) => ({ ACTIVE: "Restore", SUSPENDED: "Suspend", REVOKED: "Remove" })[status];
 const id = (value: string) => encodeURIComponent(value);
-const when = (value: string) => Number.isFinite(Date.parse(value))
-  ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(Date.parse(value))
-  : "Unavailable";
 const request = (method: string, value?: unknown, headers?: HeadersInit): RequestInit =>
   ({ method, ...(value !== undefined ? { body: JSON.stringify(value) } : {}), ...(headers ? { headers } : {}) });
 
@@ -51,7 +41,7 @@ export function TeamPage() {
   const [members, setMembers] = useState(clean<Member>);
   const [invitations, setInvitations] = useState(clean<Invitation>);
   const [teams, setTeams] = useState(clean<Team>);
-  const [roles, setRoles] = useState(clean<Role>);
+  const [policyState, setPolicyState] = useState<{ policy?: InvitationPolicy; error?: string }>({});
   const [revision, setRevision] = useState(0);
   const [editor, setEditor] = useState<Dialog | null>(null);
   const [workspacePickerOpen, setWorkspacePickerOpen] = useState(false);
@@ -66,6 +56,12 @@ export function TeamPage() {
   const [description, setDescription] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("");
+  const [scope, setScope] = useState<AccessScope | "">("");
+  const [expiresInHours, setExpiresInHours] = useState("");
+  const [targetMember, setTargetMember] = useState("");
+  const [confirmOwnership, setConfirmOwnership] = useState(false);
+  const [issuedLink, setIssuedLink] = useState<{ url: string; expiresAt: string } | null>(null);
+  const [copyStatus, setCopyStatus] = useState("");
   const [reason, setReason] = useState("");
   const [memberIds, setMemberIds] = useState<string[]>([]);
   const modal = useRef<HTMLDialogElement | null>(null);
@@ -76,10 +72,16 @@ export function TeamPage() {
   const owner = self?.role === "OWNER";
   const teamWriter = canManageTeams && (owner || self?.role === "ADMIN");
   const memberWriter = canManageMembers && (owner || self?.role === "ADMIN");
-  const currentTab = tab === "invitations" && !canInvite ? "members" : tab;
-  const roleOptions = roles.rows.filter((item) => item.kind === "BUILT_IN" && item.status === "ACTIVE"
-    && item.name !== "OWNER" && (item.name !== "ADMIN" || owner));
-
+  const canAudit = (owner || self?.role === "ADMIN") && hasPermission("audit:read");
+  const currentTab = (tab === "invitations" && !canInvite) || (tab === "audit" && !canAudit) ? "members" : tab;
+  const policy = policyState.policy;
+  const roleOptions = policy?.roles ?? [];
+  const allowedScopes = policy?.environmentScopes ?? [];
+  const transferTargets = members.rows.filter((member) => member.userId !== user?.id && member.role !== "OWNER"
+    && member.status === "ACTIVE" && member.mfaVerified === true);
+  const canTransfer = owner && self.mfaVerified === true && Boolean(policy);
+  const editable = (member: Member) => owner && Boolean(policy) && member.role !== "OWNER" && member.userId !== user?.id
+    && member.status === "ACTIVE" && isScope(member.environmentScope);
   useEffect(() => {
     if (!organization) return;
     const controller = new AbortController();
@@ -99,10 +101,14 @@ export function TeamPage() {
     load<Team>(base + "/teams", setTeams, "teams");
     if (canInvite) load<Invitation>(base + "/invitations", setInvitations, "invitations");
     else setInvitations({ rows: [], loading: false, error: "" });
-    if (canInvite || canManageMembers) load<Role>("/api/v1/rbac/roles/built-in", setRoles, "assignable roles");
-    else setRoles({ rows: [], loading: false, error: "" });
+    setPolicyState({});
+    if (canInvite) void apiData<InvitationPolicy>(base + "/invitations/policy", { signal }).then(parsePolicy).then((policy) => {
+      if (!signal.aborted) setPolicyState({ policy });
+    }).catch(() => {
+      if (!signal.aborted) setPolicyState({ error: "Current invitation and access rules could not be verified. These changes are unavailable until the API confirms them." });
+    });
     return () => controller.abort();
-  }, [organization?.id, canInvite, canManageMembers, revision]);
+  }, [organization?.id, canInvite, revision]);
 
   useEffect(() => {
     const dialog = modal.current;
@@ -149,7 +155,13 @@ export function TeamPage() {
     setName(next.kind === "team" ? next.team?.name ?? "" : "");
     setDescription(next.kind === "team" ? next.team?.description ?? "" : "");
     setEmail("");
-    setRole(next.kind === "role" ? next.member.role : roleOptions.some((item) => item.name === "DEVELOPER") ? "DEVELOPER" : "");
+    setRole(next.kind === "role" ? next.proposedRole ?? next.member.role : roleOptions.includes("DEVELOPER") ? "DEVELOPER" : "");
+    setScope(next.kind === "role" ? next.member.environmentScope ?? "" : allowedScopes.includes("SANDBOX") ? "SANDBOX" : "");
+    setExpiresInHours(policy ? String(policy.defaultExpiresInHours) : "");
+    setTargetMember("");
+    setConfirmOwnership(false);
+    setIssuedLink(null);
+    setCopyStatus("");
     setReason("");
     setMemberIds(next.kind === "team-members"
       ? next.team.memberIds.filter((membershipId) => members.rows.some((member) => member.id === membershipId && member.status === "ACTIVE")) : []);
@@ -159,6 +171,8 @@ export function TeamPage() {
   function close() {
     if (writeInFlight.current) return;
     modal.current?.close();
+    setIssuedLink(null);
+    setCopyStatus("");
     setEditor(null);
   }
 
@@ -173,11 +187,16 @@ export function TeamPage() {
     let toastKind: "success" | "warning" | "info" = "success";
     try {
       if (editor.kind === "invite" || editor.kind === "resend") {
-        if (!canInvite) throw new Error("Invitation permissions changed");
+        if (!canInvite || !policy) throw new Error("Invitation permissions changed");
         let delivery: Delivery;
         if (editor.kind === "invite") {
-          if (!roleOptions.some((item) => item.name === role)) throw new Error("Role is no longer assignable");
-          const payload = JSON.stringify({ email: email.trim().toLowerCase(), role });
+          if (!roleOptions.includes(role) || !scope || !allowedScopes.includes(scope)) throw new Error("Role or scope is no longer assignable");
+          const expiry = Number(expiresInHours);
+          if (!Number.isInteger(expiry) || expiry < policy.minExpiresInHours || expiry > policy.maxExpiresInHours) {
+            setError("Choose an expiration within the workspace’s allowed range.");
+            return;
+          }
+          const payload = JSON.stringify({ email: email.trim().toLowerCase(), role, environmentScope: scope, expiresInHours: expiry });
           if (invitationAttempt.current?.payload !== payload) {
             invitationAttempt.current = { payload, key: crypto.randomUUID() };
           }
@@ -199,8 +218,16 @@ export function TeamPage() {
           toastKind = "warning";
           notice = "Email delivery could not be confirmed. Check the invitation before trying again.";
         }
+      } else if (editor.kind === "copy-link") {
+        if (!canInvite || !policy || issuedLink || editor.invitation.status !== "PENDING") throw new Error("Invitation is no longer eligible");
+        const link = await apiData<{ url: string; expiresAt: string }>(base + "/invitations/" + id(editor.invitation.id) + "/copy-link", request("POST"));
+        const url = verifiedCopyLink(link?.url);
+        setIssuedLink({ url, expiresAt: link.expiresAt });
+        setRevision((value) => value + 1);
+        await copyTextToClipboard(url).then(() => setCopyStatus("Link copied to your clipboard."), () => setCopyStatus("Select and copy the new link below."));
+        return;
       } else if (editor.kind === "revoke") {
-        if (!canInvite) throw new Error("Invitation permissions changed");
+        if (!canInvite || !policy) throw new Error("Invitation permissions changed");
         await apiData<void>(base + "/invitations/" + id(editor.invitation.id), request("DELETE"));
         success = "Invitation revoked";
       } else if (editor.kind === "team") {
@@ -225,16 +252,27 @@ export function TeamPage() {
         }));
         success = ({ ACTIVE: "Member restored", SUSPENDED: "Member suspended", REVOKED: "Member removed" })[editor.status];
       } else if (editor.kind === "role") {
-        if (!owner || !roleOptions.some((item) => item.name === role) || role === editor.member.role) throw new Error("Role is no longer assignable");
-        await apiData<Member>(base + "/members/" + id(editor.member.id) + "/role", request("PATCH", { role }));
-        success = "Member role updated";
+        if (!editable(editor.member) || !scope || !allowedScopes.includes(scope)
+          || (!roleOptions.includes(role) && role !== editor.member.role)
+          || (role === editor.member.role && scope === editor.member.environmentScope)) throw new Error("Role or scope is no longer assignable");
+        await apiData<Member>(base + "/members/" + id(editor.member.id) + "/role", request("PATCH", { role, environmentScope: scope }));
+        success = "Member access updated";
+      } else if (editor.kind === "transfer") {
+        if (!canTransfer || !confirmOwnership || !transferTargets.some((member) => member.id === targetMember)) throw new Error("No eligible successor selected");
+        await apiData<void>(base + "/ownership/transfer", request("POST", { membershipId: targetMember }));
+        success = "Workspace ownership transferred";
+        notice = "Both accounts must sign in again to use their updated access.";
       }
       showToast({ kind: toastKind, title: success, message: notice });
       setRevision((value) => value + 1);
       writeInFlight.current = false;
       close();
     } catch (cause) {
-      setError(safeUserErrorMessage(cause, "Could not save this change. Check your workspace access and try again."));
+      const message = cause instanceof ApiError && cause.code === "OWNERSHIP_MFA_REQUIRED"
+        ? "A fresh password sign-in and email code are required. Sign out, sign in again, then return to this workspace."
+        : cause instanceof ApiError && cause.code === "OWNERSHIP_TARGET_MFA_REQUIRED" ? "That member needs to complete the sign-in code before they can become the owner."
+        : safeUserErrorMessage(cause, "Could not save this change. Check your workspace access and try again.");
+      setError(message);
     } finally {
       writeInFlight.current = false;
       setBusy(false);
@@ -243,13 +281,23 @@ export function TeamPage() {
 
   const editorTitle = !editor ? "" : editor.kind === "invite" ? "Invite a member"
     : editor.kind === "team" ? editor.team ? "Edit team" : "Create a team"
-    : editor.kind === "team-members" ? "Manage team members" : editor.kind === "role" ? "Change member role"
+    : editor.kind === "team-members" ? "Manage team members" : editor.kind === "role" ? "Edit member access"
     : editor.kind === "member-status" ? verb(editor.status) + " member"
+    : editor.kind === "transfer" ? "Transfer workspace ownership"
+    : editor.kind === "copy-link" ? issuedLink ? "New invitation link" : "Copy invitation link"
     : editor.kind === "resend" ? "Resend invitation" : "Revoke invitation";
+  const visibleRoleOptions = editor?.kind === "role" && !roleOptions.includes(editor.member.role)
+    ? [editor.member.role, ...roleOptions] : roleOptions;
   const rolePicker = <label>Workspace role
-    <select required value={roleOptions.some((item) => item.name === role) ? role : ""} onChange={(event) => setRole(event.target.value)}>
+    <select required value={visibleRoleOptions.includes(role) ? role : ""} onChange={(event) => setRole(event.target.value)}>
       <option value="">Choose a role</option>
-      {roleOptions.map((option) => <option key={option.name} value={option.name}>{label(option.name)}</option>)}
+      {visibleRoleOptions.map((option) => <option key={option} value={option}>{label(option)}</option>)}
+    </select>
+  </label>;
+  const scopePicker = <label>Environment scope
+    <select required value={scope} onChange={(event) => { if (isScope(event.target.value)) setScope(event.target.value); }}>
+      <option value="">Choose scope</option>
+      {allowedScopes.map((option) => <option key={option} value={option}>{label(option)}</option>)}
     </select>
   </label>;
   const activeMembers = members.rows.filter((member) => member.status === "ACTIVE");
@@ -257,55 +305,58 @@ export function TeamPage() {
   return <div className="team-page page-content">
     <header className="team-header">
       <div><span className="team-kicker"><Users size={15} aria-hidden="true" /> Workspace access</span>
-        <h1>Team</h1><p>Manage who can access {organization?.name || "this workspace"} and organize active members into teams.</p></div>
+        <h1>Team &amp; Members</h1><p>Manage who can access {organization?.name || "this workspace"} and organize active members into teams.</p></div>
       <div className="team-actions">
         <button className="button button--secondary" type="button" onClick={() => { setWorkspaceId(""); setWorkspaceError(""); setWorkspaces(clean<WorkspaceSummary>()); setWorkspacePickerOpen(true); }}><ArrowRightLeft size={16} aria-hidden="true" />Switch workspace</button>
-        {canInvite && <button className="button button--primary" type="button" disabled={roles.loading || !roleOptions.length} onClick={() => open({ kind: "invite" })}><Mail size={16} aria-hidden="true" />Invite member</button>}
+        {canInvite && <button className="button button--primary" type="button" disabled={!policy || !roleOptions.length} onClick={() => open({ kind: "invite" })}><Mail size={16} aria-hidden="true" />Invite member</button>}
         {teamWriter && <button className="button button--secondary" type="button" disabled={teams.loading || Boolean(teams.error)} onClick={() => open({ kind: "team" })}><Plus size={16} aria-hidden="true" />Create team</button>}
       </div>
     </header>
-    {!!roles.error && (canInvite || owner) && <p role="alert" className="team-message">{roles.error}</p>}
+    {policyState.error && canInvite && <p role="alert" className="team-message">{policyState.error}</p>}
     <section className="panel team-panel" aria-label="Workspace people">
       <header className="team-controls">
         <nav aria-label="Team views" className="workspace-section-nav team-tabs">
           <button type="button" aria-current={currentTab === "members" ? "page" : undefined} onClick={() => setTab("members")}><Users size={15} aria-hidden="true" />Members</button>
           {canInvite && <button type="button" aria-current={currentTab === "invitations" ? "page" : undefined} onClick={() => setTab("invitations")}><Mail size={15} aria-hidden="true" />Invitations</button>}
+          <button type="button" aria-current={currentTab === "matrix" ? "page" : undefined} onClick={() => setTab("matrix")}><Grid2X2 size={15} aria-hidden="true" />Permission matrix</button>
+          {canAudit && <button type="button" aria-current={currentTab === "audit" ? "page" : undefined} onClick={() => setTab("audit")}><Activity size={15} aria-hidden="true" />Audit trail</button>}
           <button type="button" aria-current={currentTab === "teams" ? "page" : undefined} onClick={() => setTab("teams")}><Layers3 size={15} aria-hidden="true" />Teams</button>
         </nav>
         <button type="button" className="button button--secondary" onClick={() => setRevision((value) => value + 1)}><RefreshCw size={15} aria-hidden="true" />Refresh</button>
       </header>
       {currentTab === "members" && <>
-        <div className="team-section-heading"><h2>Members</h2><p>Roles determine workspace access. Removing a member is permanent; suspend them if access may need to be restored.</p></div>
+        <div className="team-section-heading"><h2>Members</h2><p>Roles control actions. Environment scope sets the maximum tier without granting production privileges by itself.</p></div>
+        {owner && <div className="team-owner-callout"><ShieldCheck size={18} aria-hidden="true" /><p>The current owner is protected. Transfer ownership to another active member with verified 2FA before changing the owner’s access.</p>
+          <button className="button button--secondary" type="button" disabled={!canTransfer || !transferTargets.length} onClick={() => open({ kind: "transfer" })}>Transfer ownership</button></div>}
         <CollectionState data={members} title="members" empty="No members were returned for this workspace.">
-          <ul className="team-list" aria-label="Members">
-            {members.rows.map((member) => <li key={member.id} className="team-row">
-              <div className="team-identity"><strong>{member.displayName || member.email}{member.userId === user?.id ? " (you)" : ""}</strong><span>{member.email}</span></div>
-              <div className="team-details"><span className="team-pill">{label(member.role)}</span><span className="team-pill" data-status={member.status}>{member.status === "REVOKED" ? "Removed" : label(member.status)}</span></div>
-              {(memberWriter || owner) && member.role !== "OWNER" && member.userId !== user?.id && member.status !== "REVOKED" && <div className="team-actions">
-                {memberWriter && (member.status === "ACTIVE" ? <>
-                  <button className="button button--secondary" type="button" onClick={() => open({ kind: "member-status", member, status: "SUSPENDED" })}>Suspend</button>
-                  <button className="button button--secondary" type="button" onClick={() => open({ kind: "member-status", member, status: "REVOKED" })}>Remove</button>
-                </> : member.status === "SUSPENDED" && <button className="button button--secondary" type="button" onClick={() => open({ kind: "member-status", member, status: "ACTIVE" })}>Restore</button>)}
-                {owner && member.status === "ACTIVE" && !roles.loading && !!roleOptions.length && <button className="button button--secondary" type="button" onClick={() => open({ kind: "role", member })}>Change role</button>}
-              </div>}
-            </li>)}
-          </ul>
+          <TeamMemberTable members={members.rows} userId={user?.id} access={(member) => editable(member)
+            ? <select className="team-row-role" value={member.role} aria-label={`Role for ${member.displayName || member.email}`} onChange={(event) => open({ kind: "role", member, proposedRole: event.target.value })}>
+              {[...new Set([member.role, ...roleOptions])].map((option) => <option key={option} value={option}>{label(option)}</option>)}
+            </select> : <strong>{label(member.role)}</strong>}
+            actions={(member) => <>
+              {editable(member) && <button className="button button--secondary" type="button" onClick={() => open({ kind: "role", member })}>Edit access</button>}
+              {memberWriter && member.role !== "OWNER" && member.userId !== user?.id && (member.status === "ACTIVE" ? <>
+                <button className="button button--secondary" type="button" onClick={() => open({ kind: "member-status", member, status: "SUSPENDED" })}>Suspend</button>
+                <button className="button button--secondary team-danger" type="button" onClick={() => open({ kind: "member-status", member, status: "REVOKED" })}>Remove</button>
+              </> : member.status === "SUSPENDED" && <button className="button button--secondary" type="button" onClick={() => open({ kind: "member-status", member, status: "ACTIVE" })}>Restore</button>)}
+              {member.role === "OWNER" && <span className="team-muted">Protected</span>}
+            </>} />
         </CollectionState>
       </>}
       {currentTab === "invitations" && <>
-        <div className="team-section-heading"><h2>Invitations</h2><p>Recipients sign in and complete a separate email code before they can accept. Pending invites do not grant access.</p></div>
+        <div className="team-section-heading"><h2>Invitations</h2><p>Pending invitations don’t grant access. Recipients must sign in, verify a separate email code, and accept the invitation.</p></div>
         <CollectionState data={invitations} title="invitations" empty="No invitations yet. Invite a colleague to get started.">
-          <ul className="team-list" aria-label="Invitations">{invitations.rows.map((invitation) => <li key={invitation.id} className="team-row">
-            <div className="team-identity"><strong>{invitation.email}</strong><span>{invitation.status === "EXPIRED" ? "Expired" : "Expires"} {when(invitation.expiresAt)}</span></div>
-            <div className="team-details"><span className="team-pill">{label(invitation.role)}</span><span className="team-pill" data-status={invitation.status}>{label(invitation.status)}</span>
-              {invitation.deliveryStatus && <span className="team-pill">{label(invitation.deliveryStatus)}</span>}</div>
-            {(invitation.status === "PENDING" || invitation.status === "EXPIRED") && <div className="team-actions">
-              <button className="button button--secondary" type="button" onClick={() => open({ kind: "resend", invitation })}>Resend</button>
-              {invitation.status === "PENDING" && <button className="button button--secondary" type="button" onClick={() => open({ kind: "revoke", invitation })}>Revoke</button>}
-            </div>}
-          </li>)}</ul>
+          <TeamInviteTable invitations={invitations.rows} actions={(invitation) => policy && (invitation.status === "PENDING" || invitation.status === "EXPIRED") && <>
+            <button className="button button--secondary" type="button" onClick={() => open({ kind: "resend", invitation })}>Resend</button>
+            {invitation.status === "PENDING" && <>
+              <button className="button button--secondary" type="button" onClick={() => open({ kind: "copy-link", invitation })}>Copy link</button>
+              <button className="button button--secondary team-danger" type="button" onClick={() => open({ kind: "revoke", invitation })}>Revoke</button>
+            </>}
+          </>} />
         </CollectionState>
       </>}
+      {currentTab === "matrix" && <TeamMatrix key={revision} />}
+      {currentTab === "audit" && canAudit && <TeamAudit key={revision} members={members.rows} invitations={invitations.rows} />}
       {currentTab === "teams" && <>
         <div className="team-section-heading"><h2>Teams</h2><p>Teams group existing workspace members. Joining a team does not change a member’s role or permissions.</p></div>
         <CollectionState data={teams} title="teams" empty="No teams yet. A workspace admin can create one.">
@@ -347,10 +398,27 @@ export function TeamPage() {
         <fieldset disabled={busy}>
           {editor.kind === "invite" && <>
             <label>Work email address<input type="email" autoComplete="email" required maxLength={320} placeholder="colleague@example.com" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-            {rolePicker}
-            <p>PesaGuard will email the recipient a private, single-use invitation.</p>
+            {rolePicker}{scopePicker}
+            {policy && <label>Expires after (hours)<input type="number" required min={policy.minExpiresInHours} max={policy.maxExpiresInHours} step={1} value={expiresInHours} onChange={(event) => setExpiresInHours(event.target.value)} /></label>}
+            <label className="team-required-factor"><input type="checkbox" checked disabled />Require 2FA on first sign-in</label>
+            <p>PesaGuard emails a private, single-use link. The recipient must complete a separate sign-in code before accepting.</p>
           </>}
-          {editor.kind === "role" && <><p>Updating {editor.member.email}’s workspace role ends their existing workspace sessions.</p>{rolePicker}</>}
+          {editor.kind === "role" && <><p>Updating {editor.member.email}’s role or environment scope ends their existing workspace sessions.</p>{rolePicker}{scopePicker}</>}
+          {editor.kind === "transfer" && <>
+            <p>The new owner will gain full ownership. You will become a Developer, and both workspace sessions will end. This action requires a fresh sign-in verification code.</p>
+            <div className="team-field"><label htmlFor="team-new-owner">New owner</label><select id="team-new-owner" required value={targetMember} onChange={(event) => setTargetMember(event.target.value)}>
+              <option value="">Choose an active member with verified 2FA</option>
+              {transferTargets.map((member) => <option key={member.id} value={member.id}>{member.displayName || member.email} ({member.email})</option>)}
+            </select></div>
+            <label className="team-required-factor"><input type="checkbox" required checked={confirmOwnership} onChange={(event) => setConfirmOwnership(event.target.checked)} />I understand I will lose ownership.</label>
+          </>}
+          {editor.kind === "copy-link" && (!issuedLink
+            ? <p>Generate a fresh link for <strong>{editor.invitation.email}</strong>? This invalidates the previous link, including any link already emailed. Share the replacement only with the invited recipient.</p>
+            : <>
+              <p>The replacement link expires {when(issuedLink.expiresAt)}. Anyone you share it with still needs the invited account and a fresh sign-in code.</p>
+              <label>New invitation link<input type="text" readOnly value={issuedLink.url} onFocus={(event) => event.target.select()} /></label>
+              <p role="status">{copyStatus}</p>
+            </>)}
           {editor.kind === "team" && <>
             <label>Team name<input required minLength={2} maxLength={80} placeholder="e.g. Platform Engineering" value={name} onChange={(event) => setName(event.target.value)} /></label>
             <label>Description <span>(optional)</span><textarea rows={3} maxLength={300} placeholder="What does this team work on?" value={description} onChange={(event) => setDescription(event.target.value)} /></label>
@@ -370,8 +438,17 @@ export function TeamPage() {
           {editor.kind === "revoke" && <p>Revoke the invitation to <strong>{editor.invitation.email}</strong>? The link will no longer grant access.</p>}
         </fieldset>
         {error && <p className="team-dialog-error" role="alert">{error}</p>}
-        <div className="team-actions team-dialog-actions"><button className="button button--secondary" type="button" disabled={busy} onClick={close}>Cancel</button>
-          <button className="button button--primary" type="submit" disabled={busy || (editor.kind === "role" && role === editor.member.role)}>{busy ? "Saving…" : editor.kind === "invite" ? "Send invitation" : editor.kind === "team-members" ? "Save members" : editor.kind === "role" ? "Save role" : editor.kind === "team" && editor.team ? "Save changes" : editorTitle}</button></div>
+        <div className="team-actions team-dialog-actions">
+          <button className="button button--secondary" type="button" disabled={busy} onClick={close}>{issuedLink ? "Done" : "Cancel"}</button>
+          {issuedLink ? <button className="button button--primary" type="button" disabled={busy} onClick={() => void copyTextToClipboard(issuedLink.url).then(
+            () => setCopyStatus("Link copied to your clipboard."), () => setCopyStatus("Select and copy the new link above."))}>Copy new link</button>
+            : <button className={`button button--primary${editor.kind === "revoke" || editor.kind === "transfer" || (editor.kind === "member-status" && editor.status !== "ACTIVE") ? " team-danger" : ""}`}
+              type="submit" disabled={busy || (editor.kind === "role" && role === editor.member.role && scope === editor.member.environmentScope)
+                || (editor.kind === "transfer" && (!targetMember || !confirmOwnership))}>
+              {busy ? "Saving…" : editor.kind === "invite" ? "Send invitation" : editor.kind === "team-members" ? "Save members"
+                : editor.kind === "role" ? "Save access" : editor.kind === "copy-link" ? "Generate and copy link"
+                : editor.kind === "team" && editor.team ? "Save changes" : editorTitle}</button>}
+        </div>
       </form>
     </dialog>}
   </div>;
