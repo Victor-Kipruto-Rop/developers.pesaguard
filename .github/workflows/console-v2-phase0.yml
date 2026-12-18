@@ -1,0 +1,54 @@
+name: Console V2 Phase 0 isolation
+
+on:
+  push:
+    branches: [feat/console-v2-phase-0]
+    paths:
+      - 'ops/console-v2/**'
+      - '.github/workflows/console-v2-phase0.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-fixtures:
+    if: github.ref == 'refs/heads/feat/console-v2-phase-0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      DOCKER_CONFIG: ${{ runner.temp }}/console-v2-docker
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Test launch constraints
+        run: python3 -m unittest discover -s ops/console-v2 -p 'test_*.py' -v
+      - name: Label ephemeral V2-only Docker daemon
+        shell: bash
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          sudo python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("/etc/docker/daemon.json")
+          settings = json.loads(p.read_text()) if p.exists() else {}
+          labels = settings.setdefault("labels", [])
+          if any(str(item).startswith("pesaguard.environment=") for item in labels):
+              raise SystemExit("Unexpected pre-existing PesaGuard environment label")
+          labels.append("pesaguard.environment=console-v2-staging")
+          p.parent.mkdir(parents=True, exist_ok=True)
+          p.write_text(json.dumps(settings) + "\n")
+          PY
+          sudo systemctl restart docker
+          docker context create pesaguard-console-v2 --docker host=unix:///var/run/docker.sock
+      - name: Start and verify private V2 fixtures
+        shell: bash
+        run: |
+          python3 ops/console-v2/isolation.py up
+          for i in {1..10}; do
+            if python3 ops/console-v2/isolation.py verify; then exit 0; fi
+            sleep 3
+          done
+          exit 1
+      - name: Stop V2 containers only
+        if: always()
+        run: python3 ops/console-v2/isolation.py down
