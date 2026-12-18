@@ -425,8 +425,9 @@ export default function App() {
     const supportAvailable = Boolean(runtimeStatus &&
       isFeatureEnabled(runtimeStatus.features ?? {}, featureForPage("support-hub")));
     return <DeveloperContactPage canSubmit={supportAvailable && Boolean(organization?.id)}
-      temporarilyUnavailable={Boolean(runtimeStatus?.maintenanceMode) ||
-        Boolean(organization?.id && runtimeStatus && !supportAvailable)} />;
+      temporarilyUnavailable={runtimeStatus
+        ? runtimeStatus.maintenanceMode || !supportAvailable
+        : Boolean(organization?.id)} />;
   }
 
   if (status === "checking") {

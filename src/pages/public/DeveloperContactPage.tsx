@@ -82,7 +82,7 @@ function DeveloperContactForm({ guest }: { guest: boolean }) {
         showToast({ kind: "warning", title: "Too many requests", message: "Wait a moment before trying again." });
       } else if (guest && error instanceof ApiError && (error.status === 400 || error.status === 422)) {
         showToast({ kind: "warning", title: "Check your request", message: "Review your details and try again." });
-      } else if (guest && error instanceof ApiError && (error.status === 404 || error.status === 405)) {
+      } else if (guest && error instanceof ApiError && ([403, 404, 405].includes(error.status))) {
         showToast({ kind: "error", title: "Contact form is unavailable", message: "Your message is still here. Please try again later." });
       } else {
         setUnconfirmed(true);

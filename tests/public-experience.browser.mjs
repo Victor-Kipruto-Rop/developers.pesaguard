@@ -12,6 +12,7 @@ try {
     const context = await browser.newContext({ viewport: { width, height: 920 }, reducedMotion: "reduce" });
     const api = "https://api.developers.pesaguard.co.ke";
     let reply = 429;
+    let supportEnabled = true;
     const sent = [];
     const registrations = [];
     await context.route("**/*", async route => {
@@ -39,7 +40,7 @@ try {
           json: { data: { email: "amina@example.test", verificationRequired: true } } });
       }
       if (url.pathname.includes("/auth/")) return route.fulfill({ status: 401, headers, json: { error: { code: "UNAUTHORIZED" } } });
-      return route.fulfill({ headers, json: { data: { maintenanceMode: false, features: { support: true } } } });
+      return route.fulfill({ headers, json: { data: { maintenanceMode: false, features: { support: supportEnabled } } } });
     });
     const page = await context.newPage();
     const assertNoOverflow = async () => assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -102,6 +103,10 @@ try {
     assert.equal(sent.length, 2);
     assert.deepEqual(sent[1], { name: "Amina Otieno", email: "amina@example.test", topic: "WEBHOOKS", subject: "Test subject", message: "Test message" });
     await assertNoOverflow();
+    supportEnabled = false;
+    await page.reload();
+    await page.getByText("The developer support form is temporarily unavailable.").waitFor();
+    assert.equal(await submit.count(), 0);
     await context.close();
     console.log("Verified examples, registration and anonymous contact:", width, "px");
   }
