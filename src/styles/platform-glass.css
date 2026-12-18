@@ -451,10 +451,18 @@
   z-index: 1;
 }
 
-@media (max-width: 659px) {
-  #root .public-auth .public-auth-form .public-auth-register-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
+/* The country selector is part of the phone control. Each registration
+   field group otherwise occupies a full row at every viewport size. */
+#root .public-auth--register .public-auth-layout {
+  width: min(540px, 100%);
+}
+
+#root .public-auth--register .public-auth-register-form .public-auth-register-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+#root .public-auth--register .public-auth-register-phone-group {
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
 }
 
 /* App auth topbar: full-width sticky glass, compact brand and support link. */
@@ -524,16 +532,5 @@
     outline: 2px solid Highlight;
     outline-offset: -2px;
     box-shadow: none;
-  }
-}
-
-/* Registration reads in order: name, email, phone, password, confirm. */
-#root .public-auth--register .public-auth-register-full-name {
-  grid-column: 1 / -1;
-}
-
-@media (min-width: 660px) {
-  #root .public-auth--register .public-auth-register-phone-group {
-    grid-column: auto;
   }
 }

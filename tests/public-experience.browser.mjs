@@ -46,6 +46,10 @@ try {
     const assertNoOverflow = async () => assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
     await page.goto(origin);
+    assert.equal(await page.getByText("WHY BUILD WITH PESAGUARD", { exact: true }).count(), 0);
+    assert.equal(await page.getByText("DISCOVER PESAGUARD APIS", { exact: true }).count(), 0);
+    assert.equal(await page.locator("#benefits .benefit-card").count(), 3);
+    assert.equal(await page.locator("#apis .api-area-card").count(), 4);
     const hero = page.getByRole("region", { name: "Developer API request examples" });
     await hero.getByRole("button", { name: "Play rotation" }).waitFor();
     for (const language of ["Java", "Python", "TypeScript", "Go", "PHP", "C#"]) {
@@ -56,7 +60,21 @@ try {
 
     await page.goto(origin + "/register");
     const visibleInputs = await page.locator(".public-auth-register-grid input").evaluateAll(nodes => nodes.map(node => node.id));
-    assert.deepEqual(visibleInputs, ["register-full-name", "register-email", "register-phone", "register-password", "register-confirm-password"]);
+    assert.deepEqual(visibleInputs, ["register-full-name", "register-phone", "register-password", "register-confirm-password", "register-email"]);
+    const rows = await page.locator(".public-auth-register-grid > div").evaluateAll(nodes => nodes.map(node => {
+      const b = node.getBoundingClientRect();
+      return { x: b.x, y: b.y, width: b.width };
+    }));
+    assert.equal(rows.length, 5);
+    for (let i = 1; i < rows.length; i += 1) {
+      assert(rows[i].y > rows[i - 1].y, "Registration fields must remain vertically ordered");
+      assert.equal(rows[i].x, rows[0].x);
+      assert.equal(rows[i].width, rows[0].width);
+    }
+    const country = await page.locator("#register-phone-country").boundingBox();
+    const phone = await page.locator("#register-phone").boundingBox();
+    assert(Math.abs(country.y - phone.y) <= 1 && country.x < phone.x);
+    assert.equal(await page.locator("#register-email").getAttribute("required"), "");
     assert.equal(await page.getByRole("meter").count(), 0);
     assert.equal(await page.getByText("Estimate only.", { exact: false }).count(), 0);
     await assertNoOverflow();

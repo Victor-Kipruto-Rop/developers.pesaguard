@@ -211,7 +211,6 @@ export function PublicHomePage() {
       <section id="benefits" className="benefits-section">
         <div className="section-heading">
           <div>
-            <span className="section-eyebrow">WHY BUILD WITH PESAGUARD</span>
             <h2>Everything you need to<br /><em>move forward.</em></h2>
           </div>
           <p>Start with the tools that help you understand, test, and connect your integration.</p>
@@ -244,7 +243,6 @@ export function PublicHomePage() {
       <section id="apis" className="api-discovery-section">
         <div className="section-heading">
           <div>
-            <span className="section-eyebrow">DISCOVER PESAGUARD APIS</span>
             <h2>Find the right place<br />to <em>start building.</em></h2>
           </div>
           <a className="public-home-button button-outline" href={`${docs}/api-reference/`}>View API reference <ArrowUpRight size={16} /></a>
