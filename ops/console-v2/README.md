@@ -38,3 +38,7 @@ Isolation uses Docker's [internal isolated bridge](https://docs.docker.com/engin
 - Before hosted staging, select a dedicated staging VM/project, verify that it is not the V1 VPS, and provision separate ingress, TLS, secrets, database and queue under that owner. Do not connect V2 to V1 by adding a shared private network.
 - Bind the console and API to approved staging origins only. Prove that V1 cookies and tokens are rejected, that staging destinations cannot access V1, and that test workspaces cannot see each other before wiring write operations.
 - This Phase 0 code does not move production traffic. V1 remains serving and collecting payments as before. Separate billing is prohibited: the first real rollout needs a single billing authority and one subscription ledger per organization.
+
+## Validation evidence
+
+The Python boundary tests also run on machines without a Docker daemon. Docker Compose v5.3.1 successfully rendered the generated configuration; this proves the launcher can validate the real Compose configuration format, not that containers started or that traffic was blocked. Runtime verification is captured separately by the branch-only Actions job.
