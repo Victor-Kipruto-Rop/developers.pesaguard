@@ -18,9 +18,9 @@ const ageLabel=(at:number,clock:number)=>{
  return minutes<1?"Just now":minutes<60?minutes+" min ago":minutes<1440?Math.floor(minutes/60)+" hr ago":time(at);
 };
 const newest:Sort={field:"at",direction:"desc"};
-export function RequestLogs({scope}:{scope:Scope}){
+export function RequestLogs({scope,initialSize=25}:{scope:Scope;initialSize?:number}){
  const [filters,setFilters]=useState({...initial}),[input,setInput]=useState(""),[ready,setReady]=useState(false);
- const [sort,setSort]=useState<Sort>(newest),[page,setPage]=useState(1),[size,setSize]=useState(25),[interval,setInterval]=useState(0);
+ const [sort,setSort]=useState<Sort>(newest),[page,setPage]=useState(1),[size,setSize]=useState(initialSize),[interval,setInterval]=useState(0);
  const [row,setRow]=useState<Log|null>(null),[view,setView]=useState("overview"),[exportRequest,setExport]=useState<PageRequest|null>(null),[showFilters,setShowFilters]=useState(false);
  const [enabled,setEnabled]=useState(false),[paused,setPaused]=useState(false),[stream,setStream]=useState<Stream>("Disconnected"),[extra,setExtra]=useState<Log[]>([]),[waiting,setWaiting]=useState<Log[]>([]),[clock,setClock]=useState(()=>logClock(scope));
  const pausedRef=useRef(false),cursor=useRef(logClock(scope)),origin=useRef<HTMLElement|null>(null),exportButton=useRef<HTMLButtonElement>(null),search=useRef<HTMLInputElement>(null);

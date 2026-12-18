@@ -29,7 +29,14 @@ const store = { test:{keys:[
   {id:"del_demo_success",endpointId:"hook_demo",endpointName:"Sample workspace endpoint",event:"item.created",status:"Delivered",code:204,latency:87,attempt:1,created:"2026-12-18T10:04:00Z"},
 ] as HookDelivery[],rows:[...rows],setup:3},
   live:{keys:[] as Key[],hooks:[] as Hook[],deliveries:[] as HookDelivery[],rows:[] as RequestRow[],setup:0} };
-let workspace = "Acme Inc";
+type Data=typeof store.test;
+const projectStores=new Map<string,Data>();
+function projectData(env:Environment,project="prj_default"):Data{
+ if(project==="prj_default")return store[env];
+ const id=JSON.stringify([project,env]);let data=projectStores.get(id);
+ if(!data){data={keys:[],hooks:[],deliveries:[],rows:[],setup:0};projectStores.set(id,data);}
+ return data;
+}
 const clone = <T,>(value:T):T => structuredClone(value);
 const wait = () => new Promise<void>(resolve=>setTimeout(resolve,120));
 const opaque = () => globalThis.crypto.randomUUID();
@@ -39,12 +46,12 @@ function checkKeyFields(name:string,scope:string,type:KeyType) {
   if ((type!=="Secret" && type!=="Publishable") || !KEY_SCOPES.some(value=>value===scope) ||
     (type==="Publishable" && scope!=="items:read")) throw Error("Select a scope available for this key type.");
 }
-function findHook(env:Environment,id:string) {
-  const hook=store[env].hooks.find(item=>item.id===id);
+function findHook(env:Environment,id:string,project:string) {
+  const hook=projectData(env,project).hooks.find(item=>item.id===id);
   if(!hook)throw Error("This sample endpoint no longer exists.");
   return hook;
 }
-function checkHook(env:Environment,config:HookConfig,id?:string):HookConfig {
+function checkHook(env:Environment,config:HookConfig,project:string,id?:string):HookConfig {
   const input=config.url.trim();
   const url=URL.canParse(input) ? new URL(input) : null;
   if(!url||url.protocol!=="https:"||url.username||url.password||input.includes("#")||input.length>2048)
@@ -54,93 +61,92 @@ function checkHook(env:Environment,config:HookConfig,id?:string):HookConfig {
   if(!config.types.length||config.types.some(type=>!demoEventIds.includes(type)))throw Error("Select at least one simulation event.");
   if(!Number.isInteger(config.timeout)||config.timeout<1||config.timeout>30||!Number.isInteger(config.maxAttempts)||config.maxAttempts<1||config.maxAttempts>10)
     throw Error("Use a timeout of 1–30 seconds and 1–10 attempts.");
-  if(store[env].hooks.some(hook=>hook.id!==id&&hook.url===url.href))throw Error("An endpoint already uses this URL.");
+  if(projectData(env,project).hooks.some(hook=>hook.id!==id&&hook.url===url.href))throw Error("An endpoint already uses this URL.");
   return {name,description,url:url.href,types:[...new Set(config.types)],timeout:config.timeout,maxAttempts:config.maxAttempts};
 }
-function recordDelivery(env:Environment,hook:Hook,event:string,fail:boolean,previous?:HookDelivery) {
+function recordDelivery(env:Environment,hook:Hook,event:string,fail:boolean,project:string,previous?:HookDelivery) {
   // Intentionally local: no HTTP client, headers, real payload or signing secret.
   const root=previous?.replayOf??previous?.id;
-  if(root&&store[env].deliveries.some(row=>row.replayOf===root))throw Error("A simulated replay was already recorded.");
+  if(root&&projectData(env,project).deliveries.some(row=>row.replayOf===root))throw Error("A simulated replay was already recorded.");
   const row:HookDelivery={id:`del_demo_${opaque().slice(0,8)}`,endpointId:hook.id,endpointName:hook.name,event,
     status:fail?"Failed":"Delivered",code:fail?503:204,latency:fail?240:87,attempt:previous?previous.attempt+1:1,
     created:new Date().toISOString(),...(root?{replayOf:root}:{})};
-  store[env].deliveries.unshift(row);
+  projectData(env,project).deliveries.unshift(row);
   return clone(row);
 }
 export const mockApi = {
-  async context(env:Environment): Promise<Context> { await wait(); return {workspace,workspaceId:"ws_preview_acme",actorId:"mem_owner",projectId:"prj_default",project:"Default project",name:"Developer",role:"Owner",permissions:["read","manage","billing"],status:"active",environment:env}; },
-  async dashboard(env:Environment):Promise<Dashboard> { await wait(); const data=store[env]; return clone({setup:data.setup,requests:env==="test"?12480:0,success:env==="test"?99.4:0,p95:env==="test"?184:0,errors:env==="test"?74:0,openErrors:env==="test"?6:0,samples:data.rows,
-    series:(env==="test"?[310,445,385,650,575,780,680,921,825,1020,940,1080]:[]).map((requests,index)=>({hour:`${String(index*2).padStart(2,"0")}:00`,requests})),
-    health:[{name:"REST API",state:"Operational"},{name:"Webhooks",state:"Operational"},{name:"Dashboard",state:env==="test"?"Degraded":"Operational"}]}); },
-  async keys(env:Environment) { await wait(); return clone(store[env].keys); },
-  async issue(env:Environment,name:string,scope:string,type:KeyType) {
+  async context(env:Environment): Promise<Context> { await wait(); return {workspace:"Acme Inc",workspaceId:"ws_preview_acme",actorId:"mem_owner",projectId:"prj_default",project:"Default project",name:"Developer",role:"Owner",permissions:["read","manage","billing"],status:"active",environment:env}; },
+  async dashboard(env:Environment,project="prj_default"):Promise<Dashboard> { await wait(); const data=projectData(env,project); const populated=env==="test"&&project==="prj_default"; return clone({setup:data.setup,requests:populated?12480:0,success:populated?99.4:0,p95:populated?184:0,errors:populated?74:0,openErrors:populated?6:0,samples:data.rows,
+    series:(populated?[310,445,385,650,575,780,680,921,825,1020,940,1080]:[]).map((requests,index)=>({hour:`${String(index*2).padStart(2,"0")}:00`,requests})),
+    health:[{name:"REST API",state:"Operational"},{name:"Webhooks",state:"Operational"},{name:"Dashboard",state:populated?"Degraded":"Operational"}]}); },
+  async keys(env:Environment,project="prj_default") { await wait(); return clone(projectData(env,project).keys); },
+  async issue(env:Environment,name:string,scope:string,type:KeyType,project="prj_default") {
     authorize(env); await wait(); checkKeyFields(name,scope,type);
     const prefix=type==="Secret"?"sk_test_":"pk_test_";
     const sample=opaque();
-    store[env].keys.unshift({id:opaque(),name:name.trim(),scope,type,masked:prefix+"…"+sample.slice(-4),date:"Today",used:"Never"});
+    projectData(env,project).keys.unshift({id:opaque(),name:name.trim(),scope,type,masked:prefix+"…"+sample.slice(-4),date:"Today",used:"Never"});
     return "demo_"+prefix+sample;
   },
-  async editKey(env:Environment,id:string,name:string,scope:string) {
+  async editKey(env:Environment,id:string,name:string,scope:string,project="prj_default") {
     authorize(env); await wait();
-    const key=store[env].keys.find(row=>row.id===id);
+    const key=projectData(env,project).keys.find(row=>row.id===id);
     if(!key) throw Error("This sample key no longer exists.");
     checkKeyFields(name,scope,key.type); key.name=name.trim(); key.scope=scope;
   },
-  async deleteKey(env:Environment,id:string) {
+  async deleteKey(env:Environment,id:string,project="prj_default") {
     authorize(env); await wait();
-    const index=store[env].keys.findIndex(row=>row.id===id);
+    const index=projectData(env,project).keys.findIndex(row=>row.id===id);
     if(index<0) throw Error("This sample key no longer exists.");
-    store[env].keys.splice(index,1);
+    projectData(env,project).keys.splice(index,1);
   },
-  async hooks(env:Environment) { await wait(); return clone(store[env].hooks); },
-  async hookDeliveries(env:Environment) { await wait(); return clone(store[env].deliveries); },
-  async addHook(env:Environment, config:HookConfig) {
+  async hooks(env:Environment,project="prj_default") { await wait(); return clone(projectData(env,project).hooks); },
+  async hookDeliveries(env:Environment,project="prj_default") { await wait(); return clone(projectData(env,project).deliveries); },
+  async addHook(env:Environment, config:HookConfig,project="prj_default") {
     authorize(env); await wait();
-    const fields=checkHook(env,config);
+    const fields=checkHook(env,config,project);
     const value=`whsec_demo_${opaque()}`;
-    store[env].hooks.unshift({...fields,id:opaque(),status:"Active",created:new Date().toISOString(),fingerprint:"whsec_demo_…"+value.slice(-4)});
-    if(store[env].setup>=3)store[env].setup=4;
+    projectData(env,project).hooks.unshift({...fields,id:opaque(),status:"Active",created:new Date().toISOString(),fingerprint:"whsec_demo_…"+value.slice(-4)});
+    if(projectData(env,project).setup>=3)projectData(env,project).setup=4;
     return value;
   },
-  async editHook(env:Environment,id:string,config:HookConfig) {
+  async editHook(env:Environment,id:string,config:HookConfig,project="prj_default") {
     authorize(env); await wait();
-    const hook=findHook(env,id);
-    Object.assign(hook,checkHook(env,config,id));
+    const hook=findHook(env,id,project);
+    Object.assign(hook,checkHook(env,config,project,id));
   },
-  async rotateHookSecret(env:Environment,id:string) {
+  async rotateHookSecret(env:Environment,id:string,project="prj_default") {
     authorize(env); await wait();
-    const hook=findHook(env,id);
+    const hook=findHook(env,id,project);
     const value=`whsec_demo_${opaque()}`;
     hook.fingerprint="whsec_demo_…"+value.slice(-4);
     return value;
   },
-  async setHookEnabled(env:Environment,id:string,enabled:boolean) {
+  async setHookEnabled(env:Environment,id:string,enabled:boolean,project="prj_default") {
     authorize(env); await wait();
-    findHook(env,id).status=enabled?"Active":"Suspended";
+    findHook(env,id,project).status=enabled?"Active":"Suspended";
   },
-  async deleteHook(env:Environment,id:string) {
-    authorize(env); await wait();findHook(env,id);
-    const index=store[env].hooks.findIndex(h=>h.id===id);
-    store[env].hooks.splice(index,1);
-    if(!store[env].hooks.some(h=>!["hook_demo","hook_paused"].includes(h.id)))store[env].setup=3;
+  async deleteHook(env:Environment,id:string,project="prj_default") {
+    authorize(env); await wait();findHook(env,id,project);
+    const index=projectData(env,project).hooks.findIndex(h=>h.id===id);
+    projectData(env,project).hooks.splice(index,1);
+    if(!projectData(env,project).hooks.some(h=>!["hook_demo","hook_paused"].includes(h.id)))projectData(env,project).setup=3;
   },
-  async testHook(env:Environment,id:string,event:string,fail:boolean) {
+  async testHook(env:Environment,id:string,event:string,fail:boolean,project="prj_default") {
     authorize(env); await wait();
-    const hook=findHook(env,id);
+    const hook=findHook(env,id,project);
     if(hook.status!=="Active"||!hook.types.includes(event))throw Error("Enable the endpoint and select an event subscribed to by this endpoint.");
-    return recordDelivery(env,hook,event,fail);
+    return recordDelivery(env,hook,event,fail,project);
   },
-  async replayHook(env:Environment,id:string) {
+  async replayHook(env:Environment,id:string,project="prj_default") {
     authorize(env); await wait();
-    const previous=store[env].deliveries.find(row=>row.id===id&&row.status==="Failed");
+    const previous=projectData(env,project).deliveries.find(row=>row.id===id&&row.status==="Failed");
     if(!previous)throw Error("Only failed sample deliveries can be replayed.");
-    const hook=findHook(env,previous.endpointId);
+    const hook=findHook(env,previous.endpointId,project);
     if(hook.status!=="Active"||!hook.types.includes(previous.event))throw Error("Enable this sample endpoint and event before replaying.");
-    return recordDelivery(env,hook,previous.event,false,previous);
+    return recordDelivery(env,hook,previous.event,false,project,previous);
   },
-  async run(env:Environment, method:RequestRow["method"], endpoint:string, raw:string) { authorize(env); await wait();
+  async run(env:Environment, method:RequestRow["method"], endpoint:string, raw:string,project="prj_default") { authorize(env); await wait();
     if(!["/v1/items","/v1/items/it_123","/v1/events"].includes(endpoint))throw Error("Select a sample endpoint.");
     if(method==="POST")JSON.parse(raw); const result:RequestRow={id:opaque(),method,endpoint,status:method==="POST"?201:200,latency:114,time:"just now"};
-    store[env].rows.unshift(result);store[env].setup=Math.max(store[env].hooks.some(h=>!["hook_demo","hook_paused"].includes(h.id))?4:3,store[env].setup);return { ...result, response:{id:"it_demo",mode:"test",sample:true} }; },
-  async saveWorkspace(env:Environment,value:string) { authorize(env); await wait(); if(!value.trim())throw Error("Enter a workspace name.");workspace=value.trim(); },
+    projectData(env,project).rows.unshift(result);projectData(env,project).setup=Math.max(projectData(env,project).hooks.some(h=>!["hook_demo","hook_paused"].includes(h.id))?4:3,projectData(env,project).setup);return { ...result, response:{id:"it_demo",mode:"test",sample:true} }; },
 };

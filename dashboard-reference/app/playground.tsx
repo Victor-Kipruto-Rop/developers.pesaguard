@@ -13,7 +13,9 @@ const STORAGE="pesaguard-playground-preview-v1";
 type Modal={kind:"save"|"new"|"clear"}|{kind:"rename-collection"|"delete-collection";collectionId:string}|
   {kind:"rename-request"|"delete-request";collectionId:string;requestId:string};
 
-export function Playground({initialLive=false}:{initialLive?:boolean}) {
+export function Playground({initialLive=false,projectId="prj_default"}:{initialLive?:boolean;projectId?:string}) {
+  const emptyProject=projectId!=="prj_default";
+  const storeKey=emptyProject?STORAGE+":"+projectId+":"+(initialLive?"live":"test"):STORAGE;
   const [draft,setDraft]=useState<RequestDraft>(()=>({...structuredClone(DEFAULT),environment:initialLive?"Production":"Sandbox"}));
   const [response,setResponse]=useState<ResponseData>(initialResponse);
   const [tab,setTab]=useState("request");
@@ -22,8 +24,8 @@ export function Playground({initialLive=false}:{initialLive?:boolean}) {
   const [hasImportedResponse,setHasImportedResponse]=useState(false);
   const [confirmWrite,setConfirmWrite]=useState(false);
   const [loaded,setLoaded]=useState(false);
-  const [history,setHistory]=useState<HistoryItem[]>(()=>[{id:"sample-initial",request:structuredClone(DEFAULT),response:initialResponse}]);
-  const [collections,setCollections]=useState<Collection[]>(sampleCollections);
+  const [history,setHistory]=useState<HistoryItem[]>(()=>emptyProject?[]:[{id:"sample-initial",request:structuredClone(DEFAULT),response:initialResponse}]);
+  const [collections,setCollections]=useState<Collection[]>(()=>emptyProject?[]:sampleCollections());
   const [modal,setModal]=useState<Modal|null>(null);
   const [name,setName]=useState("");
   const [collection,setCollection]=useState("");
@@ -36,7 +38,7 @@ export function Playground({initialLive=false}:{initialLive?:boolean}) {
 
   useEffect(()=>{
     try{
-      const raw=localStorage.getItem(STORAGE);
+      const raw=localStorage.getItem(storeKey);
       if(raw){
         const value=JSON.parse(raw);
         if(Array.isArray(value.history))setHistory(value.history.slice(0,50));
@@ -45,7 +47,7 @@ export function Playground({initialLive=false}:{initialLive?:boolean}) {
     }catch{/* Preview still works when storage is blocked or unreadable. */}
     const pick=new URLSearchParams(location.search);
     const method=METHODS.find(method=>method===pick.get("method")),path=pick.get("path");
-    if(pick.get("log")==="1"&&method&&path&&/^\/api\/v1\/(?:transactions(?:\/txn_1024)?|expected-payments|reconciliation|webhooks(?:\/wh_102)?|auth\/session|health)$/.test(path)){
+    if(!emptyProject&&pick.get("log")==="1"&&method&&path&&/^\/api\/v1\/(?:transactions(?:\/txn_1024)?|expected-payments|reconciliation|webhooks(?:\/wh_102)?|auth\/session|health)$/.test(path)){
       const params=["limit","page","status"].flatMap(key=>{
         const value=pick.get(key);
         return value&&(/^(?:[1-9]\d{0,2}|reconciled)$/.test(value))?[{id:key,key,value,description:"Copied sample parameter",enabled:true}]:[];
@@ -57,7 +59,7 @@ export function Playground({initialLive=false}:{initialLive?:boolean}) {
   },[]);
   useEffect(()=>{
     if(!loaded)return;
-    try{localStorage.setItem(STORAGE,JSON.stringify({history,collections}));}
+    try{localStorage.setItem(storeKey,JSON.stringify({history,collections}));}
     catch{/* In-memory operation still works. */}
   },[history,collections,loaded]);
 
@@ -143,7 +145,7 @@ export function Playground({initialLive=false}:{initialLive?:boolean}) {
     `${item.request.path} ${item.request.environment}`.toLowerCase().includes(search.trim().toLowerCase()));
   const modalTitle=modal?{save:"Save request",new:"Create collection",clear:"Clear request history",
     "rename-collection":"Rename collection","delete-collection":"Delete collection","rename-request":"Rename saved request","delete-request":"Delete saved request"}[modal.kind]:"Playground";
-  const responseView=fromLog&&!hasImportedResponse?<section className="panel pg-response" aria-label="Response"><h2>Response</h2>
+  const responseView=(fromLog||emptyProject)&&!hasImportedResponse?<section className="panel pg-response" aria-label="Response"><h2>Response</h2>
     <p className="state" role="status">{busy?"Simulating response…":"No response yet. Run the sample request to see a simulated result."}</p></section>:
     <ResponsePanel {...{response,busy,copy,download}}/>;
   const destructive=modal?.kind==="clear"||modal?.kind.startsWith("delete");

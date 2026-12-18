@@ -13,8 +13,8 @@ const PAGE_SIZES = [40, 80, 120] as const;
 
 type Action = { mode: "create" } | { mode: "edit" | "delete"; key: Key } | { mode: "reveal"; value: string };
 
-export function ApiKeys({ env }: { env: Environment }) {
-  const keyQuery = useQuery({ queryKey: ["keys", env], queryFn: () => mockApi.keys(env) });
+export function ApiKeys({ env,projectId="prj_default" }: { env: Environment;projectId?:string }) {
+  const keyQuery = useQuery({ queryKey: ["keys", env,projectId], queryFn: () => mockApi.keys(env,projectId) });
   const client = useQueryClient();
   const [pageSize, setPageSize] = useState<number>(40);
   const [page, setPage] = useState(1);
@@ -56,17 +56,17 @@ export function ApiKeys({ env }: { env: Environment }) {
     writing.current = true; setBusy(true);
     try {
       if (action.mode === "create") {
-        const value = await mockApi.issue(env, name, scope, type);
-        await client.invalidateQueries({ queryKey: ["keys", env] });
+        const value = await mockApi.issue(env, name, scope, type,projectId);
+        await client.invalidateQueries({ queryKey: ["keys", env,projectId] });
         setPage(1); setAction({ mode: "reveal", value }); notify("success","Sample key created.");
       } else if (action.mode === "edit") {
-        await mockApi.editKey(env, action.key.id, name, scope);
-        await client.invalidateQueries({ queryKey: ["keys", env] });
+        await mockApi.editKey(env, action.key.id, name, scope,projectId);
+        await client.invalidateQueries({ queryKey: ["keys", env,projectId] });
         setAction(null); notify("success","Sample key updated.");
       } else if (action.mode === "delete") {
-        await mockApi.deleteKey(env, action.key.id);
+        await mockApi.deleteKey(env, action.key.id,projectId);
         restore.current = create.current;
-        await client.invalidateQueries({ queryKey: ["keys", env] });
+        await client.invalidateQueries({ queryKey: ["keys", env,projectId] });
         setPage(Math.min(currentPage, Math.max(1, Math.ceil((keys.length - 1) / pageSize))));
         setAction(null); notify("success","Sample key deleted.");
       }

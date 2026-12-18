@@ -1,5 +1,8 @@
 "use client";
 
+import { SettingsView } from "./settings-view";
+import { usePreviewSettings } from "./use-preview-settings";
+import { activeProject,defaultProject,projectWrite,type Prefs } from "../lib/settings-preview";
 import { BillingView } from "./billing-view";
 import { TeamView } from "./team-view";
 import { ResourceLink } from "./resource-link";
@@ -59,11 +62,11 @@ function NavLink({entry,context,progress,onNavigate}:{entry:(typeof NAV)[number]
  return reason?<Tooltip.Root><Tooltip.Trigger asChild><button type="button" aria-disabled="true" className="nav-item locked">{label}</button></Tooltip.Trigger><Tooltip.Portal><Tooltip.Content className="tooltip">{reason}<Tooltip.Arrow/></Tooltip.Content></Tooltip.Portal></Tooltip.Root>:
  <Link className={`nav-item ${selected?"selected":""}`} href={entry.href} aria-current={selected?"page":undefined} onClick={onNavigate}>{label}</Link>;
 }
-function Sidebar({context,progress,setEnv,close,chooseWorkspace,playground=false}:{playground?:boolean;context:Context;progress?:Dashboard;setEnv:(e:Environment)=>void;close:()=>void;chooseWorkspace:()=>void}) {
+function Sidebar({context,progress,setEnv,close,chooseWorkspace,playground=false,avatar="",logo="",tooltips=true}:{avatar?:string;logo?:string;tooltips?:boolean;playground?:boolean;context:Context;progress?:Dashboard;setEnv:(e:Environment)=>void;close:()=>void;chooseWorkspace:()=>void}) {
  return <div className="sidebar-layout">
    {playground&&<Link className="pg-sidebar-brand" href="/" onClick={close}><img src="/favicon.ico" alt="" width={35} height={35}/><span><strong>PesaGuard Dev</strong><small>Developer Platform</small></span></Link>}
-   <button type="button" className="workspace" onClick={chooseWorkspace} aria-label={`Select workspace. Current workspace: ${context.workspace}, ${context.project}`} title="One sample workspace is available">
-     <span className="workspace-logo">{context.workspace[0]}</span>
+   <button type="button" className="workspace" onClick={chooseWorkspace} aria-label={`Select workspace. Current workspace: ${context.workspace}, ${context.project}`} title={tooltips?"Choose a sample project":undefined}>
+     <span className="workspace-logo">{logo?<img src={logo} alt="" style={{width:"100%",height:"100%",objectFit:"cover",borderRadius:8}}/>:context.workspace[0]}</span>
      <span className="workspace-text"><strong>{context.workspace}</strong><small>{context.project}</small></span>
      <ChevronsUpDown size={15} className="muted" />
    </button>
@@ -72,7 +75,7 @@ function Sidebar({context,progress,setEnv,close,chooseWorkspace,playground=false
      <button type="button" aria-pressed={context.environment==="live"} onClick={()=>setEnv("live")}>Live</button>
    </div>
    <nav className="nav-scroll" aria-label="Dashboard navigation">{GROUPS.map((group)=><div key={group||"start"}>{group&&<p className="section-label">{group}</p>}{NAV.filter(e=>e.section===group).map(entry=><NavLink key={entry.id} {...{entry,context,progress}} onNavigate={close}/>)}</div>)}</nav>
-   <div className="user"><span className="avatar">DV</span><span><strong>{context.name}</strong><small>{context.role}</small></span></div>
+   <div className="user"><span className="avatar">{avatar?<img src={avatar} alt="" style={{width:"100%",height:"100%",borderRadius:"50%",objectFit:"cover"}}/>:context.name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase()}</span><span><strong>{context.name}</strong><small>{context.role}</small></span></div>
  </div>;
 }
 function Shell({page}:{page:string}) {
@@ -81,14 +84,16 @@ function Shell({page}:{page:string}) {
  const [workspaceMenu,setWorkspaceMenu]=useState(false);const [query,setQuery]=useState("");const [ready,setReady]=useState(false);const [goLive,setGoLive]=useState(false);
  const notify=useNotification();
  const router=useRouter();const search=useRef<HTMLInputElement>(null);
+ const settings=usePreviewSettings(), project=activeProject(settings);
  useEffect(()=>{const stored=window.localStorage.getItem(STORAGE);if(stored==="live")setEnvState("live");setReady(true);},[]);
- const context=useQuery({queryKey:["context",env],queryFn:()=>mockApi.context(env),enabled:ready});
- const dashboard=useQuery({queryKey:["dashboard",env],queryFn:()=>mockApi.dashboard(env),enabled:!!context.data});
- const searchKeys=useQuery({queryKey:["keys",env],queryFn:()=>mockApi.keys(env),enabled:palette&&!!context.data?.permissions.includes("manage")});
- useEffect(()=>{const onKey=(event:KeyboardEvent)=>{
+ const baseContext=useQuery({queryKey:["context",env],queryFn:()=>mockApi.context(env),enabled:ready});
+ const context={...baseContext,data:baseContext.data?{...baseContext.data,workspace:settings.general.name,projectId:project.id,project:project.name,name:settings.profile.display}:undefined};
+ const dashboard=useQuery({queryKey:["dashboard",env,project.id],queryFn:()=>mockApi.dashboard(env,project.id),enabled:!!context.data});
+ const searchKeys=useQuery({queryKey:["keys",env,project.id],queryFn:()=>mockApi.keys(env,project.id),enabled:palette&&!!context.data?.permissions.includes("manage")});
+ useEffect(()=>{if(!settings.prefs.shortcuts)return;const onKey=(event:KeyboardEvent)=>{
    if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="k"){event.preventDefault();setPalette(true);}
    else if(event.key==="/"&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!((event.target as HTMLElement)?.closest("input,textarea,select,[contenteditable=true]"))){event.preventDefault();if(search.current?.offsetParent)search.current.focus();else setPalette(true);}
- };window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey);},[]);
+ };window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey);},[settings.prefs.shortcuts]);
  const setEnv=(value:Environment)=>{setEnvState(value);window.localStorage.setItem(STORAGE,value);if(value!==env)notify("info",value==="live"?"Live mode is read-only in this preview.":"Test mode is active.");};
  const entry=NAV.find(x=>x.id===page)!;
  const results=NAV.filter(x=>!query.trim()||(`${x.label} ${x.section}`).toLowerCase().includes(query.trim().toLowerCase()));
@@ -99,17 +104,17 @@ function Shell({page}:{page:string}) {
  const pick=(href:string)=>{setPalette(false);setQuery("");router.push(href);};
  return <Tooltip.Provider delayDuration={250}>
  <a href="#main" className="skip">Skip to content</a>
- <div className={`shell ${page==="playground"?"pg-shell":""}`}>
-   <aside className="sidebar">{context.data?<Sidebar playground={page==="playground"} {...{context:context.data,progress:dashboard.data,setEnv,close:()=>setNav(false),chooseWorkspace}}/>:<State kind={context.isError?"error":"loading"} message="The workspace could not load." retry={context.isError?()=>void context.refetch():undefined}/>}</aside>
+ <div className={`shell ${page==="playground"?"pg-shell":""} ${settings.prefs.compact?"preview-compact":""} ${settings.prefs.motion?"":"preview-motion-off"}`}>
+   <aside className="sidebar">{context.data?<Sidebar playground={page==="playground"} {...{context:context.data,avatar:settings.profile.avatar,logo:settings.general.avatar,tooltips:settings.prefs.tooltips,progress:dashboard.data,setEnv,close:()=>setNav(false),chooseWorkspace}}/>:<State kind={context.isError?"error":"loading"} message="The workspace could not load." retry={context.isError?()=>void context.refetch():undefined}/>}</aside>
    <Dialog.Root open={nav} onOpenChange={setNav}><Dialog.Portal><Dialog.Overlay className="overlay"/><Dialog.Content className="mobile-drawer">
       <Dialog.Title className="sr-only">Workspace navigation</Dialog.Title><Dialog.Description className="sr-only">Switch environment or navigate to a page.</Dialog.Description>
       <Dialog.Close className="mobile-close icon-button" aria-label="Close navigation"><X size={19}/></Dialog.Close>
-      {context.data&&<Sidebar playground={page==="playground"} {...{context:context.data,progress:dashboard.data,setEnv,close:()=>setNav(false),chooseWorkspace}}/>}
+      {context.data&&<Sidebar playground={page==="playground"} {...{context:context.data,avatar:settings.profile.avatar,logo:settings.general.avatar,tooltips:settings.prefs.tooltips,progress:dashboard.data,setEnv,close:()=>setNav(false),chooseWorkspace}}/>}
    </Dialog.Content></Dialog.Portal></Dialog.Root>
    <div className="main-column">
     <header className="topbar">
      <button type="button" className="menu icon-button" aria-label="Open navigation" onClick={()=>setNav(true)}><Menu size={22}/></button>
-     <label className="search-bar"><Search size={16} aria-hidden="true"/><input ref={search} placeholder={page==="playground"?"Search docs, APIs, guides…":"Search docs, logs, keys…"} aria-label="Search docs, logs, keys" onChange={e=>{setQuery(e.target.value);setPalette(true);e.currentTarget.value="";}} onKeyDown={e=>{if(e.key==="Enter")setPalette(true);}}/><kbd>{page==="playground"?"Ctrl K":"/"}</kbd></label>
+     <label className="search-bar"><Search size={16} aria-hidden="true"/><input ref={search} placeholder={page==="playground"?"Search docs, APIs, guides…":"Search docs, logs, keys…"} aria-label="Search docs, logs, keys" onChange={e=>{setQuery(e.target.value);setPalette(true);e.currentTarget.value="";}} onKeyDown={e=>{if(e.key==="Enter")setPalette(true);}}/>{settings.prefs.shortcuts&&<kbd>{page==="playground"?"Ctrl K":"/"}</kbd>}</label>
      <button type="button" className="search-mobile icon-button" aria-label="Search" onClick={()=>setPalette(true)}><Search size={20}/></button>
      <div className="top-actions"><Pill tone="warn">Sample data</Pill>{page==="playground" ?
       <><ResourceLink className="icon-button pg-icon pg-top-help" resource="support" aria-label="Help" title="Help"><CircleHelp size={19}/></ResourceLink>
@@ -121,7 +126,7 @@ function Shell({page}:{page:string}) {
      {!context.data ? <State kind={context.isError?"error":"loading"} message="Couldn’t load this sample workspace." retry={context.isError?()=>void context.refetch():undefined}/> :
       lockReason(entry,context.data)?<Card title={entry.label}><State kind="empty" message={lockReason(entry,context.data)}/></Card> :
       !dashboard.data?<State kind={dashboard.isError?"error":"loading"} message="Couldn’t load sample dashboard data." retry={dashboard.isError?()=>void dashboard.refetch():undefined}/>:
-      <Page key={page==="team"?page:`${page}:${env}`} context={context.data} page={page} env={env} data={dashboard.data} workspace={context.data.workspace} project={context.data.project} manage={context.data.permissions.includes("manage")}/>}
+      <Page key={["team","settings","billing"].includes(page)?page:`${page}:${env}:${project.id}`} prefs={settings.prefs} setEnvironment={setEnv} openGoLive={()=>setGoLive(true)} context={context.data} page={page} env={env} data={dashboard.data} workspace={context.data.workspace} project={context.data.project} manage={context.data.permissions.includes("manage")}/>}
     </main>
    </div>
  </div>
@@ -134,8 +139,9 @@ function Shell({page}:{page:string}) {
  {page==="playground"&&<Modal open={profile} onChange={setProfile} title="Preview profile" description="PesaGuard Developer workspace">
  <Link href="/settings/" className="secondary" onClick={()=>setProfile(false)}>Open workspace settings</Link>
  </Modal>}
- <Modal open={workspaceMenu} onChange={setWorkspaceMenu} title="Switch workspace" description="This isolated frontend has one sample workspace.">
-   <button type="button" className="secondary" onClick={()=>setWorkspaceMenu(false)}><Check size={15}/>{context.data?.workspace??"Sample workspace"}</button>
+ <Modal open={workspaceMenu} onChange={setWorkspaceMenu} title="Switch workspace" description="Choose an active project in this sample workspace.">
+   <div className="form"><button type="button" className="secondary" onClick={()=>setWorkspaceMenu(false)}>{context.data?.workspace??"Sample workspace"}</button>{settings.projects.filter(p=>p.status==="Active").map(p=><button type="button" key={p.id} className="secondary" onClick={()=>{if(p.id!==project.id&&context.data)try{projectWrite({workspace:context.data.workspaceId,actor:context.data.actorId,write:true,env},settings.rev,"select",{id:p.id});}catch(e){notify("error",e instanceof Error?e.message:"Unable to select sample project.");return;}setWorkspaceMenu(false);}}>{p.id===project.id&&<Check size={15}/>} {p.name}</button>)}
+   <Link className="text-link" href="/settings/?section=projects" onClick={()=>setWorkspaceMenu(false)}>Manage projects</Link></div>
  </Modal>
  <Modal open={goLive} onChange={setGoLive} title="Go live" description="This frontend is a sample workspace. It cannot create or use a live key.">
   <p>Use Test mode to try the API playground and sample webhooks. Live mode is read-only in this prototype.</p><button className="primary" type="button" onClick={()=>{setEnv("live");setGoLive(false);}}>View Live mode</button>
@@ -152,8 +158,8 @@ function ProgressCard({data}:{data:Dashboard}) {
   <ol>{steps.map(([label,helper],i)=><li key={label}><span className={`step ${i<data.setup?"done":i===data.setup?"current":""}`}>{i<data.setup?<Check aria-label="Done" size={13} strokeWidth={3}/>:i+1}</span><div><strong>{label}</strong>{helper&&<small>{helper}</small>}</div></li>)}</ol>
  </Card>;
 }
-function Quickstart({env}:{env:Environment}) {
- const [tab,setTab]=useState("cURL"); const notify=useNotification();
+function Quickstart({env,language}:{env:Environment;language:Prefs["language"]}) {
+ const [tab,setTab]=useState<string>(language); const notify=useNotification();
  const path=`${API_EXAMPLE}/v1/items`;
  const snippets:Record<string,string> = {
  "cURL":`# Create your first resource\ncurl ${path} \\\n  -H "Authorization: Bearer sk_test_…" \\\n  -d name="Hello"`,
@@ -170,30 +176,14 @@ function Quickstart({env}:{env:Environment}) {
 }
 function Recent({rows,onSelect}:{rows:RequestRow[];onSelect?:(row:RequestRow)=>void}) {return rows.length?<div className="table-scroll"><table><thead><tr>{["Method","Endpoint","Status","Latency","Time"].map(x=><th key={x} scope="col">{x}</th>)}</tr></thead>
  <tbody>{rows.map(r=><tr key={r.id}><td><code>{r.method}</code></td><td>{onSelect?<button type="button" className="text-link mono" onClick={()=>onSelect(r)}>{r.endpoint}</button>:<code>{r.endpoint}</code>}</td><td><Pill tone={statusTone(r.status)}>{r.status}</Pill></td><td>{r.latency} ms</td><td>{r.time}</td></tr>)}</tbody></table></div>:<State kind="empty" message="No requests to show."/>;}
-function useFormAction() {
- const client=useQueryClient();const notify=useNotification();const running=useRef(false);const [busy,setBusy]=useState(false);
- async function run(fn:()=>Promise<void>,message:string){
-  if(running.current)return;running.current=true;setBusy(true);
-  try{await fn();await client.invalidateQueries();notify("success",message);}
-  catch(e){notify("error",e instanceof SyntaxError?"Enter valid JSON before sending a sample request.":e instanceof Error?e.message:"Could not complete this sample action.");}
-  finally{running.current=false;setBusy(false);}
- }
- return {busy,run};
-}
-function Account({env,workspace}:{env:Environment;workspace:string}){
- const a=useFormAction();const [value,setValue]=useState(workspace);
- const onSubmit=(e:FormEvent)=>{e.preventDefault();void a.run(()=>mockApi.saveWorkspace(env,value),"Sample settings saved.");};
- return <><Title title="Settings"/><Card title="Workspace settings"><form className="form" onSubmit={onSubmit}><label>Workspace name<input type="text" required value={value} onChange={e=>setValue(e.target.value)}/></label>
- <button type="submit" className="primary" disabled={a.busy||env!=="test"}>Save changes</button></form></Card></>;
-}
 function ScopedTeam({context,manage}:{context:Context;manage:boolean}){
- const scope=useMemo(()=>({workspaceId:context.workspaceId,workspaceName:context.workspace,defaultProject:{id:context.projectId,name:context.project},
+ const scope=useMemo(()=>({workspaceId:context.workspaceId,workspaceName:context.workspace,defaultProject:{id:defaultProject,name:"Default project"},
   actorId:context.actorId,manage}),[context.workspaceId,context.workspace,context.projectId,context.project,context.actorId,manage]);
  return <TeamView key={scope.workspaceId+":"+scope.actorId} scope={scope}/>;
 }
-function ScopedRequestLogs({workspace,project,env}:{workspace:string;project:string;env:Environment}){
+function ScopedRequestLogs({workspace,project,env,size}:{workspace:string;project:string;env:Environment;size:number}){
  const scope=useMemo(()=>({workspace,project,env}),[workspace,project,env]);
- return <RequestLogs key={JSON.stringify(scope)} scope={scope}/>;
+ return <RequestLogs key={JSON.stringify(scope)} scope={scope} initialSize={size}/>;
 }
 function ScopedEvents({workspace,project,env,manage}:{workspace:string;project:string;env:Environment;manage:boolean}){
  const scope=useMemo(()=>({workspace,project,env}),[workspace,project,env]);
@@ -207,21 +197,22 @@ function ScopedErrors({workspace,project,env,manage}:{workspace:string;project:s
  const scope=useMemo(()=>({workspace,project,env}),[workspace,project,env]);
  return <ErrorsView key={JSON.stringify([scope,manage])} scope={scope} manage={manage}/>;
 }
-function Page(props:Props & {context:Context;page:string;workspace:string;project:string;manage:boolean}) {
+function Page(props:Props & {context:Context;page:string;workspace:string;project:string;manage:boolean;prefs:Prefs;setEnvironment:(e:Environment)=>void;openGoLive:()=>void}) {
  const {page,env,data}=props;
+ if(props.context.projectId!==defaultProject&&["logs","events","usage","errors"].includes(page))return <><Title title={NAV.find(x=>x.id===page)?.label??"Monitoring"} subtitle={props.project}/><Card title="No monitoring data yet"><State kind="empty" message="This sample project has no telemetry fixtures. Default project fixtures are kept separate."/></Card></>;
  switch(page){
- case "home":return <DeveloperOverview workspace={props.workspace} env={env} setup={data.setup}/>;
- case "getting-started":return <><Title title="Getting started" subtitle="Make a test request and register a sample webhook."/><div className="pair"><ProgressCard {...props}/><Quickstart env={env}/></div><div className="inline"><Link className="primary" href="/playground/">Open API playground</Link><Link className="secondary" href="/webhooks/">Manage webhooks</Link></div></>;
- case "api-keys":return <ApiKeys {...props}/>;
- case "webhooks":return <Webhooks {...props}/>;
- case "playground":return <Playground initialLive={props.env==="live"}/>;
- case "logs":return <ScopedRequestLogs workspace={props.workspace} project={props.project} env={env}/>;
- case "events":return <ScopedEvents workspace={props.workspace} project={props.project} env={env} manage={props.manage}/>;
- case "errors":return <ScopedErrors workspace={props.workspace} project={props.project} env={env} manage={props.manage}/>;
- case "usage":return <ScopedUsage workspace={props.workspace} project={props.project} env={env} manage={props.manage}/>;
+ case "home":return props.context.projectId!==defaultProject?<><Title title={props.project} subtitle="Sample project overview"/><ProgressCard {...props}/><Card title="Project activity"><State kind="empty" message="A new project starts without monitoring fixtures."/><Link className="secondary" href="/api-keys/">Manage project API keys</Link></Card></>:<DeveloperOverview workspace={props.workspace} env={env} setup={data.setup}/>;
+ case "getting-started":return <><Title title="Getting started" subtitle="Make a test request and register a sample webhook."/><div className="pair"><ProgressCard {...props}/><Quickstart env={env} language={props.prefs.language}/></div><div className="inline"><Link className="primary" href="/playground/">Open API playground</Link><Link className="secondary" href="/webhooks/">Manage webhooks</Link></div></>;
+ case "api-keys":return <ApiKeys env={env} projectId={props.context.projectId}/>;
+ case "webhooks":return <Webhooks env={env} projectId={props.context.projectId}/>;
+ case "playground":return <Playground initialLive={props.env==="live"} projectId={props.context.projectId}/>;
+ case "logs":return <ScopedRequestLogs workspace={props.context.workspaceId} project={props.context.projectId} env={env} size={props.prefs.size}/>;
+ case "events":return <ScopedEvents workspace={props.context.workspaceId} project={props.context.projectId} env={env} manage={props.manage}/>;
+ case "errors":return <ScopedErrors workspace={props.context.workspaceId} project={props.context.projectId} env={env} manage={props.manage}/>;
+ case "usage":return <ScopedUsage workspace={props.context.workspaceId} project={props.context.projectId} env={env} manage={props.manage}/>;
  case "team":return <ScopedTeam context={props.context} manage={props.manage}/>;
  case "billing":return <BillingView key={props.context.workspaceId} id={props.context.workspaceId} workspace={props.workspace} manage={props.context.role==="Owner"&&props.context.permissions.includes("billing")}/>;
- case "settings":return <Account {...props}/>;
+ case "settings":return <SettingsView context={props.context} setEnvironment={props.setEnvironment} openGoLive={props.openGoLive}/>;
  case "sdks":return <SdkPage env={props.env}/>;
  default:return <State kind="empty" message="This page is not available." />;
  }

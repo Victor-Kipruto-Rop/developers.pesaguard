@@ -21,10 +21,10 @@ type View={kind:"create";source?:Hook}|{kind:"edit"|"delete"|"rotate"|"test";id:
  {kind:"event";event:DemoEvent}|{kind:"delivery";id:string};
 type Tab="endpoints"|"catalog"|"deliveries"|"settings";
 
-export function Webhooks({env}:{env:Environment}) {
+export function Webhooks({env,projectId="prj_default"}:{env:Environment;projectId?:string}) {
   const client=useQueryClient();
-  const endpoints=useQuery({queryKey:["hooks",env],queryFn:()=>mockApi.hooks(env)});
-  const deliveries=useQuery({queryKey:["hook-deliveries",env],queryFn:()=>mockApi.hookDeliveries(env)});
+  const endpoints=useQuery({queryKey:["hooks",env,projectId],queryFn:()=>mockApi.hooks(env,projectId)});
+  const deliveries=useQuery({queryKey:["hook-deliveries",env,projectId],queryFn:()=>mockApi.hookDeliveries(env,projectId)});
   const notify=useNotification();
   const [tab,setTab]=useState<Tab>("endpoints");
   const [filter,setFilter]=useState("");
@@ -77,8 +77,8 @@ export function Webhooks({env}:{env:Environment}) {
   }
   const openFrom=(next:View)=>(event:MouseEvent<HTMLButtonElement>)=>open(next,event.currentTarget);
   const update=<K extends keyof HookConfig>(key:K,value:HookConfig[K])=>setConfig(current=>({...current,[key]:value}));
-  const refresh=()=>Promise.all([client.invalidateQueries({queryKey:["hooks",env]}),
-    client.invalidateQueries({queryKey:["hook-deliveries",env]}),client.invalidateQueries({queryKey:["dashboard",env]})]);
+  const refresh=()=>Promise.all([client.invalidateQueries({queryKey:["hooks",env,projectId]}),
+    client.invalidateQueries({queryKey:["hook-deliveries",env,projectId]}),client.invalidateQueries({queryKey:["dashboard",env,projectId]})]);
   async function mutate(action:()=>Promise<void>,message:string) {
     if(!editable||lock.current)return;
     lock.current=true;setBusy(true);
@@ -89,8 +89,8 @@ export function Webhooks({env}:{env:Environment}) {
   function save(event:FormEvent<HTMLFormElement>){
     event.preventDefault();
     if(!canSave||!view)return;
-    if(view.kind==="edit")void mutate(async()=>{await mockApi.editHook(env,view.id,config);await refresh();setView(null);},"Sample webhook updated.");
-    if(view.kind==="create")void mutate(async()=>{const value=await mockApi.addHook(env,config);await refresh();setPage(1);setView({kind:"secret",value});},"Sample webhook created. No request was sent.");
+    if(view.kind==="edit")void mutate(async()=>{await mockApi.editHook(env,view.id,config,projectId);await refresh();setView(null);},"Sample webhook updated.");
+    if(view.kind==="create")void mutate(async()=>{const value=await mockApi.addHook(env,config,projectId);await refresh();setPage(1);setView({kind:"secret",value});},"Sample webhook created. No request was sent.");
   }
   async function copy(value:string,message:string){
     try{await navigator.clipboard.writeText(value);notify("success",message);}
@@ -102,7 +102,7 @@ export function Webhooks({env}:{env:Environment}) {
     event.preventDefault();
     if(!selected||!testEvent||!editable||lock.current)return;
     lock.current=true;setBusy(true);
-    void mockApi.testHook(env,selected.id,testEvent,testFailure).then(async row=>{
+    void mockApi.testHook(env,selected.id,testEvent,testFailure,projectId).then(async row=>{
       await refresh();setView({kind:"delivery",id:row.id});
       notify(row.status==="Failed"?"warning":"success",row.status==="Failed"?"The simulated receiver returned HTTP 503.":"Simulated delivery completed. No request was sent.");
     }).catch((error:unknown)=>notify("error",error instanceof Error?error.message:"Could not simulate this delivery."))
@@ -158,7 +158,7 @@ export function Webhooks({env}:{env:Environment}) {
                     if(action==="details")showSettings(row.id);
                     else if(action==="logs")viewLogs(row.id);
                     else if(action==="duplicate")open({kind:"create",source:row},element);
-                    else if(action==="toggle")void mutate(async()=>{await mockApi.setHookEnabled(env,row.id,row.status!=="Active");await refresh();},
+                    else if(action==="toggle")void mutate(async()=>{await mockApi.setHookEnabled(env,row.id,row.status!=="Active",projectId);await refresh();},
                       row.status==="Active"?"Sample endpoint disabled.":"Sample endpoint enabled.");
                     else open({kind:action,id:row.id},element);
                   }}/></td>
@@ -261,7 +261,7 @@ export function Webhooks({env}:{env:Environment}) {
           </form>}
           {view?.kind==="delivery"&&delivery&&<><DeliveryDetails row={delivery}/>
             {editable&&delivery.status==="Failed"&&rows.some(h=>h.id===delivery.endpointId)&&<button type="button" className="secondary" disabled={busy||logs.some(row=>row.replayOf===delivery.id)}
-              onClick={()=>void mutate(async()=>{const result=await mockApi.replayHook(env,delivery.id);await refresh();setView({kind:"delivery",id:result.id});},"Simulated replay recorded. No request was sent.")}>Simulate replay</button>}
+              onClick={()=>void mutate(async()=>{const result=await mockApi.replayHook(env,delivery.id,projectId);await refresh();setView({kind:"delivery",id:result.id});},"Simulated replay recorded. No request was sent.")}>Simulate replay</button>}
           </>}
           {(view?.kind==="delete"||view?.kind==="rotate")&&selected&&<>
             <p>{view.kind==="delete"?`Remove “${selected.name}” from the sample inventory? Recorded simulations will remain in the logs.`:
@@ -270,9 +270,9 @@ export function Webhooks({env}:{env:Environment}) {
               <button type="button" className={view.kind==="delete"?"primary key-danger":"primary"} disabled={busy}
                 onClick={()=>void mutate(async()=>{
                   if(view.kind==="delete"){
-                    await mockApi.deleteHook(env,selected.id);await refresh();setView(null);
+                    await mockApi.deleteHook(env,selected.id,projectId);await refresh();setView(null);
                   }else{
-                    const value=await mockApi.rotateHookSecret(env,selected.id);await refresh();setView({kind:"secret",value});
+                    const value=await mockApi.rotateHookSecret(env,selected.id,projectId);await refresh();setView({kind:"secret",value});
                   }
                 },view.kind==="delete"?"Sample webhook deleted.":"Sample signing secret rotated.")}>{view.kind==="delete"?"Delete webhook":"Rotate secret"}</button>
               <Dialog.Close type="button" className="secondary" disabled={busy}>Cancel</Dialog.Close>
