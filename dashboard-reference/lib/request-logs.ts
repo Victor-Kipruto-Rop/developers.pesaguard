@@ -6,7 +6,7 @@ const minute = 60_000, day = 1440 * minute;
 export const dates = {"15m":"Last 15 minutes","1h":"Last hour","24h":"Last 24 hours","7d":"Last 7 days","30d":"Last 30 days",custom:"Custom range"};
 const spans:Record<string,number> = {"15m":15*minute,"1h":60*minute,"24h":day,"7d":7*day,"30d":30*day};
 export const methods = ["GET","POST","PUT","PATCH","DELETE","OPTIONS"] as const;
-export const categories = ["Transactions","Expected payments","Reconciliation","Webhooks","Authentication","Other endpoints"] as const;
+export const categories = ["Transactions","Expected payments","Reconciliation","Webhooks","Authentication","Other endpoints","M-Pesa"] as const;
 export const keys = ["Default secret key","Default publishable key","CI pipeline","Staging app"] as const;
 export const durations = {short:"Under 100 ms",medium:"100–500 ms",long:"500–1,000 ms",slow:"Over 1,000 ms"};
 const routes = ["/api/v1/transactions","/api/v1/expected-payments","/api/v1/reconciliation","/api/v1/webhooks","/api/v1/auth/session","/api/v1/health"];
@@ -45,7 +45,7 @@ export function readFilters(params:URLSearchParams):Filter{
  if(!Object.hasOwn(dates,f.date))f.date=initial.date;
  if(!dateValue(f.from))f.from="";if(!dateValue(f.to))f.to="";
  if(!methods.some(x=>x===f.method))f.method="";
- if(!/^(?:[2345]xx|[2-5]\d\d|specific)$/.test(f.status))f.status="";
+ if(!/^(?:[2345]xx|[2-5]\d\d|specific|failed)$/.test(f.status))f.status="";
  if(!categories.some(x=>x===f.category))f.category="";
  if(!Object.hasOwn(durations,f.duration))f.duration="";
  if(!keys.some(x=>x===f.key))f.key="";
@@ -91,14 +91,46 @@ function fixture(scope:Scope){
 }
 function criteria(r:Log,f:Filter){
  const query=f.q.trim().toLowerCase();
- return (!f.method||r.method===f.method)&&(!f.status||f.status==="specific"||String(r.status)===f.status||f.status===Math.floor(r.status/100)+"xx")&&
+ return (!f.method||r.method===f.method)&&(!f.status||f.status==="specific"||f.status==="failed"&&r.status>=400||String(r.status)===f.status||f.status===Math.floor(r.status/100)+"xx")&&
    (!f.category||r.category===f.category)&&(!f.key||r.keyName===f.key)&&(!query||[r.id,r.endpoint,r.keyName,r.keyId].some(x=>x.toLowerCase().includes(query)))&&
    (!f.duration||(f.duration==="short"?r.ms<100:f.duration==="medium"?r.ms>=100&&r.ms<=500:f.duration==="long"?r.ms>500&&r.ms<=1000:r.ms>1000));
 }
+const historyCache=new Map<string,Log[]>();
+const sampleRecurrences=new Map<string,Log[]>();
+const scopeId=(scope:Scope)=>JSON.stringify([scope.workspace,scope.project,scope.env]);
+export const logClock=(scope:Scope)=>sampleRecurrences.get(scopeId(scope))?.at(-1)?.at??ANCHOR;
+function historyFixtures(scope:Scope){
+ const key=scopeId(scope),existing=historyCache.get(key);if(existing)return existing;
+ const live=scope.env==="live",labels=Object.keys(errors).map(Number),size=live?42:78;
+ const rows=Array.from({length:96*size},(_,i)=>{
+  const offset=Math.floor(i/size),slot=i%size,n=(i*13+(live?19:0))%97,at=ANCHOR-(31+offset)*day-Math.floor(slot*day/size);
+  const base=record(scope,280000+i,at);
+  if(slot===0&&offset%4===0)return {...base,method:"POST" as const,category:"M-Pesa" as const,endpoint:"/api/v1/mpesa/callbacks",status:offset%8===0?503:400};
+  return {...base,status:slot%(live?8:11)===0?labels[n%labels.length]:base.method==="POST"?201:200};
+ });
+ if(historyCache.size>=4)historyCache.delete(historyCache.keys().next().value!);historyCache.set(key,rows);
+ return rows;
+}
+function scopedRows(scope:Scope,from:number){
+ return [...fixture(scope),...(from<ANCHOR-30*day?historyFixtures(scope):[]),...(sampleRecurrences.get(scopeId(scope))??[])];
+}
+export async function readLogRecords(scope:Scope,start:number,end:number,signal?:AbortSignal){
+ await delay(signal);
+ if(start>end)return [];
+ return scopedRows(scope,start).filter(r=>r.at>=start&&r.at<=end);
+}
+// Monitoring fixtures only: never invokes a request, replay, or payment operation.
+export function addSampleRecurrence(scope:Scope,source:Log){
+ if(!same(scope,source.scope)||source.status<400)throw Error("This sample occurrence is outside your workspace scope.");
+ const key=scopeId(scope),history=sampleRecurrences.get(key)??[],id=crypto.randomUUID(),at=logClock(scope)+1000;
+ const row={...source,id:"req_recur_"+id,traceId:"trace_recur_"+id,at};
+ if(sampleRecurrences.size>=8&&!sampleRecurrences.has(key))sampleRecurrences.delete(sampleRecurrences.keys().next().value!);
+ sampleRecurrences.set(key,[...history,row].slice(-100));return row;
+}
 function rowsFor(p:PageRequest){
- const source=[...p.extra,...fixture(p.scope)].filter(r=>same(r.scope,p.scope));
- const dedup=[...new Map(source.map(r=>[r.id,r])).values()];
  const [start,end]=range(p.filters,p.clock);
+ const source=[...p.extra,...scopedRows(p.scope,start)].filter(r=>same(r.scope,p.scope));
+ const dedup=[...new Map(source.map(r=>[r.id,r])).values()];
  const matching=dedup.filter(r=>criteria(r,p.filters));
  const dated=matching.filter(r=>r.at>=start&&r.at<=end);
  const [lo,hi]=p.filters.bucket.split(":").map(Number);

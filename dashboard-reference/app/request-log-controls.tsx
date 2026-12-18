@@ -18,7 +18,7 @@ export function Filters({filters,set,now}:{filters:Filter;set:(f:Partial<Filter>
   {field("Date range","date",dates)}
   {field("HTTP method","method",{"":"All methods",...array(methods)})}
   <label>Response status<select aria-label="Response status" value={/^\d{3}$/.test(filters.status)?"specific":filters.status} onChange={e=>change("status",e.target.value)}>
-   <option value="">All statuses</option><option value="2xx">2xx · Successful</option><option value="3xx">3xx · Redirection</option><option value="4xx">4xx · Client errors</option><option value="5xx">5xx · Server errors</option><option value="specific">Specific status code</option>
+   <option value="">All statuses</option><option value="failed">All failures (4xx / 5xx)</option><option value="2xx">2xx · Successful</option><option value="3xx">3xx · Redirection</option><option value="4xx">4xx · Client errors</option><option value="5xx">5xx · Server errors</option><option value="specific">Specific status code</option>
   </select></label>
   {field("API endpoint","category",{"":"All endpoints",...array(categories)})}
   {field("Response time","duration",{"":"All durations",...durations})}

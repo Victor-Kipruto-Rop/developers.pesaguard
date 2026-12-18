@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Download, Filter as FilterIcon, Pause, Play, RefreshCw, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ANCHOR, dates, durations, fields, initial, logSource, range, readFilters,
+import { ANCHOR, dates, durations, fields, initial, logClock, logSource, range, readFilters,
  type Field, type Filter, type Log, type PageRequest, type Scope, type Sort, type SortField } from "../lib/request-logs";
 import { Chart, ExportLogs, Filters, Metrics, num } from "./request-log-controls";
 import { LogDetail, LogMenu, Status, time } from "./request-log-detail";
@@ -22,8 +22,8 @@ export function RequestLogs({scope}:{scope:Scope}){
  const [filters,setFilters]=useState({...initial}),[input,setInput]=useState(""),[ready,setReady]=useState(false);
  const [sort,setSort]=useState<Sort>(newest),[page,setPage]=useState(1),[size,setSize]=useState(25),[interval,setInterval]=useState(0);
  const [row,setRow]=useState<Log|null>(null),[view,setView]=useState("overview"),[exportRequest,setExport]=useState<PageRequest|null>(null),[showFilters,setShowFilters]=useState(false);
- const [enabled,setEnabled]=useState(false),[paused,setPaused]=useState(false),[stream,setStream]=useState<Stream>("Disconnected"),[extra,setExtra]=useState<Log[]>([]),[waiting,setWaiting]=useState<Log[]>([]),[clock,setClock]=useState(ANCHOR);
- const pausedRef=useRef(false),cursor=useRef(ANCHOR),origin=useRef<HTMLElement|null>(null),exportButton=useRef<HTMLButtonElement>(null),search=useRef<HTMLInputElement>(null);
+ const [enabled,setEnabled]=useState(false),[paused,setPaused]=useState(false),[stream,setStream]=useState<Stream>("Disconnected"),[extra,setExtra]=useState<Log[]>([]),[waiting,setWaiting]=useState<Log[]>([]),[clock,setClock]=useState(()=>logClock(scope));
+ const pausedRef=useRef(false),cursor=useRef(logClock(scope)),origin=useRef<HTMLElement|null>(null),exportButton=useRef<HTMLButtonElement>(null),search=useRef<HTMLInputElement>(null);
  const notify=useNotification(), notifyRef=useRef(notify);
  useEffect(()=>{notifyRef.current=notify;},[notify]);
  useEffect(()=>{

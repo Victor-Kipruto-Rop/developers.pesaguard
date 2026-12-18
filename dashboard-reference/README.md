@@ -72,3 +72,11 @@ Open `/usage/` to explore independent Test and Live analytics. The sample adapte
 Alert rules are scoped in memory and reset on reload. Evaluate sample alerts to exercise threshold crossing and deduplication. No notifications are sent. CSV and JSON exports contain filtered aggregate metadata only. A production adapter must perform server-side authorization, aggregation, quota and rate policy lookup, export filtering, retention, and durable alert evaluation/audit; the browser does not access Redis, PostgreSQL, Prometheus, or production APIs.
 
 Run `node tests/usage-model.mjs` for model verification and `TEST_ORIGIN=http://127.0.0.1:3001 node tests/usage.browser.mjs` for the browser checks (use the same Playwright/Chromium overrides as the other dashboard tests).
+
+### Errors
+
+Open `/errors/` to inspect grouped failures. Errors and Request Logs share the same scoped sample occurrence records and request denominator; the historical extension is available through a custom date range. Issue fingerprints are based on normalized route, method, code, category and scope. Request IDs, timestamps and customer values are not part of a fingerprint. Initial severity/history and alert policies are illustrative and do not establish production error contracts.
+
+Lifecycle changes and notes are local to the preview and do not modify retained request records. Use Restore/Ignore only to change investigation tracking, not to imply the integration is fixed. Simulated recurrence records a new sample occurrence without sending an API request or repeating financial work. Error alert checks record sample threshold crossings and recoveries without sending notices. Reports contain scoped metadata and optional sanitized error messages; they never include credentials, request payloads or private notes.
+
+A production adapter needs server-authorized retention, redaction, grouping, durable audit, exports, alerts and correlation. The browser does not talk to Prometheus, Redis, Jaeger, or any production endpoint. Run `node tests/error-model.mjs` and `TEST_ORIGIN=http://127.0.0.1:3001 node tests/errors.browser.mjs` (same Playwright/Chromium overrides as other preview suites).

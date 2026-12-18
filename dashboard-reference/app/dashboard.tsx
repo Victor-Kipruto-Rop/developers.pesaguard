@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorsView } from "./errors-view";
 import { UsageView } from "./usage-view";
 import { EventsMonitor } from "./events-monitor";
 import { RequestLogs } from "./request-logs";
@@ -174,18 +175,6 @@ function useFormAction() {
  }
  return {busy,run};
 }
-function Logs({data,kind}:{data:Dashboard;kind:string}){
- const [filter,setFilter]=useState("");const [status,setStatus]=useState("all");const [selected,setSelected]=useState<RequestRow|null>(null);
- const rows=data.samples.filter(r=>(kind!=="events"||r.endpoint.includes("events"))&&(kind!=="errors"||r.status>=400)&&
-  (status==="all"||(status==="error")===(r.status>=400))&&`${r.method} ${r.endpoint} ${r.id}`.toLowerCase().includes(filter.toLowerCase()));
- return <><Title title={kind==="events"?"Events":kind==="errors"?"Errors":"Request logs"} subtitle="Inspect sample activity for the selected environment."/>
- <Card title={kind==="errors"?"Request errors":"Activity"}><div className="form form-row"><label>Filter activity<input value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Endpoint or request ID"/></label><label>Status<select value={status} onChange={e=>setStatus(e.target.value)}><option value="all">All statuses</option><option value="success">Success</option><option value="error">Errors</option></select></label></div>
- <Recent rows={rows} onSelect={setSelected}/></Card>
- <Modal drawer open={!!selected} onChange={v=>{if(!v)setSelected(null);}} title="Request detail" description={selected?`${selected.method} ${selected.endpoint}`:""}>{selected&&<>
-  <div className="inline"><Pill tone={statusTone(selected.status)}>{selected.status}</Pill><span>{selected.latency} ms</span></div>
-  <h3>Headers</h3><pre className="secret">{JSON.stringify({"content-type":"application/json","x-request-id":selected.id},null,2)}</pre>
-  <h3>Response body</h3><pre className="secret">{JSON.stringify(selected.status>=400?{error:"sample_request_rejected",sample:true}:{id:"it_demo",sample:true},null,2)}</pre></>}</Modal></>;
-}
 function Account({page,env,workspace}:{page:string;env:Environment;workspace:string}){
  const a=useFormAction();const [value,setValue]=useState(page==="settings"?workspace:"");const [role,setRole]=useState<"Developer"|"Support">("Developer");const q=useQuery({queryKey:["team",env],queryFn:()=>mockApi.team(),enabled:page==="team"});
  const onSubmit=(e:FormEvent)=>{e.preventDefault();void a.run(async()=>{if(page==="settings")await mockApi.saveWorkspace(env,value);else{await mockApi.invite(env,value,role);setValue("");}},page==="settings"?"Sample settings saved.":"Sample invitation added. No email was sent.");};
@@ -209,6 +198,10 @@ function ScopedUsage({workspace,project,env,manage}:{workspace:string;project:st
  const scope=useMemo(()=>({workspace,project,env}),[workspace,project,env]);
  return <UsageView key={JSON.stringify([scope,manage])} scope={scope} manage={manage}/>;
 }
+function ScopedErrors({workspace,project,env,manage}:{workspace:string;project:string;env:Environment;manage:boolean}){
+ const scope=useMemo(()=>({workspace,project,env}),[workspace,project,env]);
+ return <ErrorsView key={JSON.stringify([scope,manage])} scope={scope} manage={manage}/>;
+}
 function Page(props:Props & {page:string;workspace:string;project:string;manage:boolean}) {
  const {page,env,data}=props;
  switch(page){
@@ -219,7 +212,7 @@ function Page(props:Props & {page:string;workspace:string;project:string;manage:
  case "playground":return <Playground initialLive={props.env==="live"}/>;
  case "logs":return <ScopedRequestLogs workspace={props.workspace} project={props.project} env={env}/>;
  case "events":return <ScopedEvents workspace={props.workspace} project={props.project} env={env} manage={props.manage}/>;
- case "errors":return <Logs data={data} kind={page}/>;
+ case "errors":return <ScopedErrors workspace={props.workspace} project={props.project} env={env} manage={props.manage}/>;
  case "usage":return <ScopedUsage workspace={props.workspace} project={props.project} env={env} manage={props.manage}/>;
  case "status":return <><Title title="API status" subtitle="Simulated health, not live service status."/><Health data={data}/></>;
  case "changelog":return <><Title title="Changelog" subtitle="Sample product updates."/><News full/></>;
