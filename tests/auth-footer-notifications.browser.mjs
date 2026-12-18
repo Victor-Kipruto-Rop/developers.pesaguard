@@ -86,6 +86,7 @@ try {
       await page.locator("#public-login-password").fill("DevFixture!123");
       const loginButton = page.getByRole("button", { name:"Login", exact:true });
       await loginButton.click({ trial: true });
+      await page.mouse.move(0, 0);
       assert.deepEqual(await appearance(loginButton), primary);
       await loginButton.click();
     }
