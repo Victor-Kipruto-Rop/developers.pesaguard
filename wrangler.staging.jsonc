@@ -1,17 +1,11 @@
 {
-  "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
-  "name": "developers-pesaguard-staging",
+  "name": "pesaguard-console-v2-phase0-no-deploy",
   "compatibility_date": "2026-12-18",
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [
-    {
-      "pattern": "developers.staging.pesaguard.co.ke",
-      "custom_domain": true
-    }
-  ],
+  "routes": [],
   "assets": {
-    "directory": "./dist-staging",
+    "directory": "./console-v2-hosted-deployment-not-configured",
     "not_found_handling": "single-page-application"
   }
 }

@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "prebuild": "node -e \"console.error('V1 root build disabled on the isolated V2 branch. Build dashboard-reference locally.'); process.exit(1)\""
   },
   "dependencies": {
     "libphonenumber-js": "^1.13.14",

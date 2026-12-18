@@ -42,3 +42,7 @@ Isolation uses Docker's [internal isolated bridge](https://docs.docker.com/engin
 ## Validation evidence
 
 The Python boundary tests also run on machines without a Docker daemon. Docker Compose v5.3.1 successfully rendered the generated configuration; this proves the launcher can validate the real Compose configuration format, not that containers started or that traffic was blocked. Runtime verification is captured separately by the branch-only Actions job.
+
+## Cloudflare guard
+
+The repository is connected to the existing Developer Worker. On this branch only, the legacy root build stops before bundling and both Wrangler configurations point away from V1 Worker names and domains, to an intentionally absent assets directory. Build the V2 preview from `dashboard-reference/` instead. The Worker can still show an automatically triggered failed check for this branch. Exclude `feat/console-v2-phase-0` in the existing Worker's non-production branch filters before enabling any hosted V2 rollout; V2 must use a separately configured project. Do not add the V2 branch to V1's production branch settings.
