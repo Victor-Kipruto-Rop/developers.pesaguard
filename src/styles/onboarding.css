@@ -1258,8 +1258,6 @@
 
 .onboarding-page--account .onboarding-password-field input {
   min-height: 50px !important;
-  border: 0 !important;
-  box-shadow: none !important;
 }
 
 .onboarding-page--account .onboarding-tabs {
