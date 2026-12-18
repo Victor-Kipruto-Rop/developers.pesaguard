@@ -3,6 +3,7 @@ import { getUserMessage } from "../../lib/errors";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowRight, Check, Circle, Eye, EyeOff, KeyRound, LoaderCircle, ShieldCheck, UserRoundPlus, X } from "lucide-react";
 import { FloatingField } from "../../components/forms/FloatingField";
+import { DeveloperAuthTopbar } from "../../components/forms/DeveloperAuthTopbar";
 import { getCountries, getCountryCallingCode, parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js";
 import { ApiError } from "../../lib/api";
 import * as authApi from "../../lib/authApi";
@@ -167,15 +168,7 @@ function AuthFrame({
 
   return (
     <main className={authClassName}>
-      <header className="public-auth-header">
-        <a className="public-auth-brand" href="/" aria-label="PesaGuard home">
-          <img src="/pesaguard-brand-mark.svg" alt="" aria-hidden="true" />
-          <span className="public-auth-brand-wordmark"><span>Pesa</span><span>Guard</span></span>
-        </a>
-        {!loginLanding && !flowView && <div className="public-auth-header-link">
-          {mode === "login" ? <>New to PesaGuard? <a href="/register">Create account</a></> : <>Already have an account? <a href="/login">Sign in</a></>}
-        </div>}
-      </header>
+      <DeveloperAuthTopbar />
       <div className="public-auth-layout">
         <section className={`public-auth-panel${loginLanding ? " public-auth-panel--login" : ""}`} aria-labelledby="public-auth-title">
           <div className="public-auth-panel-heading">
@@ -720,7 +713,7 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
     form = <form className="public-auth-form" onSubmit={(event) => void (view === "email-mfa" ? submitEmailMfa(event) : submitVerification(event))} aria-busy={busy} noValidate>
       {alertContent()}
       {view === "verify" && <>
-        <FloatingField id="verify-email" label="Enter your email address">
+        <FloatingField id="verify-email" searchIcon={false} label="Enter your email address">
           <input id="verify-email" autoComplete="email" type="email" name="email" placeholder="" required value={email} onChange={(event) => setEmail(event.target.value)} aria-invalid={validationAttempted && !isEmailValid || undefined} />
         </FloatingField>
         {validationAttempted && !isEmailValid && <small className="public-auth-field-error" role="alert">{email.trim() ? "Enter a valid email address." : "Please enter your email address."}</small>}
@@ -759,7 +752,7 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
   } else if (view === "forgot") {
     form = <form className="public-auth-form" onSubmit={(event) => void submitForgotPassword(event)} aria-busy={busy} noValidate>
       {alertContent()}
-      <FloatingField id="forgot-email" label="Enter your email address">
+      <FloatingField id="forgot-email" searchIcon={false} label="Enter your email address">
         <input id="forgot-email" autoComplete="email" autoFocus type="email" name="email" placeholder="" required value={email} onChange={(event) => { setEmail(event.target.value); setError(""); setMessage(""); }} aria-invalid={Boolean(forgotEmailError) || undefined} aria-describedby={forgotEmailError ? "public-forgot-email-error" : undefined} />
       </FloatingField>
       {forgotEmailError && <small className="public-auth-field-error" id="public-forgot-email-error" role="alert">{forgotEmailError}</small>}
@@ -790,10 +783,10 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
         </button>
       </> : <>
         <p className="public-auth-mfa-instructions">Add this authenticator setup URI to your app, then enter its current six-digit code.</p>
-        {enrollment && <FloatingField id="authenticator-setup-uri" label="Authenticator setup URI"><input id="authenticator-setup-uri" placeholder="" readOnly value={enrollment.provisioningUri} /></FloatingField>}
+        {enrollment && <FloatingField id="authenticator-setup-uri" searchIcon={false} label="Authenticator setup URI"><input id="authenticator-setup-uri" placeholder="" readOnly value={enrollment.provisioningUri} /></FloatingField>}
         {enrollment && <FloatingField id="authenticator-manual-key" label="Manual setup key" searchIcon={false}><input id="authenticator-manual-key" placeholder="" readOnly value={enrollment.secret} /></FloatingField>}
         <form className="public-auth-nested-form" onSubmit={(event) => void submitEnrollment(event)} noValidate>
-          <FloatingField id="authenticator-code" label="Enter your authenticator code"><input id="authenticator-code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} placeholder="" required value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} aria-invalid={validationAttempted && code.length !== 6 || undefined} /></FloatingField>
+          <FloatingField id="authenticator-code" searchIcon={false} label="Enter your authenticator code"><input id="authenticator-code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} placeholder="" required value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} aria-invalid={validationAttempted && code.length !== 6 || undefined} /></FloatingField>
           {validationAttempted && code.length !== 6 && <small className="public-auth-field-error" role="alert">Enter the six-digit code from your authenticator app.</small>}
           <button className="public-auth-submit" type="submit" disabled={busy}>{busy ? "Confirming…" : "Confirm authenticator"} <ArrowRight size={17} aria-hidden="true" /></button>
         </form>

@@ -1,6 +1,7 @@
 import { ActionFeedback } from "../../components/ui/ToastProvider";
 import { ValidatedForm } from "../../components/forms/ValidatedForm";
 import { FloatingField } from "../../components/forms/FloatingField";
+import { DeveloperAuthTopbar } from "../../components/forms/DeveloperAuthTopbar";
 import { getUserMessage } from "../../lib/errors";
 import { toUppercaseOnboardingText } from "../../lib/onboardingText";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -1082,7 +1083,7 @@ export function DeveloperOnboardingPage({
 
   return (
     <main className={`onboarding-page${accountFlow ? ` onboarding-page--account onboarding-page--${step}${step === "auth" ? ` onboarding-page--${authMode}` : ""}` : ""}`}>
-      <header className="onboarding-topbar">
+      {accountFlow ? <DeveloperAuthTopbar /> : <header className="onboarding-topbar">
         <a className="onboarding-brand" href="/" aria-label="PesaGuard developer home">
           <img src="/pesaguard-brand-mark.svg" alt="" width="34" height="36" />
           <span>PesaGuard</span>
@@ -1091,7 +1092,7 @@ export function DeveloperOnboardingPage({
           <span className="onboarding-security"><LockKeyhole size={15} /> Secure developer workspace</span>
           <a className="onboarding-faq-button" href="/faqs"><CircleHelp size={16} /> FAQs</a>
         </nav>
-      </header>
+      </header>}
 
       <div className="onboarding-layout">
         <section className={`onboarding-card${accountFlow ? " onboarding-card--account" : ""}`} aria-labelledby="onboarding-title">
