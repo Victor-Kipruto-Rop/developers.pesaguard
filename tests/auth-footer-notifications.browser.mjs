@@ -45,6 +45,14 @@ try {
       }));
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     }
+    const appearance = (locator) => locator.evaluate(el => {
+      const css = getComputedStyle(el);
+      return [css.color, css.backgroundColor, css.backgroundImage, css.borderRadius,
+        css.borderTopColor, css.minHeight, css.fontWeight, css.textDecorationLine];
+    });
+    await page.goto(origin);
+    const primary = await appearance(page.locator(".hero-copy .public-home-button.button-primary"));
+    const secondary = await appearance(page.locator("#apis .public-home-button.button-outline"));
     const notification = page.locator(".global-toast");
     async function toast(content, kind) {
       await notification.getByText(content, { exact:false }).waitFor();
@@ -58,11 +66,16 @@ try {
       await page.goto(origin + path);
       await footer();
       if (path === "/register") {
+        assert.deepEqual(await appearance(page.getByRole("button", { name:"Sign up", exact:true })), primary);
+        const fieldOrder = await page.locator(".public-auth-register-grid input").evaluateAll(nodes => nodes.map(el => el.id));
+        assert.deepEqual(fieldOrder, ["register-full-name", "register-email", "register-phone", "register-password", "register-confirm-password"]);
         await page.getByRole("button", { name:"Sign up", exact:true }).click();
         await toast("Correct the highlighted issues", "warning");
         assert((await page.locator(".public-auth-field-error").count()) > 1);
       }
       if (path.startsWith("/accept-invitation")) {
+
+        assert.deepEqual(await appearance(page.getByRole("button", { name:"Sign in to accept" })), secondary);
         await page.getByRole("button", { name:"Sign in to accept" }).click();
         await footer();
       }
@@ -71,7 +84,10 @@ try {
       await page.goto(origin + "/login");
       await page.locator("#public-login-identifier").fill("dev@example.test");
       await page.locator("#public-login-password").fill("DevFixture!123");
-      await page.getByRole("button", { name:"Login", exact:true }).click();
+      const loginButton = page.getByRole("button", { name:"Login", exact:true });
+      await loginButton.click({ trial: true });
+      assert.deepEqual(await appearance(loginButton), primary);
+      await loginButton.click();
     }
     await login();
     const before = await toast("Invalid email or password", "error");
@@ -96,6 +112,7 @@ try {
     mode = "otp";
     await login();
     await page.locator(".public-auth--email-mfa").waitFor();
+    assert.deepEqual(await appearance(page.getByRole("button", { name:"Use another account" })), secondary);
     await footer();
     mode = "enrollment";
     await login();
@@ -111,6 +128,7 @@ try {
     await page.getByRole("button", { name:"Reset Password", exact:true }).click();
     const dialog = page.getByRole("alertdialog");
     await dialog.waitFor();
+    assert.deepEqual(await appearance(dialog.getByRole("link", { name:"Proceed" })), primary);
     await notification.waitFor({ state:"detached" });
     await page.keyboard.press("Escape");
     await page.waitForURL(origin + "/login");

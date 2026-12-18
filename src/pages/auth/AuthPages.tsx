@@ -649,6 +649,13 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
           </FloatingField>
           {registrationAttempted && !fullNameIsValid && <small id="register-full-name-error" className="public-auth-field-error" role="alert">Enter your full names (2 to 120 characters).</small>}
         </div>
+        <div className="public-auth-register-field">
+          <FloatingField id="register-email" searchIcon={false} label="Enter your email address" className="public-auth-register-input-wrap" suffix={email && <button type="button" aria-label="Clear email address" onClick={() => setEmail("")}><X size={16} aria-hidden="true" /></button>}>
+            <input id="register-email" autoComplete="email" type="email" name="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@example.com" aria-invalid={registrationAttempted && !isEmailValid || undefined} />
+          </FloatingField>
+          {registrationAttempted && !email.trim() && <small className="public-auth-field-error" role="alert">Please enter your email address.</small>}
+          {registrationAttempted && email.trim() && !isEmailValid && <small className="public-auth-field-error" role="alert">Enter a valid email address.</small>}
+        </div>
         <div className="public-auth-register-phone-group">
           <div className="public-auth-register-field public-auth-register-country-field">
             <FloatingField id="register-phone-country" searchIcon={false} label="Country code" className="public-auth-register-select-wrap">
@@ -682,13 +689,6 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
           </FloatingField>
           {registrationAttempted && !confirmPassword && <small className="public-auth-field-error" role="alert">Please confirm your password.</small>}
           {registrationAttempted && confirmPassword && password !== confirmPassword && <small className="public-auth-field-error" role="alert">Passwords do not match.</small>}
-        </div>
-        <div className="public-auth-register-field">
-          <FloatingField id="register-email" searchIcon={false} label="Enter your email address" className="public-auth-register-input-wrap" suffix={email && <button type="button" aria-label="Clear email address" onClick={() => setEmail("")}><X size={16} aria-hidden="true" /></button>}>
-            <input id="register-email" autoComplete="email" type="email" name="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@example.com" aria-invalid={registrationAttempted && !isEmailValid || undefined} />
-          </FloatingField>
-          {registrationAttempted && !email.trim() && <small className="public-auth-field-error" role="alert">Please enter your email address.</small>}
-          {registrationAttempted && email.trim() && !isEmailValid && <small className="public-auth-field-error" role="alert">Enter a valid email address.</small>}
         </div>
       </div>
       <label className="public-auth-checkbox">
