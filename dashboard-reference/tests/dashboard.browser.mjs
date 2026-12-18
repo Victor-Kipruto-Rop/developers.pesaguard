@@ -11,10 +11,11 @@ try {
   await ctx.route("**/*", async r=>{if(new URL(r.request().url()).origin===origin)return r.continue();outside.push(r.request().url());await r.abort()});
   const page=await ctx.newPage();const errors=[];page.on("pageerror",e=>errors.push(e.message));
   await page.goto(origin);
-  await page.getByRole("heading",{name:"Welcome back"}).waitFor();
+  await page.getByRole("heading",{name:"Overview",exact:true}).waitFor();
+  await page.getByRole("region",{name:"API usage",exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
   assert.equal(await page.getByRole("heading",{name:"API usage"}).count(),1);
-  assert.equal(await page.getByRole("table").count(),1);
+  assert.equal(await page.getByRole("table").count(),2);
   const bell=page.getByRole("button",{name:/^Notifications/});
   await bell.click();
   const inbox=page.getByRole("dialog",{name:"Notifications",exact:true});
@@ -27,12 +28,11 @@ try {
    await page.getByRole("dialog").getByRole("heading",{name:"Switch workspace"}).waitFor();
    await page.getByRole("dialog").getByRole("button",{name:"Acme Inc"}).click();
   }
-  await page.getByRole("tab",{name:"Python"}).click();
-  await page.getByText("import requests",{exact:true}).waitFor();
-  await page.getByRole("button",{name:"Copy",exact:true}).click();
+  await page.getByRole("region",{name:"Quick actions"}).getByRole("link",{name:/API playground/}).click();
+  await page.getByRole("button",{name:"Copy example request",exact:true}).click();
   const toast=page.locator(".dashboard-toast");
   const closeToast=()=>toast.getByRole("button",{name:"Dismiss notification"}).click();
-  await toast.getByText("Code copied.",{exact:true}).waitFor();
+  await toast.getByText("Example request copied.",{exact:true}).waitFor();
   assert.equal(await toast.getAttribute("data-tone"),"success");
   const handle=toast.getByRole("button",{name:"Move notification"});
   const start=await handle.boundingBox();
@@ -53,7 +53,7 @@ try {
   await toast.waitFor({state:"hidden"});
   assert.equal(await bell.getAttribute("aria-label"),"Notifications (1 unread)");
   await bell.click();
-  await inbox.getByText("Code copied.",{exact:true}).waitFor();
+  await inbox.getByText("Example request copied.",{exact:true}).waitFor();
   await inbox.getByRole("button",{name:"Close notifications"}).click();
   assert.equal(await bell.getAttribute("aria-label"),"Notifications");
   await page.keyboard.press("Control+k");
@@ -64,7 +64,7 @@ try {
   await dialog.getByRole("button",{name:/Changelog/}).click();
   await page.getByRole("heading",{name:"Changelog",exact:true,level:1}).waitFor();
   await bell.click();
-  await inbox.getByText("Code copied.",{exact:true}).waitFor();
+  await inbox.getByText("Example request copied.",{exact:true}).waitFor();
   await inbox.getByRole("button",{name:"Close notifications"}).click();
   if(width<1024)await page.getByRole("button",{name:"Open navigation"}).click();
   const navigation=page.getByRole("navigation",{name:"Dashboard navigation"}).filter({visible:true});
@@ -247,7 +247,7 @@ try {
   await page.getByRole("button",{name:"Send test request",exact:true}).click();
   await page.getByRole("region",{name:"Response",exact:true}).getByText("201 Created",{exact:true}).waitFor();
   await closeToast();
-  await page.goto(origin+"/");
+  await page.goto(origin+"/getting-started/");
   await page.getByRole("tab",{name:"Python"}).click();
   await page.evaluate(()=>Object.defineProperty(navigator.clipboard,"writeText",{value:()=>Promise.reject(new Error("blocked"))}));
   await page.getByRole("button",{name:"Copy",exact:true}).click();
@@ -273,5 +273,5 @@ try {
   await ctx.close();
  }
  assert.deepEqual(outside,[]);
- console.log("Passed at 320, 768, 1024 and 1440 px: routes, navigation drawer, keyboard search, code copy, keys, webhook lifecycle and event selection, retry, toast colors/drag/keyboard/dismissal, notification bell history, playground request flow and Live isolation.");
+ console.log("Passed at 320, 768, 1024 and 1440 px: routes, navigation drawer, keyboard search, code copy, keys, webhook lifecycle and event selection, retry, toast colors/drag/keyboard/dismissal, notification bell history, Overview shell, playground request flow and Live isolation.");
 } finally{await browser.close();}

@@ -32,8 +32,8 @@ const toolGroups=[
 const toolFile:Record<Tool,string>={openapi:"openapi.preview.json",postman:"postman.preview.json"};
 
 
-function Section({title,description,children,label}:{title:string;description?:string;children:ReactNode;label?:string}) {
-  return <section className="panel sdk-panel" aria-label={label||title}><h2>{title}</h2>{description&&<p className="muted sdk-description">{description}</p>}{children}</section>;
+function Section({title,description,children,label,id}:{title:string;description?:string;children:ReactNode;label?:string;id?:string}) {
+  return <section id={id} className="panel sdk-panel" aria-label={label||title}><h2>{title}</h2>{description&&<p className="muted sdk-description">{description}</p>}{children}</section>;
 }
 function CodeBlock({value,filename,copy,message="Code copied to clipboard."}:{value:string;filename:string;copy:CopyText;message?:string}) {
   return <div className="sdk-code">
@@ -142,7 +142,7 @@ export function SdkPage({env}:{env:Environment}) {
         </div>
       </div>
     </Section>
-    <Section title="Developer tools" description="Open a reference, download a sample, or follow a guide.">
+    <Section id="developer-tools" title="Developer tools" description="Open a reference, download a sample, or follow a guide.">
       <div className="sdk-tools-grid">
         {toolGroups.map((group,index)=><section className="sdk-tool-group" aria-labelledby={`sdk-tools-group-${index}`} key={group.title}>
           <header><h3 id={`sdk-tools-group-${index}`}>{group.title}</h3><p className="muted">{group.description}</p></header>

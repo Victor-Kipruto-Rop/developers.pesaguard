@@ -28,7 +28,7 @@ const store = { test:{keys:[
 ] as Hook[],deliveries:[
   {id:"del_demo_failure",endpointId:"hook_demo",endpointName:"Sample workspace endpoint",event:"item.updated",status:"Failed",code:503,latency:240,attempt:1,created:"2026-12-18T11:04:00Z"},
   {id:"del_demo_success",endpointId:"hook_demo",endpointName:"Sample workspace endpoint",event:"item.created",status:"Delivered",code:204,latency:87,attempt:1,created:"2026-12-18T10:04:00Z"},
-] as HookDelivery[],rows:[...rows],setup:2},
+] as HookDelivery[],rows:[...rows],setup:3},
   live:{keys:[] as Key[],hooks:[] as Hook[],deliveries:[] as HookDelivery[],rows:[] as RequestRow[],setup:0} };
 let members:Member[] = [{id:"owner",name:"Developer",email:"developer@example.invalid",role:"Owner",status:"Active"}];
 let workspace = "Acme Inc";
@@ -124,6 +124,7 @@ export const mockApi = {
     authorize(env); await wait();findHook(env,id);
     const index=store[env].hooks.findIndex(h=>h.id===id);
     store[env].hooks.splice(index,1);
+    if(!store[env].hooks.some(h=>!["hook_demo","hook_paused"].includes(h.id)))store[env].setup=3;
   },
   async testHook(env:Environment,id:string,event:string,fail:boolean) {
     authorize(env); await wait();

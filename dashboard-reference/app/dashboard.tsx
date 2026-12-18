@@ -1,4 +1,6 @@
 "use client";
+
+import { DeveloperOverview } from "./overview";
 import { NotificationBell, NotificationSlot, useNotification } from "./notifications";
 import { SdkPage } from "./sdk-page";
 import { Playground } from "./playground";
@@ -169,7 +171,6 @@ function Health({data}:{data:Dashboard}) {return <Card title="API status"><ul cl
 function Recent({rows,onSelect}:{rows:RequestRow[];onSelect?:(row:RequestRow)=>void}) {return rows.length?<div className="table-scroll"><table><thead><tr>{["Method","Endpoint","Status","Latency","Time"].map(x=><th key={x} scope="col">{x}</th>)}</tr></thead>
  <tbody>{rows.map(r=><tr key={r.id}><td><code>{r.method}</code></td><td>{onSelect?<button type="button" className="text-link mono" onClick={()=>onSelect(r)}>{r.endpoint}</button>:<code>{r.endpoint}</code>}</td><td><Pill tone={statusTone(r.status)}>{r.status}</Pill></td><td>{r.latency} ms</td><td>{r.time}</td></tr>)}</tbody></table></div>:<State kind="empty" message="No requests to show."/>;}
 function News({full=false}:{full?:boolean}) {return <Card title={full?"Changelog":"What's new"}><ul className="news">{CHANGELOG.map(x=><li key={x.title}><p>{x.title}</p><span className="muted">{x.time}</span>{full&&<p className="muted">{x.body}</p>}</li>)}</ul>{!full&&<Link className="text-link" href="/changelog/">View changelog →</Link>}</Card>;}
-function Home(props:Props){return <><Title title="Welcome back" subtitle="Make your first API call, then watch it appear in your logs."/><div className="pair"><ProgressCard {...props}/><Quickstart env={props.env}/></div><Metrics data={props.data}/><div className="wide-pair"><UsageChart data={props.data}/><Health data={props.data}/></div><div className="wide-pair"><Card title="Recent requests"><Recent rows={props.data.samples.slice(0,4)}/></Card><News/></div></>;}
 function useFormAction() {
  const client=useQueryClient();const notify=useNotification();const running=useRef(false);const [busy,setBusy]=useState(false);
  async function run(fn:()=>Promise<void>,message:string){
@@ -206,7 +207,7 @@ function Account({page,env,workspace}:{page:string;env:Environment;workspace:str
 function Page(props:Props & {page:string;workspace:string}) {
  const {page,env,data}=props;
  switch(page){
- case "home":return <Home {...props}/>;
+ case "home":return <DeveloperOverview workspace={props.workspace} env={env} setup={data.setup}/>;
  case "getting-started":return <><Title title="Getting started" subtitle="Make a test request and register a sample webhook."/><div className="pair"><ProgressCard {...props}/><Quickstart env={env}/></div><div className="inline"><Link className="primary" href="/playground/">Open API playground</Link><Link className="secondary" href="/webhooks/">Manage webhooks</Link></div></>;
  case "api-keys":return <ApiKeys {...props}/>;
  case "webhooks":return <Webhooks {...props}/>;
