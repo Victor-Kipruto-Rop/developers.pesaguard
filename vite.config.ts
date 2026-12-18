@@ -7,7 +7,10 @@ import react from "@vitejs/plugin-react";
  */
 export default defineConfig(({ command, mode }) => {
   const settings = loadEnv(mode, process.cwd(), "VITE_");
-  const configured = (settings.VITE_API_BASE_URL ?? "").trim();
+  // The production API origin is public and fixed. Preview builds can safely
+  // use it when Cloudflare does not expose production build variables to PRs.
+  const configured = (settings.VITE_API_BASE_URL || (mode === "production"
+    ? "https://api.developers.pesaguard.co.ke" : "")).trim();
   let origin = "";
   if (command === "build" && !["production", "staging", "fixture"].includes(mode)) {
     throw new Error("Use the production, staging, or fixture build mode explicitly.");

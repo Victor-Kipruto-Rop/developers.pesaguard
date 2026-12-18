@@ -46,8 +46,9 @@ links such as `/login` and `/forgot-password`. It does not create an API proxy.
    `https://developers.pesaguard.co.ke` for CORS. Verify preflight for the real
    client headers and make the backend’s invite, verification and password
    reset links point to the new frontend before real sign-in is tested.
-3. Configure the Cloudflare build command as `npm run build` and set
-   `VITE_API_BASE_URL` to the verified HTTPS origin, with **no** `/api` suffix.
+3. Configure the Cloudflare build command as `npm run build`. Production builds
+   default to the fixed Developer API origin. If `VITE_API_BASE_URL` is set,
+   it must be that same verified HTTPS origin, with **no** `/api` suffix.
    Set the deploy command to `npx wrangler deploy`. Use the existing
    `pesaguard.co.ke` Cloudflare zone, not a new zone. The custom-domain binding
    in `wrangler.jsonc` handles DNS and TLS when the Worker is deployed.
