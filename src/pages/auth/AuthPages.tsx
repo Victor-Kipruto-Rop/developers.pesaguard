@@ -229,8 +229,7 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
   } = useAuth();
   const [view, setView] = useState<AuthView>(initialView);
   const [email, setEmail] = useState("");
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
+  const [fullName, setFullName] = useState("");
   const [phoneCountry, setPhoneCountry] = useState<CountryCode>("KE");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [password, setPassword] = useState("");
@@ -276,6 +275,7 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
   const successActionRef = useRef<HTMLButtonElement | HTMLAnchorElement>(null);
   const resendSeconds = resendAvailableAt === null ? 0 : Math.max(0, Math.ceil((resendAvailableAt - now) / 1000));
   const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const fullNameIsValid = fullName.trim().length >= 2 && fullName.trim().length <= 120;
   const phoneIsValid = Boolean(parsePhoneNumberFromString(phoneNumber, phoneCountry)?.isValid());
   const passwordFeedback = getPasswordFeedback(password, confirmPassword);
   const forgotEmailError = validationAttempted
@@ -293,7 +293,7 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
     ? "Please confirm your new password."
     : validationAttempted && password !== confirmPassword ? "Passwords do not match." : null;
   const registrationFormInvalid = registrationAttempted && (
-    !firstName.trim() || !lastName.trim() || !isEmailValid || !phoneIsValid
+    !fullNameIsValid || !isEmailValid || !phoneIsValid
     || !passwordFeedback.requirements.minimumLength.met
     || !passwordFeedback.requirements.maximumBytes.met
     || !passwordFeedback.requirements.matches.met || !acceptedTerms
@@ -417,7 +417,7 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
     setRegistrationAttempted(true);
     setValidationAttempted(true);
     setError("");
-    if (!firstName.trim() || !lastName.trim() || !isEmailValid
+    if (!fullNameIsValid || !isEmailValid
       || !passwordFeedback.requirements.minimumLength.met
       || !passwordFeedback.requirements.maximumBytes.met
       || !passwordFeedback.requirements.matches.met
@@ -426,7 +426,7 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
     if (!parsedPhoneNumber?.isValid()) { showToast(invalidFormToast); return; }
     setBusy(true);
     try {
-      const displayName = `${firstName.trim()} ${lastName.trim()}`.trim();
+      const displayName = fullName.trim();
       const result = await register(
         email.trim(),
         password,
@@ -646,17 +646,11 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
     form = <form className={`public-auth-form public-auth-request-fields public-auth-register-form${registrationFormInvalid ? " is-validation-failed" : ""}`} onSubmit={(event) => void submitRegistration(event)} aria-busy={busy} noValidate>
       {alertContent()}
       <div className="public-auth-register-grid">
-        <div className="public-auth-register-field">
-          <FloatingField id="register-first-name" searchIcon={false} label="First name" className="public-auth-register-input-wrap" suffix={firstName && <button type="button" aria-label="Clear first name" onClick={() => setFirstName("")}><X size={16} aria-hidden="true" /></button>}>
-            <input id="register-first-name" autoComplete="given-name" name="given-name" required value={firstName} onChange={(event) => setFirstName(event.target.value)} placeholder="e.g. Amina" aria-invalid={registrationAttempted && !firstName.trim() || undefined} />
+        <div className="public-auth-register-field public-auth-register-full-name">
+          <FloatingField id="register-full-name" searchIcon={false} label="Full names" className="public-auth-register-input-wrap" suffix={fullName && <button type="button" aria-label="Clear full names" onClick={() => setFullName("")}><X size={16} aria-hidden="true" /></button>}>
+            <input id="register-full-name" autoComplete="name" name="name" required maxLength={120} value={fullName} onChange={(event) => setFullName(event.target.value)} placeholder="e.g. Amina Otieno" aria-invalid={registrationAttempted && !fullNameIsValid || undefined} aria-describedby={registrationAttempted && !fullNameIsValid ? "register-full-name-error" : undefined} />
           </FloatingField>
-          {registrationAttempted && !firstName.trim() && <small className="public-auth-field-error" role="alert">Please enter your first name.</small>}
-        </div>
-        <div className="public-auth-register-field">
-          <FloatingField id="register-last-name" searchIcon={false} label="Last name" className="public-auth-register-input-wrap" suffix={lastName && <button type="button" aria-label="Clear last name" onClick={() => setLastName("")}><X size={16} aria-hidden="true" /></button>}>
-            <input id="register-last-name" autoComplete="family-name" name="family-name" required value={lastName} onChange={(event) => setLastName(event.target.value)} placeholder="e.g. Otieno" aria-invalid={registrationAttempted && !lastName.trim() || undefined} />
-          </FloatingField>
-          {registrationAttempted && !lastName.trim() && <small className="public-auth-field-error" role="alert">Please enter your last name.</small>}
+          {registrationAttempted && !fullNameIsValid && <small id="register-full-name-error" className="public-auth-field-error" role="alert">Enter your full names (2 to 120 characters).</small>}
         </div>
         <div className="public-auth-register-field">
           <FloatingField id="register-email" searchIcon={false} label="Enter your email address" className="public-auth-register-input-wrap" suffix={email && <button type="button" aria-label="Clear email address" onClick={() => setEmail("")}><X size={16} aria-hidden="true" /></button>}>
@@ -686,7 +680,7 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
         </div>
         <div className="public-auth-register-field">
           <FloatingField id="register-password" label="Enter your password" className="public-auth-register-input-wrap floating-group--no-search" searchIcon={false} suffix={<button className="public-auth-password-toggle" type="button" aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} onClick={() => setShowPassword((shown) => !shown)}>{showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}</button>}>
-            <input id="register-password" autoComplete="new-password" type={showPassword ? "text" : "password"} name="new-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 12 characters" aria-invalid={registrationAttempted && (!passwordFeedback.requirements.minimumLength.met || !passwordFeedback.requirements.maximumBytes.met) || undefined} />
+            <input id="register-password" autoComplete="new-password" type={showPassword ? "text" : "password"} name="new-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Create a password" aria-invalid={registrationAttempted && (!passwordFeedback.requirements.minimumLength.met || !passwordFeedback.requirements.maximumBytes.met) || undefined} />
           </FloatingField>
           {registrationAttempted && !password && <small className="public-auth-field-error" role="alert">Please enter a password.</small>}
           {registrationAttempted && password && !passwordFeedback.requirements.minimumLength.met && <small className="public-auth-field-error" role="alert">Use at least 12 characters.</small>}
@@ -699,7 +693,6 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
           {registrationAttempted && !confirmPassword && <small className="public-auth-field-error" role="alert">Please confirm your password.</small>}
           {registrationAttempted && confirmPassword && password !== confirmPassword && <small className="public-auth-field-error" role="alert">Passwords do not match.</small>}
         </div>
-        <PasswordGuidance feedback={passwordFeedback} />
       </div>
       <label className="public-auth-checkbox">
         <input type="checkbox" required checked={acceptedTerms} onChange={(event) => setAcceptedTerms(event.target.checked)} aria-invalid={registrationAttempted && !acceptedTerms || undefined} />

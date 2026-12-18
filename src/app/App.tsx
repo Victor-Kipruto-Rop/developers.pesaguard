@@ -421,6 +421,14 @@ export default function App() {
     return <DeveloperFaqPage />;
   }
 
+  if (resourcePath === "/contact") {
+    const supportAvailable = Boolean(runtimeStatus &&
+      isFeatureEnabled(runtimeStatus.features ?? {}, featureForPage("support-hub")));
+    return <DeveloperContactPage canSubmit={supportAvailable && Boolean(organization?.id)}
+      temporarilyUnavailable={Boolean(runtimeStatus?.maintenanceMode) ||
+        Boolean(organization?.id && runtimeStatus && !supportAvailable)} />;
+  }
+
   if (status === "checking") {
     return <div className="onboarding-loading" aria-live="polite">Checking your secure session…</div>;
   }
@@ -435,13 +443,6 @@ export default function App() {
     "/locked": "locked",
   };
   const authRouteView = authRouteViews[pathname];
-
-  if (pathname === "/contact") {
-    const supportAvailable = Boolean(runtimeStatus && !runtimeStatus.maintenanceMode
-      && isFeatureEnabled(runtimeStatus.features ?? {}, featureForPage("support-hub")));
-    return <DeveloperContactPage canSubmit={supportAvailable && Boolean(organization?.id)}
-      temporarilyUnavailable={!supportAvailable} />;
-  }
 
   const invitationRoute = pathname === "/accept-invitation";
   if (invitationRoute) {

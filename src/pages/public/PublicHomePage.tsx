@@ -1,5 +1,6 @@
 import { DeveloperBrandMark } from "../../components/brand/DeveloperBrandMark";
 import { useEffect } from "react";
+import { HeroApiExample } from "./HeroApiExample";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -182,32 +183,13 @@ export function PublicHomePage() {
           </ul>
         </div>
 
-        <div className="hero-visual" aria-label="Illustrative Java request example">
+        <div className="hero-visual">
           <div className="hero-console-frame">
             <div className="hero-console-accents" aria-hidden="true">
               <span className="hero-console-accent hero-console-accent--api"><Webhook size={40} /></span>
               <span className="hero-console-accent hero-console-accent--code"><Code2 size={40} /></span>
             </div>
-            <div className="java-console">
-              <div className="api-window-top java-console-top">
-                <span className="window-dots" aria-hidden="true"><i /><i /><i /></span>
-                <span>JAVA REQUEST</span>
-                <span className="sandbox-tag">SANDBOX</span>
-              </div>
-              <div className="api-code java-console-code">
-                <div><span className="code-muted">01</span>String apiKey = System.getenv("PESAGUARD_API_KEY");</div>
-                <div><span className="code-muted">02</span>HttpClient client = HttpClient.newHttpClient();</div>
-                <div><span className="code-muted">03</span>HttpRequest request = HttpRequest.newBuilder()</div>
-                <div><span className="code-muted">04</span>  .uri(URI.create("https://api.pesaguard.co.ke/v1/transactions"))</div>
-                <div><span className="code-muted">05</span>  .header("Authorization", "Bearer " + apiKey)</div>
-                <div><span className="code-muted">06</span>  .GET().build();</div>
-                <div><span className="code-muted">07</span>HttpResponse&lt;String&gt; response = client.send(request,</div>
-                <div><span className="code-muted">08</span>  HttpResponse.BodyHandlers.ofString());</div>
-              </div>
-              <div className="api-window-foot java-console-foot">
-                Illustrative example · Configure your sandbox credentials
-              </div>
-            </div>
+            <HeroApiExample />
           </div>
         </div>
       </section>
