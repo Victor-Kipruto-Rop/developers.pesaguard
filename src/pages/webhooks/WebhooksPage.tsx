@@ -27,6 +27,7 @@ import { useAuth } from "../../context/AuthContext";
 import { apiBlob, apiData } from "../../lib/api";
 import { copyTextToClipboard } from "../../lib/clipboard";
 import { useDeveloperWorkspace } from "../../components/layout/AppShell";
+import "./webhook-events.css";
 
 type Endpoint = {
   id: string;
@@ -87,6 +88,46 @@ function statusTone(status: string) {
   return "muted";
 }
 
+function WebhookEventPicker({ events, catalog, selected, onChange, disabled, editing }: {
+  events: string[];
+  catalog: EventType[];
+  selected: string[];
+  onChange: (next: string[]) => void;
+  disabled: boolean;
+  editing?: boolean;
+}) {
+  return (
+    <fieldset className="webhook-event-picker" disabled={disabled}>
+      <legend>Event types</legend>
+      <details className="webhook-event-picker__menu">
+        <summary>Select events <span role="status">{selected.length} of {events.length} selected</span></summary>
+        <div className="webhook-event-picker__summary">
+          <div>
+            <button className="text-button" type="button" disabled={!events.length || selected.length === events.length}
+              onClick={() => onChange(events)}>Select all</button>
+            <button className="text-button" type="button" disabled={!selected.length}
+              onClick={() => onChange([])}>Clear selection</button>
+          </div>
+        </div>
+        <small>Select all current event types or choose them individually. New types are not added automatically.</small>
+        {editing && <small>Unchecking a type pauses its delivery. Legacy event types are managed separately under Subscriptions.</small>}
+        <div className="webhook-event-picker__options">
+          {events.map((name) => {
+            const details = catalog.find((type) => type.name === name);
+            return (
+              <label key={name}>
+                <input type="checkbox" checked={selected.includes(name)}
+                  onChange={(event) => onChange(event.target.checked ? [...selected, name] : selected.filter((current) => current !== name))} />
+                <span><strong>{name}</strong>{details?.description && <small>{details.description}</small>}</span>
+              </label>
+            );
+          })}
+        </div>
+      </details>
+    </fieldset>
+  );
+}
+
 export function WebhooksPage() {
   const { isAuthenticated, hasPermission } = useAuth();
   const canRead = hasPermission("webhook:read");
@@ -100,6 +141,10 @@ export function WebhooksPage() {
   const [endpoints, setEndpoints] = useState<Endpoint[]>([]);
   const [selectedEndpointId, setSelectedEndpointId] = useState("");
   const [catalog, setCatalog] = useState<EventType[]>([]);
+  const [availableEvents, setAvailableEvents] = useState<string[] | null>(null);
+  const [selectedEvents, setSelectedEvents] = useState<string[]>([]);
+  const [originalEvents, setOriginalEvents] = useState<string[] | null>(null);
+  const [editEventError, setEditEventError] = useState("");
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
   const [deliveryTotal, setDeliveryTotal] = useState(0);
@@ -116,8 +161,6 @@ export function WebhooksPage() {
   const [editingEndpointId, setEditingEndpointId] = useState("");
   const [editName, setEditName] = useState("");
   const [editUrl, setEditUrl] = useState("");
-  const [eventType, setEventType] = useState("");
-  const [subscriptionEndpointId, setSubscriptionEndpointId] = useState("");
   const [saving, setSaving] = useState(false);
   const [replayingDeliveryId, setReplayingDeliveryId] = useState("");
   const [loading, setLoading] = useState(true);
@@ -127,6 +170,8 @@ export function WebhooksPage() {
   const [exportingDeliveries, setExportingDeliveries] = useState(false);
   const [deliveryExportTruncated, setDeliveryExportTruncated] = useState(false);
 
+  const eventsChanged = originalEvents !== null && (
+    selectedEvents.length !== originalEvents.length || selectedEvents.some((type) => !originalEvents.includes(type)));
   const selectedEndpoint = endpoints.find((endpoint) => endpoint.id === selectedEndpointId) ?? null;
   const activeEndpoints = endpoints.filter((endpoint) => endpoint.status === "ACTIVE");
   const activeSubscriptions = subscriptions.filter((subscription) => subscription.status === "ACTIVE").length;
@@ -139,6 +184,8 @@ export function WebhooksPage() {
   });
 
   useEffect(() => {
+    setAvailableEvents(null);
+    setEditingEndpointId("");
     if (!isAuthenticated || !canRead || !projectId || !environmentId) {
       setEndpoints([]);
       setCatalog([]);
@@ -171,7 +218,11 @@ export function WebhooksPage() {
         `/api/v1/events/subscriptions?projectId=${encodeURIComponent(projectId)}&environmentId=${encodeURIComponent(environmentId)}&page=0&size=100`,
         { signal: controller.signal },
       ),
-    ]).then(([endpointResult, deliveryResult, catalogResult, subscriptionResult]) => {
+      apiData<string[]>(
+        `/api/v1/webhooks/endpoints/event-types?projectId=${encodeURIComponent(projectId)}&environmentId=${encodeURIComponent(environmentId)}`,
+        { signal: controller.signal },
+      ),
+    ]).then(([endpointResult, deliveryResult, catalogResult, subscriptionResult, availableResult]) => {
       if (controller.signal.aborted) return;
       const failures: string[] = [];
 
@@ -202,10 +253,6 @@ export function WebhooksPage() {
 
       if (catalogResult.status === "fulfilled" && Array.isArray(catalogResult.value)) {
         setCatalog(catalogResult.value);
-        setEventType((current) =>
-          current && catalogResult.value.some((type) => type.name === current && type.lifecycle === "ACTIVE")
-            ? current
-            : catalogResult.value.find((type) => type.lifecycle === "ACTIVE")?.name ?? "");
       } else {
         failures.push(catalogResult.status === "rejected"
           ? getUserMessage(catalogResult.reason, "Event types could not be loaded.")
@@ -219,6 +266,10 @@ export function WebhooksPage() {
           ? getUserMessage(subscriptionResult.reason, "Subscriptions could not be loaded.")
           : "The events API returned an invalid subscription response.");
       }
+      if (availableResult.status === "fulfilled" && Array.isArray(availableResult.value)
+        && availableResult.value.every((type) => typeof type === "string" && type.length > 0)) {
+        setAvailableEvents([...new Set(availableResult.value)].sort());
+      }
       setError(failures.join(" "));
     }).finally(() => {
       if (!controller.signal.aborted) setLoading(false);
@@ -227,10 +278,33 @@ export function WebhooksPage() {
   }, [isAuthenticated, canRead, projectId, environmentId, deliveryPage, refreshKey]);
 
   useEffect(() => {
-    if (!activeEndpoints.some((endpoint) => endpoint.id === subscriptionEndpointId)) {
-      setSubscriptionEndpointId(activeEndpoints[0]?.id ?? "");
-    }
-  }, [activeEndpoints, subscriptionEndpointId]);
+    setDialogMode(null);
+    setCreated(null);
+    setSelectedEvents([]);
+    setOriginalEvents(null);
+  }, [projectId, environmentId]);
+
+  useEffect(() => {
+    if (!editingEndpointId || !environmentId || !availableEvents) return;
+    const controller = new AbortController();
+    void apiData<string[]>(
+      `/api/v1/webhooks/endpoints/${encodeURIComponent(editingEndpointId)}/event-types?environmentId=${encodeURIComponent(environmentId)}`,
+      { signal: controller.signal },
+    ).then((items) => {
+      if (controller.signal.aborted) return;
+      if (!Array.isArray(items) || !items.every((type) => typeof type === "string")) {
+        throw new Error("The API returned an invalid event selection.");
+      }
+      const supported = availableEvents.filter((type) => items.includes(type));
+      setSelectedEvents(supported);
+      setOriginalEvents(supported);
+    }).catch((cause) => {
+      if (!controller.signal.aborted) {
+        setEditEventError(getUserMessage(cause, "Saved event types could not be loaded."));
+      }
+    });
+    return () => controller.abort();
+  }, [editingEndpointId, environmentId, availableEvents]);
 
   useEffect(() => {
     if (!dialogMode) return;
@@ -252,8 +326,17 @@ export function WebhooksPage() {
     setCopied(false);
   }
 
+  function openCreate() {
+    setError("");
+    setEndpointName("");
+    setUrl("");
+    setSelectedEvents([]);
+    setDialogMode("create");
+  }
+
   async function createEndpoint(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving || !projectId || !environmentId || !availableEvents || selectedEvents.length === 0 || selectedEvents.some((type) => !availableEvents.includes(type))) return;
     setSaving(true);
     setError("");
     setMessage("");
@@ -261,7 +344,7 @@ export function WebhooksPage() {
     try {
       const result = await apiData<CreatedEndpoint>("/api/v1/webhooks/endpoints", {
         method: "POST",
-        body: JSON.stringify({ projectId, environmentId, name: endpointName.trim(), url: url.trim() }),
+        body: JSON.stringify({ projectId, environmentId, name: endpointName.trim(), url: url.trim(), eventTypes: selectedEvents }),
       });
       if (!result?.endpoint?.id || !result.signingSecret) {
         throw new Error("The webhook API did not return the one-time signing secret.");
@@ -297,7 +380,7 @@ export function WebhooksPage() {
 
   async function saveEndpoint(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selectedEndpoint) return;
+    if (!selectedEndpoint || saving || originalEvents === null || (eventsChanged && !selectedEvents.length)) return;
     setSaving(true);
     setError("");
     setMessage("");
@@ -306,7 +389,7 @@ export function WebhooksPage() {
         `/api/v1/webhooks/endpoints/${encodeURIComponent(selectedEndpoint.id)}?environmentId=${encodeURIComponent(environmentId)}`,
         {
           method: "PATCH",
-          body: JSON.stringify({ name: editName.trim(), url: editUrl.trim() }),
+          body: JSON.stringify({ name: editName.trim(), url: editUrl.trim(), ...(eventsChanged ? { eventTypes: selectedEvents } : {}) }),
         },
       );
       setMessage(`${updated.name} configuration saved.`);
@@ -337,33 +420,6 @@ export function WebhooksPage() {
       setMessage(`Signing secret rotated for ${endpoint.name}.`);
     } catch (requestError) {
       setError(getUserMessage(requestError, "The signing secret could not be rotated."));
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function createSubscription(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!projectId || !environmentId || !subscriptionEndpointId || !eventType) return;
-    setSaving(true);
-    setError("");
-    setMessage("");
-    try {
-      const createdSubscription = await apiData<Subscription>("/api/v1/events/subscriptions", {
-        method: "POST",
-        body: JSON.stringify({
-          projectId,
-          environmentId,
-          endpointId: subscriptionEndpointId,
-          eventType,
-          filters: {},
-        }),
-      });
-      if (!createdSubscription?.id) throw new Error("The events API did not return the created subscription.");
-      setMessage(`Subscribed ${createdSubscription.endpointId} to ${createdSubscription.eventType}.`);
-      setRefreshKey((key) => key + 1);
-    } catch (requestError) {
-      setError(getUserMessage(requestError, "The subscription could not be created."));
     } finally {
       setSaving(false);
     }
@@ -476,13 +532,8 @@ export function WebhooksPage() {
               <button
                 className="button button--primary"
                 type="button"
-                disabled={!projectId || !environmentId || saving}
-                onClick={() => {
-                  setError("");
-                  setEndpointName("");
-                  setUrl("");
-                  setDialogMode("create");
-                }}
+                disabled={!projectId || !environmentId || saving || loading}
+                onClick={openCreate}
               >
                 <Plus size={15} />Add endpoint
               </button>
@@ -526,7 +577,7 @@ export function WebhooksPage() {
                       <Webhook size={20} />
                       <strong>No endpoints yet</strong>
                       <span>Register an HTTPS destination to start receiving events.</span>
-                      {canCreate && <button className="text-button" type="button" onClick={() => setDialogMode("create")}><Plus size={14} />Add endpoint</button>}
+                      {canCreate && <button className="text-button" type="button" onClick={openCreate}><Plus size={14} />Add endpoint</button>}
                     </div>
                   ) : (
                     <div className="webhooks-endpoint-list">
@@ -584,8 +635,12 @@ export function WebhooksPage() {
                         <ValidatedForm className="webhooks-edit-form" onSubmit={(event) => void saveEndpoint(event)}>
                           <label>Endpoint name<input required maxLength={120} value={editName} onChange={(event) => setEditName(event.target.value)} /></label>
                           <label>HTTPS destination<input type="url" required maxLength={2048} value={editUrl} onChange={(event) => setEditUrl(event.target.value)} /></label>
+                          {editEventError ? <p role="alert" className="workflow-error">{editEventError}</p>
+                            : !availableEvents ? <p role="status">Event selection is unavailable. Refresh and try again.</p>
+                            : originalEvents === null ? <p role="status">Loading saved event types…</p>
+                            : <WebhookEventPicker events={availableEvents} catalog={catalog} selected={selectedEvents} onChange={setSelectedEvents} disabled={saving} editing />}
                           <div className="webhooks-actions">
-                            <button className="button button--primary" type="submit" disabled={saving || !editName.trim() || !editUrl.trim()}>{saving ? "Saving…" : "Save changes"}</button>
+                            <button className="button button--primary" type="submit" disabled={saving || originalEvents === null || (eventsChanged && selectedEvents.length === 0) || !editName.trim() || !editUrl.trim()}>{saving ? "Saving…" : "Save changes"}</button>
                             <button className="button button--secondary" type="button" disabled={saving} onClick={() => setEditingEndpointId("")}>Cancel</button>
                           </div>
                         </ValidatedForm>
@@ -605,6 +660,9 @@ export function WebhooksPage() {
                                   type="button"
                                   disabled={saving}
                                   onClick={() => {
+                                    setOriginalEvents(null);
+                                    setSelectedEvents([]);
+                                    setEditEventError("");
                                     setEditingEndpointId(selectedEndpoint.id);
                                     setEditName(selectedEndpoint.name);
                                     setEditUrl(selectedEndpoint.url);
@@ -644,35 +702,12 @@ export function WebhooksPage() {
                   <div><span className="webhooks-eyebrow">EVENT ROUTING</span><h2>Subscriptions</h2><p>Choose which platform events are delivered to active endpoints.</p></div>
                   <span className="webhooks-count">{subscriptions.length}</span>
                 </div>
-                {canCreate && (
-                  <ValidatedForm className="webhooks-subscribe-form" onSubmit={(event) => void createSubscription(event)}>
-                    <label>
-                      <span>Endpoint</span>
-                      <select required value={subscriptionEndpointId} onChange={(event) => setSubscriptionEndpointId(event.target.value)} disabled={saving || activeEndpoints.length === 0}>
-                        <option value="">Select an active endpoint</option>
-                        {activeEndpoints.map((endpoint) => <option key={endpoint.id} value={endpoint.id}>{endpoint.name}</option>)}
-                      </select>
-                    </label>
-                    <label>
-                      <span>Event type</span>
-                      <select required value={eventType} onChange={(event) => setEventType(event.target.value)} disabled={saving || catalog.every((type) => type.lifecycle !== "ACTIVE")}>
-                        <option value="">Select an event</option>
-                        {catalog.filter((type) => type.lifecycle === "ACTIVE").map((type) => (
-                          <option key={type.name} value={type.name}>{type.name} · v{type.version}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <button className="button button--primary" type="submit" disabled={saving || !projectId || !subscriptionEndpointId || !eventType || activeEndpoints.length === 0}>
-                      <Plus size={14} />{saving ? "Adding…" : "Add subscription"}
-                    </button>
-                  </ValidatedForm>
-                )}
                 {loading && subscriptions.length === 0 ? (
                   <p className="workflow-hint" role="status">Loading subscriptions…</p>
                 ) : subscriptions.length === 0 ? (
                   <div className="webhooks-empty webhooks-empty--compact">
                     <Zap size={18} /><strong>No subscriptions configured</strong>
-                    <span>Connect an active endpoint to an event type above.</span>
+                    <span>Choose event types when you add or edit an endpoint.</span>
                   </div>
                 ) : (
                   <div className="webhooks-subscription-list">
@@ -819,10 +854,13 @@ export function WebhooksPage() {
                   <input type="url" required maxLength={2048} value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://example.com/webhooks/pesaguard" disabled={saving} />
                   <small>Public HTTPS targets only. Redirects are not followed during delivery.</small>
                 </label>
+                {availableEvents?.length
+                  ? <WebhookEventPicker events={availableEvents} catalog={catalog} selected={selectedEvents} onChange={setSelectedEvents} disabled={saving} />
+                  : <p role="status">{loading ? "Loading event types…" : "No event types are available. Refresh and try again."}</p>}
                 <div className="webhooks-dialog-security"><ShieldCheck size={16} /><span>Requests include a signature header. Keep your signing secret private.</span></div>
                 <div className="webhooks-dialog-actions">
                   <button className="button button--secondary" type="button" disabled={saving} onClick={closeDialog}>Cancel</button>
-                  <button className="button button--primary" type="submit" disabled={saving || !projectId}>{saving ? "Registering…" : "Register endpoint"}</button>
+                  <button className="button button--primary" type="submit" disabled={saving || !projectId || !availableEvents?.length || !selectedEvents.length}>{saving ? "Registering…" : "Register endpoint"}</button>
                 </div>
               </ValidatedForm>
             ) : (
