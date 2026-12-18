@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { AlertTriangle, RotateCw } from "lucide-react";
+import { DeveloperBrandMark } from "../brand/DeveloperBrandMark";
 import { reportError } from "../../lib/errors";
 
 type AppErrorBoundaryProps = { children: ReactNode };
@@ -26,6 +27,10 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
       return (
         <main className="app-error-screen" role="alert">
           <div className="app-error-card">
+            <a className="public-auth-brand" href="/" aria-label="PesaGuard developer home">
+              <DeveloperBrandMark />
+              <span className="public-auth-brand-wordmark"><span>Pesa</span><span>Guard</span></span>
+            </a>
             <span className="app-error-icon"><AlertTriangle size={22} aria-hidden="true" /></span>
             <h1>Something went wrong</h1>
             <p>We couldn't load this page correctly. Please try again.</p>

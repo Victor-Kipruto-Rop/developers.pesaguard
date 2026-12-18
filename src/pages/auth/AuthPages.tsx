@@ -771,7 +771,7 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
       </div>
       <PasswordGuidance feedback={passwordFeedback} />
       <button className="public-auth-submit" type="submit" disabled={busy || !resetToken}>{busy ? <><LoaderCircle className="public-auth-spinner" size={17} aria-hidden="true" /> Updating password…</> : "Reset Password"}</button>
-      <p className="public-auth-switch public-auth-reset-contact">Have a problem with password reset? <a href="mailto:support@pesaguard.co.ke">Contact us</a></p>
+      <p className="public-auth-switch public-auth-reset-contact">Have a problem with password reset? <a href="/contact">Contact us</a></p>
     </form>;
   } else if (view === "enroll-mfa") {
     form = <div className="public-auth-form">

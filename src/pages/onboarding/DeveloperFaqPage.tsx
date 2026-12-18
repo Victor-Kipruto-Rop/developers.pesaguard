@@ -1,3 +1,4 @@
+import { DeveloperBrandMark } from "../../components/brand/DeveloperBrandMark";
 import { useMemo, useState } from "react";
 import { ArrowRight, ChevronDown, Search, X } from "lucide-react";
 import { developerFaqGroups } from "./developerFaqs";
@@ -21,7 +22,7 @@ export function DeveloperFaqPage() {
     <main className="onboarding-page onboarding-faq-page">
       <header className="onboarding-topbar">
         <a className="onboarding-brand" href="/" aria-label="PesaGuard developer home">
-          <img src="/pesaguard-brand-mark.svg" alt="" width="34" height="36" />
+          <DeveloperBrandMark width="34" height="36" />
           <span>PesaGuard</span>
         </a>
         <nav className="onboarding-topbar-actions" aria-label="Account navigation">

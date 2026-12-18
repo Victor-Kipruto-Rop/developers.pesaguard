@@ -1,3 +1,4 @@
+import { DeveloperBrandMark } from "../../components/brand/DeveloperBrandMark";
 import { ArrowUpRight, ShieldCheck } from "lucide-react";
 import "./developer-legal.css";
 
@@ -123,7 +124,7 @@ export function DeveloperLegalPage({ kind }: { kind: DocumentKind }) {
     <main className="developer-legal-page">
       <header className="developer-legal-header">
         <a className="developer-legal-brand" href="/" aria-label="PesaGuard Developer Platform home">
-          <img src="/pesaguard-brand-mark.svg" alt="" width="34" height="36" />
+          <DeveloperBrandMark width="34" height="36" />
           <span>PesaGuard</span>
         </a>
         <nav aria-label="Developer legal pages">

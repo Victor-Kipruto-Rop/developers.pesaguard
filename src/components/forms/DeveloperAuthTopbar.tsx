@@ -1,13 +1,14 @@
+import { DeveloperBrandMark } from "../brand/DeveloperBrandMark";
 // Matches PesaGuard App's auth topbar while keeping the developer home link local.
-export function DeveloperAuthTopbar() {
+export function DeveloperAuthTopbar({ contactPage = false }: { contactPage?: boolean } = {}) {
   return (
     <header className="public-auth-header">
       <a className="public-auth-brand" href="/" aria-label="PesaGuard developer home">
-        <img src="/pesaguard-brand-mark.svg" alt="" width="34" height="36" />
+        <DeveloperBrandMark width="34" height="36" />
         <span className="public-auth-brand-wordmark"><span>Pesa</span><span>Guard</span></span>
       </a>
       <span className="public-auth-header-help">
-        Need help? <a href="mailto:support@pesaguard.co.ke">Contact support</a>
+        Need help? {contactPage ? <a href="/faqs">Browse FAQs</a> : <a href="/contact">Contact support</a>}
       </span>
     </header>
   );
