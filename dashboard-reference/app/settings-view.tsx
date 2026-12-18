@@ -3,7 +3,7 @@ import "./settings.css";
 import { AccountLifecycle } from "./account-lifecycle";
 import { PreviewSignInProviders, type SignInProvider } from "./preview-sign-in-providers";
 import * as Dialog from "@radix-ui/react-dialog";
-import { ArrowRight, ArrowUpRight, Bell, Building2, Check, ChevronDown, ClipboardList, Code2, Copy, CreditCard, Database, FolderKanban, ImagePlus, Info, Layers, LockKeyhole, MonitorSmartphone, Search, ShieldCheck, SlidersHorizontal, TriangleAlert, UserRound, Users, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Bell, Building2, Check, ChevronDown, ClipboardList, Code2, Copy, CreditCard, Database, FolderKanban, Github, ImagePlus, Info, Layers, LockKeyhole, MonitorSmartphone, Search, ShieldCheck, SlidersHorizontal, TriangleAlert, UserRound, Users, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname,useRouter,useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -79,10 +79,10 @@ async function image(file:File){
   return data;
  }finally{source.close();}
 }
-function Avatar({name,url,change,disabled,label}:{name:string;url:string;change:(s:string)=>void;disabled?:boolean;label:string}){
+function Avatar({name,url,change,disabled,label,role}:{name:string;url:string;change:(s:string)=>void;disabled?:boolean;label:string;role?:string}){
  const [busy,setBusy]=useState(false),input=useRef<HTMLInputElement>(null),notify=useNotification();
  return <div className="st-avatar-row"><div className="st-avatar">{url?<img src={url} alt=""/>:name.trim().split(/\s+/).slice(0,2).map(s=>s[0]).join("").toUpperCase()||"D"}</div>
- <div><strong>{name||"Developer"}</strong><small>JPG, PNG or WebP. Square-cropped on this device.</small></div>
+ <div><strong>{name||"Developer"}</strong><small>{role??"JPG, PNG or WebP. Square-cropped on this device."}</small></div>
  <input hidden ref={input} aria-label={label+" file"} type="file" accept="image/jpeg,image/png,image/webp" disabled={disabled||busy} onChange={async e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value="";if(!file)return;setBusy(true);try{change(await image(file));}catch(e){notify("error",e instanceof Error?e.message:"Unable to preview that image.");}finally{setBusy(false);}}}/>
  <button className="secondary" disabled={busy||disabled} onClick={()=>input.current?.click()}><ImagePlus size={15}/>{busy?"Preparing image…":label}</button>{url&&<button className="text-link" disabled={busy||disabled} onClick={()=>change("")}>Remove image</button>}</div>;
 }
@@ -120,9 +120,9 @@ export function SettingsView({context,setEnvironment,openGoLive}:{context:Contex
  function open(next:Modal){if(!modal)trigger.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setModal(next);}
  const restore=()=>{if(trigger.current?.isConnected)trigger.current.focus();else heading.current?.focus();};
  const reset=()=>{setDraft(stored);setBase(stored);setErrors({});};
- function select(s:Section,focus=false){
+ function select(s:Section,focus=false,targetOverride?:string){
   const term=search.toLowerCase();
-  const target=s==="security"?(/password/.test(term)?"st-password":/mfa|authenticator|recover|passkey|2fa/.test(term)?"st-mfa":/github|google|oauth/.test(term)?"st-providers":"st-auth"):s==="privacy"&&/export/.test(term)?"st-export":s==="api"?"st-api":s==="danger"?"st-danger":null;
+  const target=targetOverride??(s==="security"?(/password/.test(term)?"st-password":/mfa|authenticator|recover|passkey|2fa/.test(term)?"st-mfa":/github|google|oauth/.test(term)?"st-providers":"st-auth"):s==="privacy"&&/export/.test(term)?"st-export":s==="api"?"st-api":s==="danger"?"st-danger":null);
   const link=s==="team"?"/team/":s==="billing"?"/billing/":null;
   const go=()=>{setSearch("");if(link){router.push(link);return;}const u=new URL(location.href);if(s==="profile")u.searchParams.delete("section");else u.searchParams.set("section",s);
     if(u.href!==location.href)history.pushState(null,"",u);stableUrl.current=u.href;setSection(s);if(focus)requestAnimationFrame(()=>{const elem=target?document.getElementById(target):null;(elem??heading.current)?.focus();});};
@@ -168,10 +168,46 @@ export function SettingsView({context,setEnvironment,openGoLive}:{context:Contex
  const descriptions:Partial<Record<Section,string>>={profile:"Manage your personal information and developer account identity.",preferences:"Customize your developer experience.",security:"Review authentication and security requirements.",notifications:"Choose which developer and workspace updates you receive.",sessions:"Review and manage sample device sessions.",general:"Manage your developer workspace information.",projects:"Organize integrations into separate projects.",api:"Review API contracts and integration settings.",environments:"Review Test and Live access for this project.",privacy:"Review retention, exports and privacy preferences.",audit:"Review settings changes and sample security activity.",danger:"Review sensitive account and workspace actions."};
  let body:ReactNode;
  switch(section){
- case "profile":body=<><Panel title="Profile picture"><Avatar name={p.display} url={p.avatar} change={x=>field("profile","avatar",x)} label="Change photo"/>{errors.avatar&&<p className="st-error">{errors.avatar}</p>}</Panel>
- <Panel title="Personal information"><Fields>{fld("profile","first","First name",undefined,60)}{fld("profile","last","Last name",undefined,60)}{fld("profile","display","Display name",undefined,70)}
- <Field name="Email address" value={email}/>{fld("profile","phone","Phone number (optional)",undefined,22,"tel")}{fld("profile","title","Job title",undefined,100)}{fld("profile","country","Country",strings(countries))}{fld("profile","zone","Time zone",strings(zones))}</Fields></Panel>
- <Panel id="st-email" title="Email address" description="The sample identity is fixed. Live address changes require identity verification."><Facts rows={[["Current address",email],["Status",<Tag>Sample verified</Tag>]]}/><button className="secondary" onClick={()=>block("Change email","This local preview cannot send a verification message or change a login identity.")}>Change email</button></Panel></>;break;
+ case "profile":body=<section className="st-profile" aria-label="Profile settings">
+ <Panel title="Profile picture">
+  <Avatar name={p.display} url={p.avatar} change={x=>field("profile","avatar",x)} label="Change photo" role={`Developer · ${context.role}`}/>
+  <p className="st-profile-note">JPG, PNG or WebP. Up to 2 MB.</p>{errors.avatar&&<p className="st-error">{errors.avatar}</p>}
+ </Panel>
+ <Panel title="Personal information">
+  <form onSubmit={apply} aria-label="Edit personal information">
+   <Fields>
+    {fld("profile","first","First name",undefined,60)}{fld("profile","last","Last name",undefined,60)}
+    {fld("profile","display","Display name",undefined,70)}{fld("profile","title","Job title",undefined,100)}
+    <div id="st-email" className="st-profile-email">
+     <label className="st-field" htmlFor="sample-profile-email">Email address</label>
+     <div className="st-profile-email-value"><input id="sample-profile-email" value={email} type="email" readOnly/><span className="st-profile-status positive">Sample verified</span></div>
+    </div>
+    {fld("profile","country","Country",strings(countries))}{fld("profile","zone","Time zone",strings(zones))}
+   </Fields>
+   <details className="st-profile-extra" open={errors.phone?true:undefined}>
+    <summary>Additional details</summary>
+    {fld("profile","phone","Phone number (optional)",undefined,22,"tel")}
+    <button type="button" className="secondary" onClick={()=>block("Change email","This local preview cannot send a verification message or change a login identity.")}>Change email</button>
+   </details>
+   <div className="st-profile-actions">
+    {stale&&dirty&&<p className="st-profile-note" role="status">Settings were updated elsewhere. Cancel to load the latest version.</p>}
+    <button type="button" className="secondary" disabled={busy||!dirty} onClick={reset}>Cancel</button>
+    <button className="primary" disabled={busy||stale||!dirty}>{busy?"Saving…":"Save changes"}</button>
+   </div>
+  </form>
+ </Panel>
+ <Panel title="Connected accounts">
+  <ul className="st-profile-providers">
+   {(["Google","GitHub"] as const).map(provider=>{
+    const linked=sampleProviders.includes(provider), Icon=provider==="GitHub"?Github:ShieldCheck;
+    return <li key={provider}><span className="st-profile-provider-icon"><Icon size={15} aria-hidden="true"/></span>
+     <div><strong>{provider}</strong><small>Authentication provider</small></div>
+     <span className={"st-profile-status"+(linked?" positive":"")}>{linked?"Connected (sample)":"Not connected"}</span></li>;
+   })}
+  </ul>
+  <button type="button" className="text-link" onClick={()=>select("security",true,"st-providers")}>Manage sign-in providers <ArrowRight size={14}/></button>
+ </Panel>
+ </section>;break;
  case "preferences":body=<><Panel title="Language and region"><Fields><Field name="Display language" value="English"/>{fld("prefs","country","Country or region",strings(countries))}{fld("prefs","zone","Time zone",strings(zones))}
  {fld("prefs","date","Date format",[["medium","19 Dec 2026"],["short","19/12/2026"]])}{fld("prefs","time","Time format",[["24","24-hour"],["12","12-hour"]])}{fld("prefs","number","Number format",strings(["en-KE","en-US","en-GB"]))}
  {fld("prefs","currency","Preferred currency display",strings(["KES","USD","GBP"]))}</Fields><p className="st-help">Date, time and time zone apply to Settings activity. Number display example: {new Intl.NumberFormat(v.number,{style:"currency",currency:v.currency}).format(1234.5)}. This does not convert invoices.</p></Panel>
@@ -267,7 +303,7 @@ export function SettingsView({context,setEnvironment,openGoLive}:{context:Contex
  {!match.length&&<Empty>No matching settings.</Empty>}</aside>
  <div className="st-stack"><header className="st-section-head" tabIndex={-1} ref={heading}><h2>{section==="environments"?"Environments":sections.find(x=>x[0]===section)?.[1]}</h2><p>{descriptions[section]}</p></header>
  {body}
- {dirty&&<form onSubmit={apply} className="st-save" aria-label="Unsaved settings"><div role="status"><strong>You have unsaved changes.</strong>{stale&&<small>Settings were updated elsewhere. Discard to load the latest version.</small>}</div><button type="button" className="secondary" onClick={reset} disabled={busy}>Discard changes</button><button className="primary" disabled={busy||stale||form==="general"&&!scope.write}>{busy?"Saving…":"Save changes"}</button></form>}
+ {dirty&&section!=="profile"&&<form onSubmit={apply} className="st-save" aria-label="Unsaved settings"><div role="status"><strong>You have unsaved changes.</strong>{stale&&<small>Settings were updated elsewhere. Discard to load the latest version.</small>}</div><button type="button" className="secondary" onClick={reset} disabled={busy}>Discard changes</button><button className="primary" disabled={busy||stale||form==="general"&&!scope.write}>{busy?"Saving…":"Save changes"}</button></form>}
  </div></div>{dialog&&<DialogBox title={dialog.title} description={dialog.description} close={close} restore={restore}>{dialog.body}</DialogBox>}</div>;
 }
 function ProjectForm({project,manage,selected,defaultId,select,setDefault,status,submit}:{project?:Project;manage:boolean;selected:string;defaultId:string;select:()=>void;setDefault:()=>void;status:()=>void;submit:(values:{name:string;description:string})=>void}){
