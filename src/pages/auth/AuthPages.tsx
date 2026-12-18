@@ -1,8 +1,9 @@
-import { ActionFeedback, invalidFormToast, useToast } from "../../components/ui/ToastProvider";
+import { ActionFeedback, invalidFormToast, useToast, type ToastKind } from "../../components/ui/ToastProvider";
 import { getUserMessage } from "../../lib/errors";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowRight, Check, Circle, Eye, EyeOff, KeyRound, LoaderCircle, ShieldCheck, UserRoundPlus, X } from "lucide-react";
+import { ArrowRight, Check, Circle, Eye, EyeOff, KeyRound, LoaderCircle, UserRoundPlus, X } from "lucide-react";
 import { FloatingField } from "../../components/forms/FloatingField";
+import { DeveloperAuthFooter } from "../../components/forms/DeveloperAuthFooter";
 import { DeveloperAuthTopbar } from "../../components/forms/DeveloperAuthTopbar";
 import { getCountries, getCountryCallingCode, parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js";
 import { ApiError } from "../../lib/api";
@@ -188,29 +189,8 @@ function AuthFrame({
           {footer && <div className="public-auth-footer">{footer}</div>}
         </section>
         {flowFooterAfterPanel}
-        {flowFooterInsideLayout && (
-          <footer className="public-auth-bottom public-auth-bottom--login public-auth-bottom--flow public-auth-bottom--recovery">
-            <nav aria-label="Quick links"><a href="/faqs">FAQs</a><a href="/privacy">Policy</a><a href="/terms">Terms</a></nav>
-          </footer>
-        )}
-        {loginLanding && (
-          <footer className="public-auth-bottom public-auth-bottom--login">
-            <nav aria-label="Quick links"><a href="/faqs">FAQs</a><a href="/privacy">Policy</a><a href="/terms">Terms</a></nav>
-          </footer>
-        )}
       </div>
-      {flowView && !flowFooterInsideLayout
-        ? <footer className="public-auth-bottom public-auth-bottom--login public-auth-bottom--flow">
-            <nav aria-label="Quick links"><a href="/faqs">FAQs</a><a href="/privacy">Policy</a><a href="/terms">Terms</a></nav>
-          </footer>
-        : !flowView && !loginLanding && (mode === "register"
-        ? <footer className="public-auth-bottom public-auth-bottom--login public-auth-bottom--register">
-            <nav aria-label="Quick links"><a href="/faqs">FAQs</a><a href="/privacy">Policy</a><a href="/terms">Terms</a></nav>
-          </footer>
-        : <footer className="public-auth-bottom">
-            <span>© {new Date().getFullYear()} PesaGuard</span>
-            <span><ShieldCheck size={14} aria-hidden="true" /> Built for safer digital commerce</span>
-          </footer>)}
+      <DeveloperAuthFooter />
     </main>
   );
 }
@@ -267,6 +247,7 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
   const [loginMfaChallenge, setLoginMfaChallenge] = useState<LoginEmailMfaChallenge | null>(null);
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const [message, setMessage] = useState("");
+  const [messageKind, setMessageKind] = useState<ToastKind>("success");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [successDialog, setSuccessDialog] = useState<"changed" | null>(null);
@@ -308,7 +289,10 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
     successActionRef.current?.focus();
 
     function handleDialogKeys(event: KeyboardEvent) {
-      if (event.key === "Tab") {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        window.location.assign("/login");
+      } else if (event.key === "Tab") {
         event.preventDefault();
         successActionRef.current?.focus();
       }
@@ -339,12 +323,12 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
     setBusy(true);
     setError("");
     void completeRegistrationVerificationByLink(verificationToken)
-      .then(() => setMessage("Your email is verified. Opening your dashboard…"))
+      .then(() => showToast({ kind: "success", title: "Email verified" }))
       .catch((verificationError: unknown) => {
         setError(getUserMessage(verificationError, "This verification link is invalid or has expired."));
       })
       .finally(() => setBusy(false));
-  }, [completeRegistrationVerificationByLink, verificationToken, view]);
+  }, [completeRegistrationVerificationByLink, showToast, verificationToken, view]);
 
   useEffect(() => {
     if (resendAvailableAt === null) return;
@@ -374,6 +358,7 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
     setBusy(true);
     try {
       await login(email.trim(), password);
+      showToast({ kind: "success", title: "Signed in" });
     } catch (loginError) {
       if (loginError instanceof ApiError && loginError.code === "MFA_ENROLLMENT_REQUIRED"
         && loginError.mfaEnrollmentToken) {
@@ -438,6 +423,7 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
         parsedPhoneNumber.number,
       );
       setEmail(result.email);
+      setMessageKind(result.verificationRequired ? "info" : "success");
       if (result.verificationRequired) {
         setResendAvailableAt(result.verificationResendAvailableAt ? Date.parse(result.verificationResendAvailableAt) : null);
         setMessage(`Enter the verification code sent to ${result.email} to finish creating your account.`);
@@ -470,8 +456,10 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
     try {
       if (password) {
         await completeRegistrationVerification(email.trim(), code, password);
+        showToast({ kind: "success", title: "Email verified" });
       } else {
         await authApi.verifyEmail(email.trim(), code);
+        setMessageKind("success");
         setMessage("Your email is verified. Sign in to continue.");
         setView("login");
       }
@@ -490,6 +478,7 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
     setError("");
     try {
       await verifyLoginEmailMfa(loginMfaChallenge.challengeId, code);
+      showToast({ kind: "success", title: "Signed in" });
     } catch (verificationError) {
       setError(getUserMessage(verificationError, "The sign-in code could not be verified."));
       setCode("");
@@ -507,9 +496,11 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
         setLoginMfaChallenge(updated);
         setResendAvailableAt(Date.parse(updated.resendAvailableAt));
         setCode("");
+        showToast({ kind: "info", title: "New sign-in code requested", message: "Check your inbox for the latest code." });
       } else {
         await authApi.resendEmailVerification(email.trim());
         setResendAvailableAt(Date.now() + 60_000);
+        setMessageKind("info");
         setMessage("If the address can receive a code, a new verification email is on its way.");
       }
     } catch (resendError) {
@@ -528,6 +519,7 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
     setMessage("");
     try {
       await authApi.forgotPassword({ email: email.trim() });
+      setMessageKind("info");
       setMessage(
         "If an account matches this email, a password reset link is on the way. Check your inbox and spam folder.",
       );
@@ -577,6 +569,7 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
     try {
       const result = await authApi.confirmMfaEnrollmentChallenge(code, enrollmentToken);
       setRecoveryCodes(result.codes);
+      showToast({ kind: "success", title: "Authenticator verified", message: "Save your recovery codes before continuing." });
       setEnrollmentToken("");
       setEnrollment(null);
       setCode("");
@@ -612,9 +605,13 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
   }[view];
 
   function alertContent() {
-    return <>
-      <ActionFeedback kind={error ? "error" : "info"} message={error || message} />
-    </>;
+    const advisory = view === "locked"
+      ? "Sign-in attempts are temporarily paused."
+      : view === "reset" && !resetToken ? "This reset link is incomplete." : "";
+    return <ActionFeedback
+      kind={error ? "error" : message ? messageKind : "warning"}
+      message={error || message || advisory}
+    />;
   }
 
   let form: ReactNode;
@@ -762,7 +759,7 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
   } else if (view === "reset") {
     form = <form className={`public-auth-form${resetFormInvalid ? " is-validation-failed" : ""}`} onSubmit={(event) => void submitPasswordReset(event)} aria-busy={busy} noValidate>
       {alertContent()}
-      {!resetToken && <p className="public-auth-error" role="alert">This reset link is incomplete. <a href="/forgot-password">Request another reset email</a>.</p>}
+      {!resetToken && <p><a href="/forgot-password">Request another reset email</a>.</p>}
       <div className="public-auth-password-label"><FloatingField id="reset-password" label="Enter your new password" className="public-auth-password-input floating-group--no-search" searchIcon={false} suffix={<button className="public-auth-password-toggle" type="button" aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} onClick={() => setShowPassword((shown) => !shown)}>{showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}</button>}><input id="reset-password" autoComplete="new-password" type={showPassword ? "text" : "password"} name="new-password" placeholder="" required value={password} onChange={(event) => { setPassword(event.target.value); setError(""); }} aria-invalid={Boolean(resetPasswordError) || undefined} aria-describedby={resetPasswordError ? "public-reset-password-error" : undefined} /></FloatingField>
         {resetPasswordError && <small className="public-auth-field-error" id="public-reset-password-error" role="alert">{resetPasswordError}</small>}
       </div>
@@ -778,7 +775,7 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
       {alertContent()}
       {recoveryCodes.length ? <>
         <div className="public-auth-recovery-codes" aria-label="MFA recovery codes">{recoveryCodes.map((recoveryCode) => <code key={recoveryCode}>{recoveryCode}</code>)}</div>
-        <button className="public-auth-submit" type="button" onClick={() => { setRecoveryCodes([]); setView("login"); setPassword(""); setMessage("Authenticator configured. Sign in with your password and authenticator code."); }}>
+        <button className="public-auth-submit" type="button" onClick={() => { setRecoveryCodes([]); setView("login"); setPassword(""); setMessageKind("success"); setMessage("Authenticator configured. Sign in with your password and authenticator code."); }}>
           I’ve saved my codes <Check size={17} aria-hidden="true" />
         </button>
       </> : <>

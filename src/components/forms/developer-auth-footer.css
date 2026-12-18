@@ -1,0 +1,55 @@
+#root .developer-auth-footer {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  width: calc(100% + 2 * var(--auth-page-gutter, 0px));
+  margin: 0 calc(-1 * var(--auth-page-gutter, 0px));
+  padding-inline: 12px;
+  padding-block: 5px max(5px, env(safe-area-inset-bottom));
+  border-top: 1px solid rgb(104 156 119 / 28%);
+  background: rgb(241 250 239 / 62%);
+  box-shadow: inset 0 1px rgb(255 255 255 / 55%);
+  backdrop-filter: blur(22px) saturate(1.35);
+}
+
+#root .developer-auth-footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 4vw, 36px);
+}
+
+#root .developer-auth-footer a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding-inline: 12px;
+  color: #214e38;
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+#root .developer-auth-footer a:hover {
+  color: #174b30;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+#root .developer-auth-footer a:focus-visible {
+  outline: 2px solid #17643a;
+  outline-offset: -3px;
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  #root .developer-auth-footer { background: #edf7ee; backdrop-filter: none; }
+}
+
+@media (forced-colors: active) {
+  #root .developer-auth-footer { background: Canvas; border-color: CanvasText; backdrop-filter: none; }
+  #root .developer-auth-footer a { color: LinkText; }
+}
