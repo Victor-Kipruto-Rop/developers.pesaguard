@@ -1,5 +1,6 @@
 "use client";
 
+import { BillingView } from "./billing-view";
 import { TeamView } from "./team-view";
 import { ResourceLink } from "./resource-link";
 
@@ -179,13 +180,11 @@ function useFormAction() {
  }
  return {busy,run};
 }
-function Account({page,env,workspace}:{page:string;env:Environment;workspace:string}){
- const a=useFormAction();const [value,setValue]=useState(page==="settings"?workspace:"");
+function Account({env,workspace}:{env:Environment;workspace:string}){
+ const a=useFormAction();const [value,setValue]=useState(workspace);
  const onSubmit=(e:FormEvent)=>{e.preventDefault();void a.run(()=>mockApi.saveWorkspace(env,value),"Sample settings saved.");};
- return <><Title title={page==="settings"?"Settings":"Billing"}/>
- {page==="billing"?<Card title="Plan"><Pill>Prototype</Pill><State kind="empty" message="No billing provider or payment data is connected."/></Card>:
- <Card title="Workspace settings"><form className="form" onSubmit={onSubmit}><label>Workspace name<input type="text" required value={value} onChange={e=>setValue(e.target.value)}/></label>
- <button type="submit" className="primary" disabled={a.busy||env!=="test"}>Save changes</button></form></Card>}</>;
+ return <><Title title="Settings"/><Card title="Workspace settings"><form className="form" onSubmit={onSubmit}><label>Workspace name<input type="text" required value={value} onChange={e=>setValue(e.target.value)}/></label>
+ <button type="submit" className="primary" disabled={a.busy||env!=="test"}>Save changes</button></form></Card></>;
 }
 function ScopedTeam({context,manage}:{context:Context;manage:boolean}){
  const scope=useMemo(()=>({workspaceId:context.workspaceId,workspaceName:context.workspace,defaultProject:{id:context.projectId,name:context.project},
@@ -221,7 +220,8 @@ function Page(props:Props & {context:Context;page:string;workspace:string;projec
  case "errors":return <ScopedErrors workspace={props.workspace} project={props.project} env={env} manage={props.manage}/>;
  case "usage":return <ScopedUsage workspace={props.workspace} project={props.project} env={env} manage={props.manage}/>;
  case "team":return <ScopedTeam context={props.context} manage={props.manage}/>;
- case "billing":case "settings":return <Account {...props}/>;
+ case "billing":return <BillingView key={props.context.workspaceId} id={props.context.workspaceId} workspace={props.workspace} manage={props.context.role==="Owner"&&props.context.permissions.includes("billing")}/>;
+ case "settings":return <Account {...props}/>;
  case "sdks":return <SdkPage env={props.env}/>;
  default:return <State kind="empty" message="This page is not available." />;
  }
