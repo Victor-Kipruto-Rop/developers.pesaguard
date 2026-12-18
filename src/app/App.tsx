@@ -27,6 +27,7 @@ import { SandboxSettingsPage } from "../pages/sandbox/SandboxSettingsPage";
 import { SecurityCenterPage } from "../pages/security/SecurityCenterPage";
 import { SecurityEventsPage } from "../pages/security/SecurityEventsPage";
 import { SessionsPage } from "../pages/security/SessionsPage";
+import { TeamPage } from "../pages/team/TeamPage";
 import { AccountSettingsPage } from "../pages/settings/AccountSettingsPage";
 import { WebhooksPage } from "../pages/webhooks/WebhooksPage";
 import { LoadTestingPage } from "../pages/load-testing/LoadTestingPage";
@@ -56,6 +57,7 @@ function pageFromLocation(): { page: PageId; logId: string | null; apiKeyId?: st
   if (pathname === "/support" || pathname.startsWith("/support/")) {
     return { page: "support-hub", logId: null };
   }
+  if (/^\/team\/?$/.test(pathname)) return { page: "team", logId: null };
   if (pathname === "/debugging") return { page: "debugging", logId: null };
   if (pathname === "/load-testing" || pathname === "/load-testing/") return { page: "load-testing", logId: null };
   if (pathname === "/events" || pathname === "/events/") return { page: "events", logId: null };
@@ -80,7 +82,7 @@ const publicResourceRedirects: Record<string, string> = {
 };
 
 export default function App() {
-  const { status, hasPermission, permissionsLoaded, logout, organization } = useAuth();
+  const { status, hasPermission, permissionsLoaded, logout, organization, user } = useAuth();
   const [runtimeStatus, setRuntimeStatus] = useState<PlatformRuntimeStatus | null>(null);
   const [location, setLocation] = useState(pageFromLocation);
   const historyPosition = useRef(
@@ -225,12 +227,12 @@ export default function App() {
     if (!confirmLeavingUnsavedForm()) return;
     if (isRetiredWorkspaceRoute("/", page)) page = "api-keys";
     const params = new URLSearchParams();
-    if (page !== "overview" && page !== "support-hub" && page !== "go-live") {
+    if (page !== "overview" && page !== "support-hub" && page !== "go-live" && page !== "team") {
       params.set("page", page);
     }
     if (keyId && (page === "usage" || page === "logs")) params.set("apiKeyId", keyId);
     const nextUrl = page === "overview" ? "/" : page === "support-hub" ? "/support"
-      : page === "go-live" ? "/go-live" : `/?${params.toString()}`;
+      : page === "go-live" ? "/go-live" : page === "team" ? "/team" : `/?${params.toString()}`;
     pushHistoryUrl(nextUrl);
     setLocation({
       page,
@@ -283,6 +285,7 @@ export default function App() {
       "sandbox-activity": "sandbox:read",
       "sandbox-settings": "sandbox:update",
       "danger-zone": "organization:update",
+      team: "organization:read",
     };
     const required = requiredPermission[activePage];
     if (required && !permissionsLoaded) {
@@ -369,6 +372,8 @@ export default function App() {
         return <SandboxActivityPage />;
       case "sandbox-settings":
         return <SandboxSettingsPage />;
+      case "team":
+        return <TeamPage key={JSON.stringify([organization?.id, user?.id])} />;
       case "account-settings":
         return <AccountSettingsPage />;
       case "not-found":

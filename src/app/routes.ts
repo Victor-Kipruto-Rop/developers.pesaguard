@@ -8,6 +8,7 @@ import {
   KeyRound,
   LifeBuoy,
   Settings,
+  Users,
   Webhook,
 } from "lucide-react";
 
@@ -53,6 +54,7 @@ export type PageId =
   | "sandbox"
   | "sandbox-activity"
   | "sandbox-settings"
+  | "team"
   | "account-settings"
   | "danger-zone"
   | "not-found"
@@ -108,6 +110,7 @@ export const pageIds = [
   "sandbox",
   "sandbox-activity",
   "sandbox-settings",
+  "team",
   "account-settings",
   "not-found",
   "unauthorized",
@@ -141,6 +144,7 @@ export const navigationItems: NavigationItem[] = [
   { id: "logs", label: "Logs", icon: FileText, group: "Monitor", target: { kind: "page", page: "logs" } },
   { id: "documentation", label: "Docs", icon: BookOpenText, group: "Resources", target: { kind: "external", href: "https://docs.pesaguard.co.ke" } },
   { id: "support", label: "Support", icon: LifeBuoy, group: "Resources", target: { kind: "page", page: "support-hub" } },
+  { id: "team", label: "Team", icon: Users, group: "Resources", target: { kind: "page", page: "team" } },
   { id: "settings", label: "Settings", icon: Settings, group: "Resources", target: { kind: "page", page: "account-settings" } },
 ];
 

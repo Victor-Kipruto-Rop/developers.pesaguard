@@ -25,6 +25,7 @@ import {
   RotateCw,
   Search,
   UserRound,
+  Users,
   X,
   Webhook,
   type LucideIcon,
@@ -212,6 +213,7 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
   const { status, user, organization, hasPermission, permissionsLoaded, logout, welcomePending, consumeWelcome } = useAuth();
   const { showToast } = useToast();
   const connected = status === "authenticated";
+  const canViewTeam = connected && permissionsLoaded && hasPermission("organization:read");
   const profileName = user?.displayName || user?.email || "Developer";
   const welcomeName = user?.displayName?.trim().split(/\s+/)[0] || "developer";
   const [sessionRemainingMs, setSessionRemainingMs] = useState<number | null>(null);
@@ -926,6 +928,7 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
                   : item)
                 .filter((item) => item.target.kind !== "page" || isFeatureEnabled(features, featureForPage(item.target.page)))
                 .filter((item) => {
+                  if (item.target.kind === "page" && item.target.page === "team") return canViewTeam;
                   if (!connected || !permissionsLoaded || item.target.kind !== "page") return true;
                   const page = item.target.page;
                   const required = page === "api-keys" ? "credential:read"
@@ -987,6 +990,7 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
                 <span><strong>{profileName}</strong><small>{user?.email}</small></span>
               </div>
               <button type="button" role="menuitem" onClick={() => { setProfileMenuOpen(false); onNavigate("account-settings"); }}><UserRound size={15} />Account settings</button>
+              {canViewTeam && <button type="button" role="menuitem" onClick={() => { setProfileMenuOpen(false); onNavigate("team"); }}><Users size={15} />Team</button>}
               <button type="button" role="menuitem" onClick={() => { setProfileMenuOpen(false); setShortcutHelpOpen(true); }}><CircleHelp size={15} />Keyboard shortcuts</button>
               <button type="button" role="menuitem" onClick={() => { setProfileMenuOpen(false); setNavigationDrawer("changelog"); }}><FileText size={15} />Changelog</button>
               <button type="button" role="menuitem" className="profile-menu-logout" disabled={!connected} onClick={() => { setProfileMenuOpen(false); void logout(); }}><LogOut size={15} />Log out</button>

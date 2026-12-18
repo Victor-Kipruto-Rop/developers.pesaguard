@@ -12,7 +12,7 @@ import { useAuth } from "../../context/AuthContext";
 import { ApiError, safeUserErrorMessage } from "../../lib/api";
 import { copyTextToClipboard } from "../../lib/clipboard";
 import * as authApi from "../../lib/authApi";
-import type { DeveloperOnboardingStatus, LoginEmailMfaChallenge } from "../../types/auth";
+import type { DeveloperOnboardingStatus, LoginEmailMfaChallenge, SelectableOrganization } from "../../types/auth";
 import "../../styles/onboarding.css";
 
 type Step = "auth" | "verify" | "login-mfa" | "forgot" | "reset" | "locked" | "invitation" | "security" | "profile" | "welcome" | "organization" | "workspaceReady" | "mfa-enroll";
@@ -38,6 +38,8 @@ function invitationActionError(error: unknown, fallback: string): string {
   }
 
   switch (error.code) {
+    case "INVITATION_MFA_REQUIRED":
+      return "Sign in again with your password and confirm the email code before accepting this invitation.";
     case "INVITATION_EMAIL_MISMATCH":
       return "This invitation was sent to a different email address. Sign in with the invited account to continue.";
     case "INVITATION_EMAIL_NOT_VERIFIED":
@@ -76,10 +78,13 @@ export function DeveloperOnboardingPage({
 }) {
   const { showToast } = useToast();
   const { login, verifyLoginEmailMfa, completeRegistrationVerification, completeRegistrationVerificationByLink, resendLoginEmailMfa, register, reload, status, challenge: authChallenge, organization, user, isAuthenticated, switchWorkspace } = useAuth();
-  const [invitationToken] = useState(() => (initialStep === "invitation" || window.location.pathname.replace(/\/$/, "") === "/accept-invitation"
-    ? new URLSearchParams(window.location.search).get("token")
-    : null)
-    || new URLSearchParams(window.location.hash.slice(1)).get("invitation"));
+  const [invitationToken] = useState(() => {
+    const fragment = new URLSearchParams(window.location.hash.slice(1));
+    if (initialStep === "invitation" || window.location.pathname.replace(/\/$/, "") === "/accept-invitation") {
+      return fragment.get("token") || fragment.get("invitation") || new URLSearchParams(window.location.search).get("token");
+    }
+    return fragment.get("invitation");
+  });
   const verificationToken = new URLSearchParams(window.location.hash.slice(1)).get("verify-email")
     || (window.location.pathname === "/verify-email" ? new URLSearchParams(window.location.search).get("token") : null);
   const resetToken = (window.location.pathname.replace(/\/$/, "") === "/reset-password" ? new URLSearchParams(window.location.search).get("token") : null)
@@ -107,6 +112,9 @@ export function DeveloperOnboardingPage({
   const [clockNow, setClockNow] = useState(() => Date.now());
   const [invitationPreview, setInvitationPreview] = useState<authApi.InvitationPreview | null>(null);
   const [invitationAccepted, setInvitationAccepted] = useState(false);
+  const [invitationReauthentication, setInvitationReauthentication] = useState(false);
+  const [loginOrganizations, setLoginOrganizations] = useState<SelectableOrganization[]>([]);
+  const [loginOrganizationId, setLoginOrganizationId] = useState("");
   const [invitationOrganizationId, setInvitationOrganizationId] = useState("");
   const [invitationDeclined, setInvitationDeclined] = useState(false);
   const [password, setPassword] = useState("");
@@ -305,6 +313,8 @@ export function DeveloperOnboardingPage({
     }
     clearCredentialFields();
     if (invitationToken) {
+      setInvitationReauthentication(true);
+      setVerificationNotice("");
       setStep("invitation");
       setBusy(false);
       verificationInFlight.current = false;
@@ -485,6 +495,8 @@ export function DeveloperOnboardingPage({
 
   function changeAuthMode(mode: "signup" | "signin") {
     setAuthMode(mode);
+    setLoginOrganizations([]);
+    setLoginOrganizationId("");
     clearCredentialFields();
     setLoginMfaChallenge(null);
     setLoginMfaDigits(Array.from({ length: EMAIL_VERIFICATION_CODE_LENGTH }, () => ""));
@@ -526,16 +538,24 @@ export function DeveloperOnboardingPage({
     setBusy(true);
     try {
       if (authMode === "signup") {
-        setStep("organization");
+        if (invitationToken) await registerDeveloper("Personal workspace");
+        else setStep("organization");
       } else {
-        await login(email.trim(), password);
+        const ownOrganization = invitationToken && user?.email.toLowerCase() === email.trim().toLowerCase()
+          ? organization?.id : undefined;
+        await login(email.trim(), password, loginOrganizationId || ownOrganization);
         showToast({ kind: "success", title: "Signed in" });
         clearCredentialFields();
         setStep(invitationToken ? "invitation" : "welcome");
       }
 
     } catch (authError) {
-      if (captureLoginMfa(authError)) {
+      if (invitationToken && authError instanceof ApiError && authError.code === "ORGANIZATION_SELECTION_REQUIRED"
+        && authError.selectableOrganizations?.length) {
+        setLoginOrganizations(authError.selectableOrganizations);
+        setLoginOrganizationId("");
+        setError("");
+      } else if (captureLoginMfa(authError)) {
         return;
       } else if (authError instanceof ApiError && authError.code === "MFA_ENROLLMENT_REQUIRED"
         && authError.mfaEnrollmentToken) {
@@ -576,35 +596,30 @@ export function DeveloperOnboardingPage({
     setBusy(true);
     setError("");
     try {
-      const result = await register(
-        email.trim(),
-        password,
-        displayName.trim(),
-        newOrganizationName.trim(),
-        newOrganizationDescription.trim() || undefined,
-        acceptedTerms,
-      );
-      setEmail(result.email);
-      if (result.verificationRequired) {
-        startVerificationCountdown(
-          result.verificationExpiresAt,
-          result.verificationResendAvailableAt,
-          result.serverNow,
-        );
-        setVerificationNotice(
-          `Enter the six-digit verification code sent to ${redactEmailAddress(result.email)} to finish creating ${result.organizationName}.`,
-        );
-        setStep("verify");
-      } else {
-        setVerificationNotice(
-          `Your organization ${result.organizationName} is ready. Sign in with your email address.`,
-        );
-        setAuthMode("signin");
-      }
+      await registerDeveloper(newOrganizationName.trim(), newOrganizationDescription.trim() || undefined);
     } catch (registrationError) {
       setError(safeUserErrorMessage(registrationError, "Registration failed. Please try again."));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function registerDeveloper(workspaceName: string, workspaceDescription?: string) {
+    const result = await register(email.trim(), password, displayName.trim(), workspaceName, workspaceDescription, acceptedTerms);
+    setEmail(result.email);
+    if (result.verificationRequired) {
+      startVerificationCountdown(result.verificationExpiresAt, result.verificationResendAvailableAt, result.serverNow);
+      setVerificationNotice(invitationToken
+        ? `Enter the six-digit verification code sent to ${redactEmailAddress(result.email)} to verify your email. You’ll sign in separately before accepting the invitation.`
+        : `Enter the six-digit verification code sent to ${redactEmailAddress(result.email)} to finish creating ${result.organizationName}.`);
+      setStep("verify");
+    } else {
+      setVerificationNotice(invitationToken
+        ? "Your account is ready. Sign in and complete the email code to continue to the invitation."
+        : `Your organization ${result.organizationName} is ready. Sign in with your email address.`);
+      setAuthMode("signin");
+      clearCredentialFields();
+      setStep("auth");
     }
   }
 
@@ -629,6 +644,7 @@ export function DeveloperOnboardingPage({
       await verifyLoginEmailMfa(loginMfaChallenge.challengeId, code);
       showToast({ kind: "success", title: "Signed in" });
       setLoginMfaStatus("success");
+      setInvitationReauthentication(false);
       setLoginMfaChallenge(null);
       setLoginMfaDigits(Array.from({ length: EMAIL_VERIFICATION_CODE_LENGTH }, () => ""));
       clearCredentialFields();
@@ -769,8 +785,15 @@ export function DeveloperOnboardingPage({
       showToast({ kind: "success", title: "Invitation accepted", message: "Your organization membership is ready." });
       setInvitationOrganizationId(result.organizationId);
       window.history.replaceState(null, "", "/");
-      await switchWorkspace(result.organizationId);
+      try {
+        await switchWorkspace(result.organizationId);
+      } catch (switchError) {
+        setError(safeUserErrorMessage(switchError, "Invitation accepted. Use Open invited workspace to retry."));
+      }
     } catch (invitationError) {
+      if (invitationError instanceof ApiError && invitationError.code === "INVITATION_MFA_REQUIRED") {
+        setInvitationReauthentication(true);
+      }
       setError(invitationActionError(invitationError,
         "We could not accept this invitation. Check the link and sign in with the invited email address."));
     } finally {
@@ -906,7 +929,7 @@ export function DeveloperOnboardingPage({
               <span className="onboarding-stage-icon"><Users size={24} /></span>
               <span className="onboarding-step-label">ORGANIZATION INVITATION</span>
               <h2 id="onboarding-title">Join your organization</h2>
-              <p>Review the invitation, then sign in or create an account with the invited email address to continue.</p>
+              <p>Use the invited email address. A recent password sign-in and email code are required before you can accept.</p>
               {!invitationToken && <p>Ask your organization administrator for a new invitation link.</p>}
               {invitationPreview && <div className="onboarding-invitation-preview" aria-live="polite">
                 <p><strong>{invitationPreview.organizationName}</strong> invited you as <strong>{invitationPreview.role}</strong>.</p>
@@ -921,10 +944,17 @@ export function DeveloperOnboardingPage({
               </div> : invitationDeclined ? <ActionFeedback kind="info" message="You declined this invitation." />
                 : isAuthenticated ? <div className="onboarding-form" aria-busy={busy}>
                   <p>Signed in as <strong>{user?.email}</strong>. The system will verify this account matches the invited address before joining.</p>
-                  <button className="onboarding-primary" type="button" disabled={busy || !invitationToken || invitationPreview?.status !== "PENDING"} onClick={() => void acceptInvitation()}>
-                    {busy ? "Accepting invitation…" : "Accept invitation"}{!busy && <ArrowRight size={17} />}
+                  <button className="onboarding-primary" type="button" disabled={busy || !invitationToken || invitationPreview?.status !== "PENDING"} onClick={() => {
+                    if (!invitationReauthentication) { void acceptInvitation(); return; }
+                    changeAuthMode("signin");
+                    setEmail(user?.email ?? "");
+                    setVerificationNotice("Sign in with your password and confirm the sign-in code to continue to this invitation.");
+                    setStep("auth");
+                  }}>
+                    {busy ? "Accepting invitation…" : invitationReauthentication ? "Sign in again to accept" : "Accept invitation"}{!busy && <ArrowRight size={17} />}
                   </button>
                   <button className="onboarding-secondary" type="button" disabled={busy || !invitationToken || invitationPreview?.status !== "PENDING"} onClick={() => void declineInvitation()}>Decline invitation</button>
+                  {!invitationReauthentication && invitationPreview?.status === "PENDING" && <button className="onboarding-secondary" type="button" disabled={busy} onClick={() => { changeAuthMode("signin"); setEmail(""); setStep("auth"); }}>Use a different account</button>}
                 </div> : <div className="onboarding-form">
                   <button className="onboarding-primary" type="button" disabled={!invitationToken || invitationPreview?.status !== "PENDING"} onClick={() => { setError(""); setAuthMode("signup"); setStep("auth"); }}>
                     Create account to accept<ArrowRight size={17} />
@@ -1050,7 +1080,9 @@ export function DeveloperOnboardingPage({
               <div className="onboarding-card-heading">
                 <span className="onboarding-step-label">YOUR DEVELOPER ACCOUNT</span>
                 <h2 id="onboarding-title">{authMode === "signup" ? "Create your account" : "Welcome back"}</h2>
-                <p>{authMode === "signup" ? "Create your developer identity, then set up your organization in the next step." : "Sign in to continue to your developer workspace."}</p>
+                <p>{authMode === "signup"
+                  ? invitationToken ? "Create your account using the email address that received the invitation." : "Create your developer identity, then set up your organization in the next step."
+                  : invitationToken ? "Sign in with the invited email address." : "Sign in to continue to your developer workspace."}</p>
                 <ActionFeedback kind="info" message={verificationNotice} />
               </div>
               <div className="onboarding-tabs" role="group" aria-label="Choose an account action">
@@ -1061,7 +1093,7 @@ export function DeveloperOnboardingPage({
                 {authMode === "signup" && <>
                   <FloatingField id="account-name" label="Enter your full name"><input id="account-name" autoComplete="name" placeholder="" required minLength={2} maxLength={120} value={displayName} onChange={(event) => setDisplayName(toUppercaseOnboardingText(event.target.value))} /></FloatingField>
                 </>}
-                <FloatingField id="account-email" label="Enter your email address"><input id="account-email" type="email" autoComplete="email" inputMode="email" placeholder="" required value={email} onChange={(event) => { setEmail(event.target.value); setError(""); }} /></FloatingField>
+                <FloatingField id="account-email" label="Enter your email address"><input id="account-email" type="email" autoComplete="email" inputMode="email" placeholder="" required value={email} onChange={(event) => { setEmail(event.target.value); setError(""); setLoginOrganizations([]); setLoginOrganizationId(""); }} /></FloatingField>
                 <div className="onboarding-password-group">
                   <FloatingField id="account-password" label="Enter your password" className="onboarding-password-field floating-group--no-search" searchIcon={false} suffix={<button className="onboarding-password-toggle" type="button" aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)}>
                       {showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
@@ -1069,6 +1101,12 @@ export function DeveloperOnboardingPage({
                     <input id="account-password" type={showPassword ? "text" : "password"} autoComplete={authMode === "signup" ? "new-password" : "current-password"} placeholder="" required value={password} onChange={(event) => setPassword(event.target.value)} />
                   </FloatingField>
                 </div>
+                {authMode === "signin" && loginOrganizations.length > 0 && <FloatingField id="invite-signin-workspace" label="Choose a workspace to sign in">
+                  <select id="invite-signin-workspace" required value={loginOrganizationId} onChange={(event) => setLoginOrganizationId(event.target.value)}>
+                    <option value="">Choose workspace</option>
+                    {loginOrganizations.map((choice) => <option key={choice.id} value={choice.id}>{choice.name}</option>)}
+                  </select>
+                </FloatingField>}
                 {authMode === "signup" && <>
                   <div className="onboarding-password-group">
                     <FloatingField id="account-password-confirm" label="Confirm your password" className="onboarding-password-field floating-group--no-search" searchIcon={false} suffix={<button className="onboarding-password-toggle" type="button" aria-label={showConfirmPassword ? "Hide confirmation password" : "Show confirmation password"} aria-pressed={showConfirmPassword} onClick={() => setShowConfirmPassword((visible) => !visible)}>
@@ -1087,7 +1125,7 @@ export function DeveloperOnboardingPage({
                 </>}
                 <ActionFeedback kind="error" message={error} />
                 <button className="onboarding-primary" type="submit" disabled={busy}>
-                  {busy ? <><LoaderCircle size={17} aria-hidden="true" /> {authMode === "signup" ? "Continuing…" : "Signing in…"}</> : <>{authMode === "signup" ? "Continue to organization setup" : "Sign in"}<ArrowRight size={17} /></>}
+                  {busy ? <><LoaderCircle size={17} aria-hidden="true" /> {authMode === "signup" ? "Continuing…" : "Signing in…"}</> : <>{authMode === "signup" ? invitationToken ? "Create account" : "Continue to organization setup" : "Sign in"}<ArrowRight size={17} /></>}
                 </button>
               </ValidatedForm>
               <p className="onboarding-footnote">Registration must be enabled by the platform administrator. Your password is sent only to the PesaGuard API over HTTPS.</p>
