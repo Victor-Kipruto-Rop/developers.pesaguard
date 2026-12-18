@@ -60,9 +60,28 @@ try{
     await quick.getByRole("button",{name:"Copy quickstart.ts",exact:true}).click();
     assert.match(await page.evaluate(()=>navigator.clipboard.readText()),/type ApiResponse/);
     await toast.getByRole("button",{name:"Dismiss notification",exact:true}).click();
-    await page.getByRole("button",{name:"View specification",exact:true}).click();
-    await page.getByRole("dialog",{name:"OpenAPI specification",exact:true}).getByText("openapi.preview.json",{exact:true}).waitFor();
-    await page.keyboard.press("Escape");
+    const tools=page.getByRole("region",{name:"Developer tools",exact:true});
+    const api=tools.getByRole("region",{name:"API tools",exact:true});
+    const guides=tools.getByRole("region",{name:"Guides & examples",exact:true});
+    assert.equal(await api.getByRole("listitem").count(),3);
+    assert.equal(await guides.getByRole("listitem").count(),3);
+    assert.equal(await guides.getByRole("link",{name:"View webhook examples",exact:true}).getAttribute("href"),"/webhooks/");
+    for(const [action,title,file] of [
+      ["View specification","OpenAPI specification","openapi.preview.json"],
+      ["View collection","Postman collection","postman.preview.json"],
+    ]){
+      const button=api.getByRole("button",{name:action,exact:true});
+      await button.click();
+      const modal=page.getByRole("dialog",{name:title,exact:true});
+      await modal.getByText(file,{exact:true}).waitFor();
+      const download=page.waitForEvent("download");
+      await modal.getByRole("button",{name:"Download sample JSON"}).click();
+      assert.equal((await download).suggestedFilename(),file);
+      await modal.getByRole("button",{name:"Dismiss notification"}).click();
+      await page.keyboard.press("Escape");
+      await modal.waitFor({state:"hidden"});
+      assert(await button.evaluate(el=>document.activeElement===el));
+    }
     await page.getByRole("button",{name:"Go live",exact:true}).click();
     await page.getByRole("button",{name:"View Live mode",exact:true}).click();
     await page.getByText("Live mode examples",{exact:false}).waitFor();

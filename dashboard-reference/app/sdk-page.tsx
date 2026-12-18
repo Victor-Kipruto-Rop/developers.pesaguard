@@ -3,7 +3,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Tabs from "@radix-ui/react-tabs";
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, Braces, Code, Copy, ExternalLink, History, Search, Terminal, Webhook, X } from "lucide-react";
+import { ArrowRight, BookOpen, Braces, Code, Copy, Download, ExternalLink, History, Search, Terminal, Webhook, X } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
 import { brands, codeExample, integrationSource, languages, sdks, toolExamples, type Brand, type Language, type Sdk } from "../lib/sdk-catalog";
@@ -17,14 +17,20 @@ type View={kind:"sdk";sdk:Sdk}|{kind:"tool";tool:Tool};
 type CopyText=(value:string,message:string)=>void;
 const filters:[Filter,string][]=[["all","All libraries"],["Official SDK","Official SDKs"],["Community","Community libraries"]];
 const names={openapi:"OpenAPI specification",postman:"Postman collection"};
-const toolRows=[
-  {name:names.openapi,description:"Explore an illustrative API specification.",action:"View specification",tool:"openapi",brand:"openapi"},
-  {name:names.postman,description:"Inspect a Postman collection that uses a non-routable sample host.",action:"View collection",tool:"postman",brand:"postman"},
-  {name:"Integration examples",description:"Walk through your first demo integration.",action:"View examples",href:"/getting-started/",icon:Code},
-  {name:"Webhook examples",description:"Explore the simulated webhook workflow.",action:"View examples",href:"/webhooks/",icon:Webhook},
-  {name:"API reference",description:"Browse the routes in the developer preview.",action:"View reference",href:"/reference/",icon:Braces},
-  {name:"Changelog",description:"Read updates to the developer preview.",action:"View changelog",href:"/changelog/",icon:History},
+const toolGroups=[
+  {title:"API tools",description:"Inspect the API contract and try a sample request.",items:[
+    {name:names.openapi,description:"Read the sample schema and endpoint definitions.",action:"View specification",tool:"openapi",brand:"openapi"},
+    {name:names.postman,description:"Preview an importable sample collection.",action:"View collection",tool:"postman",brand:"postman"},
+    {name:"API reference",description:"Browse the routes available in the preview.",action:"View reference",href:"/reference/",icon:Braces},
+  ]},
+  {title:"Guides & examples",description:"Go from the first request to an integration.",items:[
+    {name:"Integration examples",description:"Walk through your first demo integration.",action:"View integration examples",href:"/getting-started/",icon:Code},
+    {name:"Webhook examples",description:"Explore event subscriptions and delivery logs.",action:"View webhook examples",href:"/webhooks/",icon:Webhook},
+    {name:"Changelog",description:"See what changed in the developer preview.",action:"View changelog",href:"/changelog/",icon:History},
+  ]},
 ] as const;
+const toolFile:Record<Tool,string>={openapi:"openapi.preview.json",postman:"postman.preview.json"};
+
 
 function Section({title,description,children,label}:{title:string;description?:string;children:ReactNode;label?:string}) {
   return <section className="panel sdk-panel" aria-label={label||title}><h2>{title}</h2>{description&&<p className="muted sdk-description">{description}</p>}{children}</section>;
@@ -58,6 +64,15 @@ export function SdkPage({env}:{env:Environment}) {
   async function copy(value:string,message:string){
     try{await navigator.clipboard.writeText(value);notify("success",message);}
     catch{notify("warning","Couldn’t copy to the clipboard. Select the displayed text to copy it manually.");}
+  }
+  function downloadTool(kind:Tool){
+    const json=JSON.stringify(toolExamples[kind],null,2);
+    const url=URL.createObjectURL(new Blob([json],{type:"application/json"}));
+    const link=document.createElement("a");
+    link.href=url;link.download=toolFile[kind];
+    link.click();
+    window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+    notify("success","Sample file downloaded.");
   }
   return <>
     <header className="keys-heading sdk-heading">
@@ -127,16 +142,28 @@ export function SdkPage({env}:{env:Environment}) {
         </div>
       </div>
     </Section>
-    <Section title="Developer tools">
-      <ul className="sdk-tool-list">
-        {toolRows.map(row=><li key={row.name}>
-          <div className="sdk-tool-main">{"brand" in row?<SDKLogo brand={row.brand} placement="tool"/>:<row.icon size={20} aria-hidden="true"/>}
-            <div><strong>{row.name}</strong><p className="muted">{row.description}</p></div>
-          </div>
-          {"tool" in row?<button className="text-link" type="button" onClick={e=>open({kind:"tool",tool:row.tool},e.currentTarget)}>{row.action}</button>:
-          <Link className="text-link" href={row.href}>{row.action}</Link>}
-        </li>)}
-      </ul>
+    <Section title="Developer tools" description="Open a reference, download a sample, or follow a guide.">
+      <div className="sdk-tools-grid">
+        {toolGroups.map((group,index)=><section className="sdk-tool-group" aria-labelledby={`sdk-tools-group-${index}`} key={group.title}>
+          <header><h3 id={`sdk-tools-group-${index}`}>{group.title}</h3><p className="muted">{group.description}</p></header>
+          <ul className="sdk-tool-list">
+            {group.items.map(row=>{
+              const details=<>
+                <span className="sdk-tool-icon">{"brand" in row?<SDKLogo brand={row.brand} placement="tool"/>:<row.icon size={19} aria-hidden="true"/>}</span>
+                <span className="sdk-tool-copy">
+                  <span className="sdk-tool-name">{row.name}{"tool" in row&&<span className="pill">Sample JSON</span>}</span>
+                  <span className="muted">{row.description}</span>
+                </span>
+                <ArrowRight className="sdk-tool-arrow" size={16} aria-hidden="true"/>
+              </>;
+              return <li key={row.name}>
+                {"tool" in row?<button className="sdk-tool-target" type="button" aria-label={row.action} onClick={e=>open({kind:"tool",tool:row.tool},e.currentTarget)}>{details}</button>:
+                <Link className="sdk-tool-target" href={row.href} aria-label={row.action}>{details}</Link>}
+              </li>;
+            })}
+          </ul>
+        </section>)}
+      </div>
     </Section>
 
     <Dialog.Root open={!!view} onOpenChange={open=>{if(!open)setView(null);}}>
@@ -174,7 +201,12 @@ export function SdkPage({env}:{env:Environment}) {
             <div className="inline"><Link className="secondary" href={activeSdk.docs}>Developer documentation</Link>
               {activeSdk.repository?<a className="text-link" href={activeSdk.repository}><SDKLogo brand="github" placement="tab" decorative/> Repository</a>:<span className="muted">SDK repository not verified.</span>}</div>
           </>}
-          {tool&&<CodeBlock value={JSON.stringify(toolExamples[tool],null,2)} filename={tool==="openapi"?"openapi.preview.json":"postman.preview.json"} copy={(value,message)=>void copy(value,message)}/>}
+          {tool&&<>
+            <CodeBlock value={JSON.stringify(toolExamples[tool],null,2)} filename={toolFile[tool]} copy={(value,message)=>void copy(value,message)}/>
+            <div className="sdk-tool-dialog-actions">
+              <button type="button" className="secondary" onClick={()=>downloadTool(tool)}><Download size={15} aria-hidden="true"/> Download sample JSON</button>
+            </div>
+          </>}
           <NotificationSlot/>
         </Dialog.Content>
       </Dialog.Portal>

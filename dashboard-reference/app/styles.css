@@ -378,13 +378,27 @@ table code{font-size:12px}.wide-pair .panel:last-child{min-height:248px}
 .sdk-line-number{width:20px;flex:none;user-select:none;margin-right:10px;text-align:right;color:var(--muted)}
 .sdk-code-string,.sdk-code-keyword{color:var(--soft-text)}
 .sdk-code-keyword{font-weight:700}
-.sdk-tool-list{list-style:none;margin:7px 0 0;padding:0}
-.sdk-tool-list li{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:10px 3px;border-bottom:1px solid var(--border)}
-.sdk-tool-list li:last-child{border:0}
-.sdk-tool-main{display:flex;align-items:center;gap:9px;min-width:0}
-.sdk-tool-main svg{flex:none}
 .sdk-drawer .hook-facts{margin:10px 0}
 @media(max-width:1100px){.sdk-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sdk-heading{align-items:flex-start}}
-@media(max-width:650px){.sdk-grid,.sdk-quick-grid{grid-template-columns:minmax(0,1fr)}.sdk-heading{align-items:flex-start}.sdk-header-actions{justify-content:flex-start}.sdk-tool-list li{align-items:flex-start;flex-wrap:wrap}.sdk-toolbar{align-items:flex-start}.sdk-language{flex-wrap:wrap}}
+@media(max-width:650px){.sdk-grid,.sdk-quick-grid{grid-template-columns:minmax(0,1fr)}.sdk-heading{align-items:flex-start}.sdk-header-actions{justify-content:flex-start}.sdk-toolbar{align-items:flex-start}.sdk-language{flex-wrap:wrap}}
 .sdk-github-tile{display:grid;place-items:center;width:22px;height:22px;border-radius:5px;flex:none;background:white}
 .sdk-card-logos{display:flex;align-items:center;gap:3px;flex:none}
+
+/* Compact, grouped developer resources with one navigable target per row. */
+.sdk-tools-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:13px}
+.sdk-tool-group{min-width:0;border:1px solid var(--border);border-radius:10px;background:white}
+.sdk-tool-group>header{padding:10px 12px;border-bottom:1px solid var(--border);background:var(--subtle);border-radius:9px 9px 0 0}
+.sdk-tool-group h3{margin:0 0 2px}
+.sdk-tool-group>header p{font-size:12px}
+.sdk-tool-list{list-style:none;padding:0 8px;margin:0}
+.sdk-tool-list li+li{border-top:1px solid var(--border)}
+.sdk-tool-target{width:100%;display:grid;grid-template-columns:30px minmax(0,1fr) 20px;align-items:center;gap:9px;min-height:61px;padding:7px 5px;border:0;border-radius:6px;background:transparent;color:var(--text);text-align:left}
+.sdk-tool-target:hover{background:var(--soft)}
+.sdk-tool-icon{display:grid;place-items:center;color:var(--nav)}
+.sdk-tool-copy{display:grid;gap:2px;min-width:0;font-size:12px}
+.sdk-tool-name{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:13px;font-weight:600}
+.sdk-tool-name .pill{font-weight:500}
+.sdk-tool-arrow{justify-self:center;color:var(--muted)}
+.sdk-tool-target:hover .sdk-tool-arrow{color:var(--primary)}
+.sdk-tool-dialog-actions{margin-top:12px;display:flex;justify-content:flex-end}
+@media(max-width:680px){.sdk-tools-grid{grid-template-columns:minmax(0,1fr)}}
