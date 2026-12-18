@@ -7,8 +7,6 @@ import {
   FileText,
   KeyRound,
   LifeBuoy,
-  Rocket,
-  FolderKanban,
   Settings,
   Webhook,
 } from "lucide-react";
@@ -63,6 +61,17 @@ export type PageId =
   | "server-error"
   | "maintenance";
 
+const retiredWorkspacePages = new Set([
+  "project", "projects", "project-overview", "project-settings", "project-activity",
+  "environment", "environments", "environment-detail", "environment-settings",
+]);
+
+export function isRetiredWorkspaceRoute(pathname: string, page: string | null): boolean {
+  const segments = pathname.split("/").filter(Boolean);
+  const segment = ["workspace", "dashboard", "onboarding"].includes(segments[0]) ? segments[1] || "" : segments[0] || "";
+  return (page !== null && retiredWorkspacePages.has(page)) || retiredWorkspacePages.has(segment);
+}
+
 export const pageIds = [
   "overview",
   "projects",
@@ -107,7 +116,7 @@ export const pageIds = [
   "maintenance",
 ] as const satisfies readonly PageId[];
 
-export type NavigationGroup = "Overview" | "Build" | "Monitor" | "Launch" | "Resources";
+export type NavigationGroup = "Overview" | "Build" | "Monitor" | "Resources";
 export type NavigationDrawer = "changelog";
 
 export type NavigationTarget =
@@ -125,13 +134,11 @@ export interface NavigationItem {
 
 export const navigationItems: NavigationItem[] = [
   { id: "workspace", label: "Overview", icon: LayoutDashboard, group: "Overview", target: { kind: "page", page: "overview" } },
-  { id: "projects", label: "Projects", icon: FolderKanban, group: "Build", target: { kind: "page", page: "projects" } },
   { id: "api-keys", label: "API Keys", icon: KeyRound, group: "Build", target: { kind: "page", page: "api-keys" } },
   { id: "webhooks", label: "Webhooks", icon: Webhook, group: "Build", target: { kind: "page", page: "webhooks" } },
   { id: "api-explorer", label: "API Explorer", icon: Code2, group: "Build", target: { kind: "page", page: "api-explorer" } },
   { id: "usage", label: "Usage", icon: ChartNoAxesCombined, group: "Monitor", target: { kind: "page", page: "usage" } },
   { id: "logs", label: "Logs", icon: FileText, group: "Monitor", target: { kind: "page", page: "logs" } },
-  { id: "go-live", label: "Go Live", icon: Rocket, group: "Launch", target: { kind: "page", page: "go-live" } },
   { id: "documentation", label: "Docs", icon: BookOpenText, group: "Resources", target: { kind: "external", href: "https://docs.pesaguard.co.ke" } },
   { id: "support", label: "Support", icon: LifeBuoy, group: "Resources", target: { kind: "page", page: "support-hub" } },
   { id: "settings", label: "Settings", icon: Settings, group: "Resources", target: { kind: "page", page: "account-settings" } },

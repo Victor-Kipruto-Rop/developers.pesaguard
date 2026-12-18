@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Activity, AlertTriangle, ArrowRight, Clock3, Download, FileText, RefreshCw, Search } from "lucide-react";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { apiBlob, apiData } from "../../lib/api";
-import { readActiveEnvironmentContext } from "../../lib/activeEnvironment";
+import { useDeveloperWorkspace } from "../../components/layout/AppShell";
 
 interface LogsPageProps {
   apiKeyId?: string;
@@ -29,9 +29,9 @@ type RequestLog = {
 type RequestPage = { content: RequestLog[]; totalElements: number; number: number; size: number };
 
 export function LogsPage({ apiKeyId, logId, onOpenLog, onBack }: LogsPageProps) {
-  const initialContext = readActiveEnvironmentContext();
-  const [projectId, setProjectId] = useState(initialContext.projectId);
-  const [environmentId, setEnvironmentId] = useState(initialContext.environmentId);
+  const { testContext } = useDeveloperWorkspace();
+  const projectId = testContext?.projectId ?? "";
+  const environmentId = testContext?.environmentId ?? "";
   const [logs, setLogs] = useState<RequestLog[]>([]);
   const [selected, setSelected] = useState<RequestLog | null>(null);
   const [requestIdFilter, setRequestIdFilter] = useState("");
@@ -48,21 +48,8 @@ export function LogsPage({ apiKeyId, logId, onOpenLog, onBack }: LogsPageProps) 
   const [exportError, setExportError] = useState("");
   const [exportTruncated, setExportTruncated] = useState(false);
 
-  useEffect(() => {
-    function syncEnvironmentSelection() {
-      const context = readActiveEnvironmentContext();
-      setProjectId(context.projectId);
-      setEnvironmentId(context.environmentId);
-      setLogs([]);
-      setSelected(null);
-      setPage(0);
-      setTotal(0);
-    }
-    window.addEventListener("pesaguard:active-context-changed", syncEnvironmentSelection);
-    return () => window.removeEventListener("pesaguard:active-context-changed", syncEnvironmentSelection);
-  }, []);
-
   async function exportLogs() {
+    if (!projectId || !environmentId) return;
     const params = requestFilters();
     setExporting(true);
     setExportError("");
@@ -103,13 +90,15 @@ export function LogsPage({ apiKeyId, logId, onOpenLog, onBack }: LogsPageProps) 
   }
 
   useEffect(() => {
+    if (!projectId || !environmentId) {
+      setLoading(false);
+      setSelected(null);
+      setLogs([]);
+      setTotal(0);
+      setError("Test access is not available.");
+      return;
+    }
     if (logId) {
-      if (!projectId || !environmentId) {
-        setLoading(false);
-        setSelected(null);
-        setError("Select a project and environment to inspect its request logs.");
-        return;
-      }
       const controller = new AbortController();
       setLoading(true);
       setError("");
@@ -121,13 +110,6 @@ export function LogsPage({ apiKeyId, logId, onOpenLog, onBack }: LogsPageProps) 
           if (!controller.signal.aborted) {
             setSelected(null);
             setError(getUserMessage(requestError, "Request details could not be loaded."));
-          }
-          if (!projectId || !environmentId) {
-            setLoading(false);
-            setLogs([]);
-            setTotal(0);
-            setError("Select a project and environment to view request logs.");
-            return;
           }
         })
         .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -178,8 +160,6 @@ export function LogsPage({ apiKeyId, logId, onOpenLog, onBack }: LogsPageProps) 
             <dt>Status</dt><dd>{selected.statusCode}</dd>
             <dt>Latency</dt><dd>{selected.latencyMs} ms</dd>
             <dt>Response bytes</dt><dd>{selected.responseBytes ?? "Not recorded"}</dd>
-            <dt>Project</dt><dd><code>{selected.projectId}</code></dd>
-            <dt>Environment</dt><dd><code>{selected.environmentId}</code></dd>
             <dt>Occurred</dt><dd>{new Date(selected.occurredAt).toLocaleString()}</dd>
             <dt>Recorded</dt><dd>{new Date(selected.recordedAt).toLocaleString()}</dd>
           </dl>}

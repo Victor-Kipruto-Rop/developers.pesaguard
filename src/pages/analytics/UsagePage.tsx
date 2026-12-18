@@ -5,13 +5,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { useAuth } from "../../context/AuthContext";
 import { apiBlob, apiData } from "../../lib/api";
-import {
-  readActiveEnvironmentContext,
-  readActiveEnvironmentId,
-  readActiveProjectId,
-  setActiveEnvironment,
-  setActiveProject,
-} from "../../lib/activeEnvironment";
+import { useDeveloperWorkspace } from "../../components/layout/AppShell";
 
 type DateRange = "24h" | "7d" | "30d" | "custom";
 type UsageGranularity = "HOUR" | "DAY";
@@ -42,10 +36,6 @@ type UsageSeries = {
   };
   points: UsagePoint[];
 };
-
-type Project = { id: string; name: string };
-type ProjectList = { items: Project[] };
-type Environment = { id: string; projectId: string; name: string; type: string; status: string };
 
 const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
 
@@ -118,20 +108,15 @@ export function UsagePage({ apiKeyId }: { apiKeyId?: string }) {
   const [range, setRange] = useState<DateRange>("30d");
   const [fromDate, setFromDate] = useState(inputDate(initialFrom));
   const [toDate, setToDate] = useState(today);
-  const [projectId, setProjectId] = useState(readActiveProjectId);
-  const [environmentId, setEnvironmentId] = useState(
-    () => readActiveEnvironmentContext().environmentId,
-  );
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [environments, setEnvironments] = useState<Environment[]>([]);
+  const { testContext } = useDeveloperWorkspace();
+  const projectId = testContext?.projectId ?? "";
+  const environmentId = testContext?.environmentId ?? "";
   const [series, setSeries] = useState<UsageSeries | null>(null);
   const [endpoints, setEndpoints] = useState<string[]>([]);
   const [loading, setLoading] = useState(isAuthenticated);
   const [endpointLoading, setEndpointLoading] = useState(isAuthenticated);
   const [error, setError] = useState<string | null>(null);
   const [endpointError, setEndpointError] = useState<string | null>(null);
-  const [projectError, setProjectError] = useState<string | null>(null);
-  const [environmentError, setEnvironmentError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
   const [refreshedAt, setRefreshedAt] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -139,74 +124,6 @@ export function UsagePage({ apiKeyId }: { apiKeyId?: string }) {
   const [exportTruncated, setExportTruncated] = useState(false);
 
   const requestRange = useMemo(() => getRange(range, fromDate, toDate), [fromDate, range, toDate]);
-
-  useEffect(() => {
-    function syncEnvironmentSelection() {
-      const context = readActiveEnvironmentContext();
-      setProjectId(context.projectId);
-      setEnvironmentId(context.environmentId);
-      setSeries(null);
-      setEndpoints([]);
-    }
-    window.addEventListener("pesaguard:active-context-changed", syncEnvironmentSelection);
-    return () => window.removeEventListener("pesaguard:active-context-changed", syncEnvironmentSelection);
-  }, []);
-
-  useEffect(() => {
-    if (!isAuthenticated) {
-      setProjects([]);
-      setProjectError(null);
-      return;
-    }
-    const controller = new AbortController();
-    setProjectError(null);
-    apiData<ProjectList>("/api/v1/projects?page=0&size=100", { signal: controller.signal })
-      .then((response) => {
-        if (!Array.isArray(response.items)) throw new Error("The projects API returned an invalid list.");
-        setProjects(response.items);
-        const savedProjectId = readActiveProjectId();
-        const selected = response.items.find((project) => project.id === savedProjectId)
-          ?? response.items[0];
-        if (selected && selected.id !== projectId) {
-          setProjectId(selected.id);
-          setActiveProject(selected);
-        }
-      })
-      .catch((requestError: unknown) => {
-        if (!controller.signal.aborted) setProjectError(getUserMessage(requestError, "Unable to load projects."));
-      });
-    return () => controller.abort();
-  }, [isAuthenticated, retryKey]);
-
-  useEffect(() => {
-    setEnvironmentError(null);
-    if (!isAuthenticated || !projectId) {
-      setEnvironments([]);
-      return;
-    }
-
-    const controller = new AbortController();
-    apiData<Environment[]>(`/api/v1/projects/${encodeURIComponent(projectId)}/environments`, { signal: controller.signal })
-      .then((response) => {
-        if (!Array.isArray(response)) throw new Error("The environments API returned an invalid list.");
-        setEnvironments(response);
-        const savedEnvironmentId = readActiveEnvironmentId(projectId);
-        const selected = response.find((environment) => environment.id === savedEnvironmentId)
-          ?? response.find((environment) => environment.name.toUpperCase() === "SANDBOX"
-            && environment.status === "ACTIVE")
-          ?? response.find((environment) => environment.status === "ACTIVE")
-          ?? response[0];
-        if (selected && selected.id !== environmentId) {
-          setEnvironmentId(selected.id);
-          const project = projects.find((item) => item.id === projectId);
-          if (project) setActiveEnvironment(project, selected);
-        }
-      })
-      .catch((requestError: unknown) => {
-        if (!controller.signal.aborted) setEnvironmentError(getUserMessage(requestError, "Unable to load environments."));
-      });
-    return () => controller.abort();
-  }, [isAuthenticated, projectId, retryKey]);
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -332,7 +249,7 @@ export function UsagePage({ apiKeyId }: { apiKeyId?: string }) {
       <PageHeader
         eyebrow="MONITOR"
         title={apiKeyId ? "API key usage" : "Usage"}
-        description={apiKeyId ? `Monitor request volume, reliability, and response times for the selected API key only.` : "Monitor request volume, reliability, and response times across your workspace."}
+        description={apiKeyId ? `Monitor request volume, reliability, and response times for the selected API key only.` : "Monitor request volume, reliability, and response times for your managed Test workspace."}
         action={
           <div className="usage-header-actions">
             <button className="button button--secondary" type="button" onClick={() => setRetryKey((current) => current + 1)} disabled={loading}>
@@ -351,7 +268,6 @@ export function UsagePage({ apiKeyId }: { apiKeyId?: string }) {
       <ActionFeedback kind="error" message={`${exportError ? "Unable to export usage: " + exportError : ""}`} />
       {exportTruncated && <p className="workflow-hint" role="status">The export reached the 5,000-row limit. Narrow the date or project filters and export again.</p>}
       {error && isAuthenticated && <div className="workflow-error" role="alert"><p>Unable to load usage: {error}</p><button className="text-button" type="button" onClick={() => setRetryKey((current) => current + 1)}>Retry</button></div>}
-      {projectError && <p className="workflow-error" role="alert">Project filters unavailable: {projectError}</p>}
 
       <section className="panel usage-filter-panel" aria-label="Usage filters">
         <div className="usage-filter-heading">
@@ -375,33 +291,10 @@ export function UsagePage({ apiKeyId }: { apiKeyId?: string }) {
               >{label}</button>
             ))}
           </div>
-          <div className="usage-filter-grid">
-            <label className="usage-filter-field"><span>Project</span><select value={projectId} onChange={(event) => {
-              const project = projects.find((item) => item.id === event.target.value);
-              if (project) {
-                setProjectId(project.id);
-                setEnvironmentId("");
-                setSeries(null);
-                setEndpoints([]);
-                setActiveProject(project);
-              }
-            }} disabled={Boolean(projectError) || projects.length === 0}>{projects.map((project) => <option value={project.id} key={project.id}>{project.name}</option>)}</select></label>
-            <label className="usage-filter-field"><span>Environment</span><select value={environmentId} onChange={(event) => {
-              const environment = environments.find((item) => item.id === event.target.value);
-              const project = projects.find((item) => item.id === projectId);
-              if (environment && project) {
-                setEnvironmentId(environment.id);
-                setSeries(null);
-                setEndpoints([]);
-                setActiveEnvironment(project, environment);
-              }
-            }} disabled={!projectId || Boolean(environmentError) || environments.length === 0}>{environments.map((environment) => <option value={environment.id} key={environment.id}>{environment.name}</option>)}</select></label>
-          </div>
           {range === "custom" && <div className="usage-date-range"><label className="usage-filter-field"><span>From</span><input type="date" value={fromDate} max={toDate || today} onChange={(event) => setFromDate(event.target.value)} /></label><label className="usage-filter-field"><span>To</span><input type="date" value={toDate} min={fromDate} max={today} onChange={(event) => setToDate(event.target.value)} /></label></div>}
         </div>
-        {environmentError && <p className="workflow-error" role="alert">Environment filter unavailable: {environmentError}</p>}
         <div className="usage-filter-footer">
-          <p className="usage-filter-result" role="status">{loading ? "Loading workspace usage…" : `${rangeLabel} · ${projectId ? projects.find((project) => project.id === projectId)?.name ?? "Selected project" : "All projects"}${environmentId ? ` · ${environments.find((environment) => environment.id === environmentId)?.name ?? "Selected environment"}` : ""}`}</p>
+          <p className="usage-filter-result" role="status">{loading ? "Loading workspace usage…" : `${rangeLabel} · Test`}</p>
           <span>{refreshedAt ? `Updated ${new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(refreshedAt))}` : "Live workspace data"}</span>
         </div>
       </section>

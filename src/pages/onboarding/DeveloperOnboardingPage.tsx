@@ -9,30 +9,22 @@ import { toUppercaseOnboardingText } from "../../lib/onboardingText";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, Check, CheckCircle2, CircleHelp, Copy, Eye, EyeOff, KeyRound, LoaderCircle, LockKeyhole, Mail, ShieldCheck, Users } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import { ApiError, apiData, apiFetch, safeUserErrorMessage } from "../../lib/api";
+import { ApiError, safeUserErrorMessage } from "../../lib/api";
 import { copyTextToClipboard } from "../../lib/clipboard";
 import * as authApi from "../../lib/authApi";
-import type { DeveloperOnboardingStatus, DeveloperOnboardingStep, LoginEmailMfaChallenge } from "../../types/auth";
+import type { DeveloperOnboardingStatus, LoginEmailMfaChallenge } from "../../types/auth";
 import "../../styles/onboarding.css";
 
-type Step = "auth" | "verify" | "login-mfa" | "forgot" | "reset" | "locked" | "invitation" | "security" | "profile" | "welcome" | "organization" | "project" | "environment" | "api-key" | "first-request" | "api-explorer" | "webhook" | "documentation" | "production-readiness" | "workspaceReady" | "mfa-enroll";
-type Template = "payments" | "events" | "risk";
+type Step = "auth" | "verify" | "login-mfa" | "forgot" | "reset" | "locked" | "invitation" | "security" | "profile" | "welcome" | "organization" | "workspaceReady" | "mfa-enroll";
 type VerificationStatus = "idle" | "verifying" | "success" | "error" | "expired" | "locked" | "sending" | "sent";
 
-type BootstrapResult = {
-  project: { id: string; name: string; slug: string };
-  environment?: { id: string; projectId: string; name: string; type: string; baseUrl: string };
-  apiKey?: { id: string; name: string; key: string; prefix: string; scopes: string[]; expiresAt: string; baseUrl: string };
-  template: Template;
-  firstEndpoint: string;
-};
 const EMAIL_VERIFICATION_CODE_LENGTH = 6;
-const stages = ["Welcome", "Organization", "Project", "Environment", "API key", "First request", "API Explorer", "Webhook", "Docs", "Readiness"];
+const stages = ["Welcome", "Organization", "API Keys"];
 
-const wizardStepOrder: DeveloperOnboardingStep[] = [
-  "welcome", "organization", "project", "environment", "api-key", "first-request",
-  "api-explorer", "webhook", "documentation", "production-readiness", "complete",
-];
+function visibleSetupStep(step: string | undefined): Step {
+  if (step === "profile" || step === "organization" || step === "welcome") return step;
+  return step ? "workspaceReady" : "welcome";
+}
 
 function redactEmailAddress(emailAddress: string): string {
   const [localPart, domain] = emailAddress.trim().split("@");
@@ -83,43 +75,19 @@ export function DeveloperOnboardingPage({
   onboardingStatus?: DeveloperOnboardingStatus;
 }) {
   const { showToast } = useToast();
-  const { login, verifyLoginEmailMfa, completeRegistrationVerification, completeRegistrationVerificationByLink, resendLoginEmailMfa, register, reload, status, challenge: authChallenge, organization, user, hasPermission, isAuthenticated, switchWorkspace } = useAuth();
+  const { login, verifyLoginEmailMfa, completeRegistrationVerification, completeRegistrationVerificationByLink, resendLoginEmailMfa, register, reload, status, challenge: authChallenge, organization, user, isAuthenticated, switchWorkspace } = useAuth();
   const [invitationToken] = useState(() => (initialStep === "invitation" || window.location.pathname.replace(/\/$/, "") === "/accept-invitation"
     ? new URLSearchParams(window.location.search).get("token")
     : null)
     || new URLSearchParams(window.location.hash.slice(1)).get("invitation"));
   const verificationToken = new URLSearchParams(window.location.hash.slice(1)).get("verify-email")
     || (window.location.pathname === "/verify-email" ? new URLSearchParams(window.location.search).get("token") : null);
-  const resetToken = new URLSearchParams(window.location.search).get("token")
+  const resetToken = (window.location.pathname.replace(/\/$/, "") === "/reset-password" ? new URLSearchParams(window.location.search).get("token") : null)
     || new URLSearchParams(window.location.hash.slice(1)).get("reset-password");
-  const restoredBootstrap: BootstrapResult | null = onboardingStatus?.projectId && onboardingStatus.projectName
-    ? {
-        project: { id: onboardingStatus.projectId, name: onboardingStatus.projectName, slug: "" },
-        ...(onboardingStatus.environmentId ? {
-          environment: {
-            id: onboardingStatus.environmentId,
-            projectId: onboardingStatus.projectId,
-            name: onboardingStatus.environmentName ?? "Sandbox",
-            type: "SANDBOX",
-            baseUrl: "",
-          },
-        } : {}),
-        template: "payments",
-        firstEndpoint: "/api/v1/sandbox/transactions",
-      }
-    : null;
   const [step, setStep] = useState<Step>(() => {
     if (resetToken) return "reset";
     if (status === "authenticated" && setupRequired) {
-      if (onboardingStatus?.wizardStarted) {
-        if (onboardingStatus.currentStep === "first-request" && !restoredBootstrap?.apiKey) return "api-key";
-        return onboardingStatus.currentStep === "complete" ? "workspaceReady" : onboardingStatus.currentStep;
-      }
-      if (nextStep === "profile") return "profile";
-      if (nextStep === "organization") return "organization";
-      if (nextStep === "project") return "project";
-      if (nextStep === "environment") return "environment";
-      return "welcome";
+      return visibleSetupStep(onboardingStatus?.wizardStarted ? onboardingStatus.currentStep : nextStep);
     }
 
     return invitationToken ? "invitation" : verificationToken ? "verify"
@@ -162,17 +130,10 @@ export function DeveloperOnboardingPage({
   const [onboardingWorkflow, setOnboardingWorkflow] = useState<Awaited<ReturnType<typeof authApi.onboardingWorkflow>> | null>(null);
   const workflowLoaded = useRef(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
-  const [projectName, setProjectName] = useState("");
-  const [template, setTemplate] = useState<Template>("payments");
-  const [environmentName, setEnvironmentName] = useState("Sandbox");
-  const [bootstrap, setBootstrap] = useState<BootstrapResult | null>(restoredBootstrap);
-  const [firstRequestResult, setFirstRequestResult] = useState("");
-  const [recommendations, setRecommendations] = useState(onboardingStatus?.recommendations ?? []);
   const [recoveryToken] = useState(resetToken);
   const [resetTokenExpired, setResetTokenExpired] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false);
   const [verificationNotice, setVerificationNotice] = useState("");
   const verificationStarted = useRef(false);
   const verificationInFlight = useRef(false);
@@ -442,19 +403,12 @@ export function DeveloperOnboardingPage({
         const stepByKey: Record<string, Step> = {
           PROFILE: "profile",
           ORGANIZATION: "organization",
-          PROJECT: "project",
-          SANDBOX: "environment",
-          API_KEY: "api-key",
-          FIRST_API_REQUEST: "first-request",
-          API_EXPLORER: "api-explorer",
-          WEBHOOK: "webhook",
-          DOCUMENTATION: "documentation",
-          PRODUCTION_READINESS: "production-readiness",
           COMPLETION: "workspaceReady",
         };
-        const persistedStep = stepByKey[workflow.currentStep];
-        if (persistedStep) setStep(persistedStep);
-        if (workflow.currentStep !== "SECURITY") return;
+        if (workflow.currentStep !== "SECURITY") {
+          setStep(stepByKey[workflow.currentStep] ?? "workspaceReady");
+          return;
+        }
         const mfa = await authApi.mfaStatus();
         if (!active) return;
         if (mfa.enabled) {
@@ -838,27 +792,6 @@ export function DeveloperOnboardingPage({
     }
   }
 
-  async function createProject(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      const result = await apiData<BootstrapResult>("/api/v1/onboarding/bootstrap", {
-        method: "POST",
-        body: JSON.stringify({ projectName: projectName.trim(), template }),
-      });
-      setBootstrap(result);
-      await authApi.completeOnboardingStep("PROJECT");
-      await authApi.startOnboardingStep("SANDBOX");
-      await authApi.updateOnboardingProgress("environment", "project");
-      setStep("environment");
-    } catch (bootstrapError) {
-      setError(safeUserErrorMessage(bootstrapError, "Project setup failed. You can safely retry."));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function saveOrganization(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -866,115 +799,9 @@ export function DeveloperOnboardingPage({
     try {
       await authApi.updateOnboardingOrganization(newOrganizationName.trim(), newOrganizationDescription.trim());
       await authApi.completeOnboardingStep("ORGANIZATION");
-      await authApi.startOnboardingStep("PROJECT");
-      await authApi.updateOnboardingProgress("project", "welcome");
-      setStep("project");
+      setStep("workspaceReady");
     } catch (organizationError) {
       setError(safeUserErrorMessage(organizationError, "Organization details could not be saved."));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function createEnvironment(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!bootstrap?.project.id) {
-      setError("Create a project before setting up its environment.");
-      return;
-    }
-    setBusy(true);
-    setError("");
-    try {
-      const environment = await authApi.createOnboardingEnvironment(bootstrap.project.id, environmentName.trim());
-      setBootstrap((current) => current ? { ...current, environment } : current);
-      await authApi.completeOnboardingStep("SANDBOX");
-      await authApi.startOnboardingStep("API_KEY");
-      await authApi.updateOnboardingProgress("api-key", "environment");
-      setStep("api-key");
-    } catch (environmentError) {
-      setError(safeUserErrorMessage(environmentError, "Environment setup failed."));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function createFirstApiKey() {
-    if (!bootstrap?.project.id || !bootstrap.environment?.id) {
-      setError("Create a project and sandbox environment before issuing an API key.");
-      return;
-    }
-    setBusy(true);
-    setError("");
-    try {
-      const apiKey = await authApi.createOnboardingApiKey(bootstrap.project.id, bootstrap.environment.id);
-      setBootstrap((current) => current ? { ...current, apiKey } : current);
-      await authApi.completeOnboardingStep("API_KEY");
-      await authApi.startOnboardingStep("FIRST_API_REQUEST");
-      await authApi.updateOnboardingProgress("first-request", "api-key");
-    } catch (keyError) {
-      setError(safeUserErrorMessage(keyError, "The first API key could not be created. Please try again."));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function sendFirstRequest() {
-    if (!bootstrap?.apiKey?.key) {
-      setError("Create an API key before sending the first request.");
-      return;
-    }
-    setBusy(true);
-    setError("");
-    try {
-      const response = await apiFetch<unknown>(bootstrap.firstEndpoint, {
-        method: "GET",
-        authorizationToken: bootstrap.apiKey.key,
-        baseUrl: bootstrap.apiKey.baseUrl,
-      });
-      setFirstRequestResult(JSON.stringify(response, null, 2));
-      await authApi.completeOnboardingStep("FIRST_API_REQUEST");
-      await authApi.startOnboardingStep("API_EXPLORER");
-      await authApi.updateOnboardingProgress("api-explorer", "first-request");
-      setStep("api-explorer");
-    } catch (requestError) {
-      setError(safeUserErrorMessage(requestError, "The first sandbox request failed. Please try again."));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function advanceWizard(nextStep: DeveloperOnboardingStep, completedStep: Exclude<DeveloperOnboardingStep, "profile" | "complete">) {
-    setBusy(true);
-    setError("");
-    try {
-      const workflowStep: Partial<Record<typeof completedStep, string>> = {
-        "api-explorer": "API_EXPLORER",
-        webhook: "WEBHOOK",
-        documentation: "DOCUMENTATION",
-        "production-readiness": "PRODUCTION_READINESS",
-      };
-      const completedWorkflowStep = workflowStep[completedStep];
-      if (completedWorkflowStep) {
-        await authApi.completeOnboardingStep(completedWorkflowStep);
-      }
-      await authApi.updateOnboardingProgress(nextStep, completedStep);
-      setStep(nextStep === "complete" ? "workspaceReady" : nextStep);
-    } catch (progressError) {
-      setError(safeUserErrorMessage(progressError, "Onboarding progress could not be saved."));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function finishOnboarding() {
-    setBusy(true);
-    setError("");
-    try {
-      const completed = await authApi.completeOnboarding();
-      setRecommendations(completed.recommendations);
-      setStep("workspaceReady");
-    } catch (completionError) {
-      setError(safeUserErrorMessage(completionError, "Onboarding could not be completed."));
     } finally {
       setBusy(false);
     }
@@ -996,30 +823,6 @@ export function DeveloperOnboardingPage({
     }
   }
 
-  async function skipSetup() {
-    const optionalStepByPage: Partial<Record<Step, string>> = {
-      "api-explorer": "API_EXPLORER",
-      webhook: "WEBHOOK",
-      documentation: "DOCUMENTATION",
-    };
-    const optionalStep = optionalStepByPage[step];
-    if (!optionalStep) {
-      setError("This onboarding step is required and cannot be skipped.");
-      return;
-    }
-    setBusy(true);
-    setError("");
-    try {
-      const workflow = await authApi.skipOnboardingStep(optionalStep);
-      setOnboardingWorkflow(workflow);
-      setStep(step === "api-explorer" ? "webhook" : step === "webhook" ? "documentation" : "production-readiness");
-    } catch (skipError) {
-      setError(safeUserErrorMessage(skipError, "Onboarding could not be skipped."));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function saveProfile(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true); setError("");
@@ -1033,28 +836,6 @@ export function DeveloperOnboardingPage({
     } catch (profileError) {
       setError(safeUserErrorMessage(profileError, "We could not save your profile."));
     } finally { setBusy(false); }
-  }
-
-  async function copyKey() {
-    if (!bootstrap?.apiKey?.key) return;
-    try {
-      await copyTextToClipboard(bootstrap.apiKey.key);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      setError("Clipboard access was blocked. Select and copy the key manually.");
-    }
-  }
-
-  async function copyBaseUrl() {
-    if (!bootstrap?.apiKey?.baseUrl) return;
-    try {
-      await copyTextToClipboard(bootstrap.apiKey.baseUrl);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      setError("Clipboard access was blocked. Select and copy the Base URL manually.");
-    }
   }
 
   const resendSeconds = resendAvailableAt === null
@@ -1071,9 +852,7 @@ export function DeveloperOnboardingPage({
   const loginMfaExpiresAt = loginMfaChallenge ? Date.parse(loginMfaChallenge.expiresAt) : null;
   const loginMfaSeconds = loginMfaExpiresAt === null ? 0 : Math.max(0, Math.ceil((loginMfaExpiresAt - clockNow) / 1000));
   const loginMfaExpired = loginMfaExpiresAt !== null && loginMfaSeconds === 0;
-  const activeStage = step === "workspaceReady"
-    ? stages.length - 1
-    : Math.max(0, wizardStepOrder.indexOf(step as DeveloperOnboardingStep));
+  const activeStage = step === "workspaceReady" ? 2 : step === "organization" ? 1 : 0;
   const accountFlow = step === "auth" || step === "forgot" || step === "reset" || step === "verify" || step === "login-mfa" || step === "locked" || step === "invitation" || step === "mfa-enroll";
   if (status === "checking") {
     return <main className="onboarding-loading" aria-live="polite"><LoaderCircle size={20} aria-hidden="true" /> Checking your secure session…</main>;
@@ -1103,7 +882,7 @@ export function DeveloperOnboardingPage({
 
       <div className="onboarding-layout">
         <section className={`onboarding-card${accountFlow ? " onboarding-card--account" : ""}`} aria-labelledby="onboarding-title">
-          {!accountFlow && <div className="onboarding-progress"
+          {!accountFlow && step !== "workspaceReady" && <div className="onboarding-progress"
             aria-label={onboardingWorkflow
               ? `Onboarding progress ${onboardingWorkflow.progress.percentage} percent complete`
               : `Step ${activeStage + 1} of ${stages.length}`}>
@@ -1115,13 +894,6 @@ export function DeveloperOnboardingPage({
             ))}
           </div>}
           {gateError && <p className="onboarding-error" role="alert">{gateError}</p>}
-          {!accountFlow && isAuthenticated
-            && ["api-explorer", "webhook", "documentation"].includes(step) && <button
-            className="onboarding-secondary onboarding-skip"
-            type="button"
-            disabled={busy}
-            onClick={() => void skipSetup()}
-          >Skip this optional step</button>}
           {new URLSearchParams(window.location.search).get("logout") === "unconfirmed" && (
             <p className="onboarding-error" role="alert">
               You have been signed out on this device, but the server could not confirm session revocation. If this device is shared, sign in again when the service is available and revoke other sessions from Security Center.
@@ -1590,13 +1362,13 @@ export function DeveloperOnboardingPage({
               <span className="onboarding-stage-icon"><ShieldCheck size={24} /></span>
               <span className="onboarding-step-label">WELCOME · PRODUCT INTRODUCTION</span>
               <h2 id="onboarding-title">Welcome to PesaGuard Developers</h2>
-              <p>Build and test your integration safely in an isolated sandbox. You choose your organization details, project, environment, and credentials at each step; nothing is provisioned without your action.</p>
+              <p>Build and test your integration safely with a Test key. You can issue a key straight from your workspace after signing in.</p>
               <ul className="onboarding-checklist">
                 <li><Check size={15} /> Test against sandbox data before production</li>
                 <li><Check size={15} /> Create narrowly scoped API credentials</li>
                 <li><Check size={15} /> Save progress and return whenever you are ready</li>
               </ul>
-              <button className="onboarding-primary" type="button" disabled={busy} onClick={() => void advanceWizard("organization", "welcome")}>Continue to organization <ArrowRight size={17} /></button>
+              <button className="onboarding-primary" type="button" disabled={busy} onClick={() => setStep("organization")}>Continue to organization <ArrowRight size={17} /></button>
             </div>
           )}
 
@@ -1618,7 +1390,7 @@ export function DeveloperOnboardingPage({
               <div className="onboarding-card-heading">
                 <span className="onboarding-step-label">STEP 1 · ORGANIZATION</span>
                 <h2 id="onboarding-title">{status === "authenticated" && onboardingStatus?.organizationReady ? "Review your organization" : "Create your organization"}</h2>
-                <p>Organizations group your projects and team access. This organization is created only after you submit these details.</p>
+                <p>Organizations group your team access. These details are saved only when you submit the form.</p>
               </div>
               <ValidatedForm className="onboarding-form" onSubmit={submitOrganizationStep} aria-busy={busy}>
                 <FloatingField id="organization-name" label="Enter your organization name"><input id="organization-name" autoFocus placeholder="" required minLength={2} maxLength={120} value={newOrganizationName} onChange={(event) => setNewOrganizationName(toUppercaseOnboardingText(event.target.value))} /></FloatingField>
@@ -1632,171 +1404,13 @@ export function DeveloperOnboardingPage({
             </>
           )}
 
-          {step === "project" && (
-            <>
-              <div className="onboarding-card-heading">
-                <span className="onboarding-step-label">STEP 2 · PROJECT</span>
-                <h2 id="onboarding-title">{bootstrap?.project.id ? "Your project is ready" : "Create your first project"}</h2>
-                <p>Choose a project name and starter. This creates only the project; you will select and create its environment next.</p>
-              </div>
-              {!bootstrap?.project.id ? <ValidatedForm className="onboarding-form" onSubmit={createProject}>
-                <FloatingField id="project-name" label="Enter your project name"><input id="project-name" autoFocus required minLength={2} maxLength={120} placeholder="" value={projectName} onChange={(event) => setProjectName(toUppercaseOnboardingText(event.target.value))} /></FloatingField>
-                <fieldset className="onboarding-template-options">
-                  <legend>Starter template</legend>
-                  {([
-                    ["payments", "Payments integration", "Start with sandbox transactions and payment flows."],
-                    ["events", "Event-driven integration", "Read and process your project’s event stream."],
-                    ["risk", "Usage analytics", "Explore read-only usage data for monitoring workflows."],
-                  ] as const).map(([value, title, description]) => (
-                    <label className={`onboarding-template-option${template === value ? " is-selected" : ""}`} key={value}>
-                      <input type="radio" name="starter-template" value={value} checked={template === value}
-                        onChange={() => setTemplate(value)} />
-                      <span><strong>{title}</strong><small>{description}</small></span>
-                    </label>
-                  ))}
-                </fieldset>
-                <ActionFeedback kind="error" message={error} />
-                <button className="onboarding-primary" type="submit" disabled={busy || !hasPermission("project:create")}>
-                  {busy ? "Creating project…" : "Create project"}
-                  {!busy && <ArrowRight size={17} />}
-                </button>
-              </ValidatedForm> : <div className="onboarding-stage">
-                <p><strong>{bootstrap.project.name}</strong> is ready. No environment or key has been created yet.</p>
-                <button className="onboarding-primary" type="button" disabled={busy} onClick={() => void advanceWizard("environment", "project")}>Continue to environment <ArrowRight size={17} /></button>
-              </div>}
-            </>
-          )}
-
-          {step === "environment" && (
-            <div className="onboarding-stage">
-              <span className="onboarding-stage-icon"><ShieldCheck size={24} /></span>
-              <span className="onboarding-step-label">STEP 3 · ENVIRONMENT</span>
-              <h2 id="onboarding-title">{bootstrap?.environment ? "Sandbox environment ready" : "Select an environment"}</h2>
-              <p>A sandbox keeps test requests and test credentials separate from production.</p>
-              {bootstrap?.environment ? <button className="onboarding-primary" type="button" disabled={busy} onClick={() => void advanceWizard("api-key", "environment")}>Continue to API key <ArrowRight size={17} /></button> : <ValidatedForm className="onboarding-form" onSubmit={createEnvironment}>
-                <FloatingField id="environment-name" label="Enter your environment name"><input id="environment-name" autoFocus placeholder="" required minLength={2} maxLength={80} value={environmentName} onChange={(event) => setEnvironmentName(toUppercaseOnboardingText(event.target.value))} /></FloatingField>
-                <p className="onboarding-footnote"><strong>Sandbox</strong> is recommended for first testing. It contains test data and is separate from production.</p>
-                <ActionFeedback kind="error" message={error} />
-                <button className="onboarding-primary" type="submit" disabled={busy || !bootstrap?.project.id}>{busy ? "Creating environment…" : "Create sandbox environment"}<ArrowRight size={17} /></button>
-              </ValidatedForm>}
-            </div>
-          )}
-
-          {step === "api-key" && !bootstrap?.apiKey && (
-            <div className="onboarding-stage">
-              <span className="onboarding-stage-icon"><KeyRound size={24} /></span>
-              <span className="onboarding-step-label">STEP 4 · API KEY</span>
-              <h2 id="onboarding-title">Create your first API key</h2>
-              <p>Issue a scoped key for the selected sandbox. The full secret is shown only once.</p>
-              <ActionFeedback kind="error" message={error} />
-              <button className="onboarding-primary" type="button" disabled={busy || !bootstrap?.environment?.id} onClick={() => void createFirstApiKey()}>{busy ? "Creating scoped key…" : "Create sandbox API key"}<ArrowRight size={17} /></button>
-            </div>
-          )}
-
-          {step === "api-key" && bootstrap?.apiKey && (
-            <div className="onboarding-stage">
-              <span className="onboarding-stage-icon"><KeyRound size={24} /></span>
-              <span className="onboarding-step-label">SANDBOX PROVISIONED</span>
-              <h2 id="onboarding-title">Your sandbox key</h2>
-              <p><strong>{bootstrap.project.name}</strong> now has an active {bootstrap.environment?.name ?? "sandbox"} environment and a scoped starter key.</p>
-              <div className="onboarding-key-box">
-                <code>{bootstrap.apiKey.key}</code>
-                <button type="button" onClick={copyKey} aria-label="Copy sandbox API key">{copied ? <Check size={17} /> : <Copy size={17} />}</button>
-              </div>
-              <div className="onboarding-integration-box">
-                <div><span>Official SANDBOX Base URL</span><code>{bootstrap.apiKey.baseUrl}</code><button type="button" onClick={() => void copyBaseUrl()}>{copied ? "Copied" : "Copy Base URL"}</button></div>
-                <div><span>Authentication</span><code>Authorization: Bearer &lt;API_KEY&gt;</code></div>
-                <div><span>First endpoint</span><code>GET {bootstrap.firstEndpoint}</code></div>
-                <small>Keep the key in a trusted server-side secret manager. Never embed it in browser or mobile application code.</small>
-              </div>
-              <p className="onboarding-warning">This key is shown once. Keep it private; it expires {new Date(bootstrap.apiKey.expiresAt).toLocaleDateString()}.</p>
-              <ActionFeedback kind="error" message={error} />
-              <button className="onboarding-primary" type="button" onClick={() => setStep("first-request")}>Continue to first request <ArrowRight size={17} /></button>
-            </div>
-          )}
-
-          {step === "first-request" && (
-            <div className="onboarding-stage">
-              <span className="onboarding-stage-icon"><ArrowRight size={24} /></span>
-              <span className="onboarding-step-label">STEP 5 · FIRST API REQUEST</span>
-              <h2 id="onboarding-title">Make your first sandbox request</h2>
-              <p>We will request <code>GET {bootstrap?.firstEndpoint}</code> using your sandbox key. This request is made to the sandbox API, not production.</p>
-              {firstRequestResult && <pre className="onboarding-request-result"><code>{firstRequestResult}</code></pre>}
-              <ActionFeedback kind="error" message={error} />
-              <button className="onboarding-primary" type="button" disabled={busy || !bootstrap?.apiKey?.key} onClick={() => void sendFirstRequest()}>{busy ? "Sending request…" : "Send first request"}<ArrowRight size={17} /></button>
-            </div>
-          )}
-
-          {step === "api-explorer" && (
-            <div className="onboarding-stage">
-              <span className="onboarding-stage-icon"><CircleHelp size={24} /></span>
-              <span className="onboarding-step-label">STEP 6 · API EXPLORER</span>
-              <h2 id="onboarding-title">Explore the API</h2>
-              <p>Use the API Explorer to inspect endpoints and try requests with your current project and environment. Keep secret keys on your server and use sandbox credentials here.</p>
-              <button className="onboarding-primary" type="button" disabled={busy} onClick={() => void advanceWizard("webhook", "api-explorer")}>Continue to webhook setup <ArrowRight size={17} /></button>
-            </div>
-          )}
-
-          {step === "webhook" && (
-            <div className="onboarding-stage">
-              <span className="onboarding-stage-icon"><ArrowRight size={24} /></span>
-              <span className="onboarding-step-label">STEP 7 · WEBHOOKS</span>
-              <h2 id="onboarding-title">Set up event delivery</h2>
-              <p>Webhooks notify your server when resources change. Configure an HTTPS endpoint, verify signatures, and handle retries idempotently.</p>
-              <a className="onboarding-secondary" href="/webhooks">Open webhook settings</a>
-              <button className="onboarding-primary" type="button" disabled={busy} onClick={() => void advanceWizard("documentation", "webhook")}>Continue to documentation <ArrowRight size={17} /></button>
-            </div>
-          )}
-
-          {step === "documentation" && (
-            <div className="onboarding-stage">
-              <span className="onboarding-stage-icon"><CircleHelp size={24} /></span>
-              <span className="onboarding-step-label">STEP 8 · DOCUMENTATION</span>
-              <h2 id="onboarding-title">Keep the documentation close</h2>
-              <p>Review authentication, API references, webhook signatures, and sandbox-to-production guidance in the developer docs.</p>
-              <a className="onboarding-secondary" href="/docs">Browse documentation</a>
-              <button className="onboarding-primary" type="button" disabled={busy} onClick={() => void advanceWizard("production-readiness", "documentation")}>Continue to readiness checklist <ArrowRight size={17} /></button>
-            </div>
-          )}
-
-          {step === "production-readiness" && (
-            <div className="onboarding-stage">
-              <span className="onboarding-stage-icon is-success"><CheckCircle2 size={24} /></span>
-              <span className="onboarding-step-label">STEP 9 · PRODUCTION READINESS</span>
-              <h2 id="onboarding-title">Review before going live</h2>
-              <p>Production is a separate environment. Do not reuse sandbox keys or treat a successful sandbox request as production approval.</p>
-              <ul className="onboarding-checklist">
-                <li><Check size={15} /> Store credentials in a server-side secret manager</li>
-                <li><Check size={15} /> Verify webhook signatures and handle retries safely</li>
-                <li><Check size={15} /> Configure monitoring, error handling, and idempotency</li>
-                <li><Check size={15} /> Complete required account and compliance reviews</li>
-              </ul>
-              <ActionFeedback kind="error" message={error} />
-              <button className="onboarding-primary" type="button" disabled={busy || !bootstrap?.environment} onClick={() => void finishOnboarding()}>{busy ? "Completing setup…" : "Complete onboarding"}<ArrowRight size={17} /></button>
-            </div>
-          )}
-
           {step === "workspaceReady" && <div className="onboarding-stage">
             <span className="onboarding-stage-icon is-success"><CheckCircle2 size={24} /></span>
-            <span className="onboarding-step-label">ONBOARDING COMPLETE</span>
-            <h2 id="onboarding-title">Your developer workspace is ready.</h2>
-            <div className="onboarding-checklist">
-              <span><Check size={15} /> Organization: {organization?.name || onboardingStatus?.organizationName || "Organization"}</span>
-              <span><Check size={15} /> Project: {bootstrap?.project.name || onboardingStatus?.projectName}</span>
-              <span><Check size={15} /> Environment: {bootstrap?.environment?.name || onboardingStatus?.environmentName}</span>
-            </div>
-            {recommendations.length ? <div className="onboarding-recommendations">
-              <h3>Recommended next steps</h3>
-              <ul>{recommendations.map((recommendation) => <li key={recommendation}>{recommendation}</li>)}</ul>
-            </div> : null}
-            <ActionFeedback kind="error" message={error} />
-            <button className="onboarding-primary" onClick={() => {
-              setBusy(true);
-              setError("");
-              void onComplete().then((opened) => {
-                if (!opened) setError("Your workspace is not ready yet. Refresh this page and try again.");
-              }).finally(() => setBusy(false));
-            }} disabled={busy}>{busy ? "Opening dashboard…" : "Open developer dashboard"} <ArrowRight size={17} /></button>
+            <span className="onboarding-step-label">NEXT STEP</span>
+            <h2 id="onboarding-title">Open your developer workspace</h2>
+            <p>Go to API Keys to create a Test key when your workspace permissions allow it. The API handles Test setup automatically.</p>
+            <a className="onboarding-primary" href="/?page=api-keys">Open API Keys <ArrowRight size={17} /></a>
+
           </div>}
         </section>
       </div>

@@ -135,7 +135,7 @@ const priorityLabels: Record<TicketPriority, string> = {
   URGENT: "Urgent",
 };
 const categories: TicketCategory[] = [
-  "AUTHENTICATION", "API", "WEBHOOKS", "PROJECTS", "ENVIRONMENTS",
+  "AUTHENTICATION", "API", "WEBHOOKS",
   "API_KEYS", "INTEGRATIONS", "SECURITY", "BILLING", "ACCOUNT",
   "PERFORMANCE", "INCIDENT", "OTHER",
 ];
@@ -245,7 +245,6 @@ export function SupportPage() {
   const [priority, setPriority] = useState<TicketPriority>("NORMAL");
   const [subject, setSubject] = useState("");
   const [description, setDescription] = useState("");
-  const [environment, setEnvironment] = useState("");
   const [endpoint, setEndpoint] = useState("");
   const [httpStatus, setHttpStatus] = useState("");
   const [requestId, setRequestId] = useState("");
@@ -531,7 +530,6 @@ export function SupportPage() {
       subject: subject.trim(),
       description: description.trim(),
       priority,
-      environment: environment || null,
       endpoint: endpoint.trim() || null,
       httpStatus: httpStatus ? Number(httpStatus) : null,
       requestId: requestId.trim() || null,
@@ -552,7 +550,6 @@ export function SupportPage() {
       setTicketTotalPages(() => Math.ceil((ticketTotal + 1) / 20));
       setSubject("");
       setDescription("");
-      setEnvironment("");
       setEndpoint("");
       setHttpStatus("");
       setRequestId("");
@@ -811,7 +808,6 @@ export function SupportPage() {
             <label>Priority<select value={priority} onChange={(event) => setPriority(event.target.value as TicketPriority)}>{Object.entries(priorityLabels).filter(([value]) => value !== "URGENT").map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select><small>Urgent priority requires a support entitlement.</small></label>
             <label className="support-ticket-form-wide">Contact email<input type="email" value={user?.email ?? ""} readOnly disabled={!isAuthenticated} /></label>
             <label className="support-ticket-form-wide">Subject<input id="support-ticket-subject" required minLength={4} maxLength={180} value={subject} onChange={(event) => setSubject(event.target.value)} placeholder="Briefly summarize the issue" /></label>
-            {["WEBHOOKS", "API", "AUTHENTICATION"].includes(category) && <label className="support-ticket-form-wide">Environment<select value={environment} onChange={(event) => setEnvironment(event.target.value)}><option value="">Select an environment</option><option value="SANDBOX">Sandbox</option><option value="PRODUCTION">Production</option></select></label>}
             {(category === "API" || category === "WEBHOOKS") && <label className="support-ticket-form-wide">Endpoint (optional)<input value={endpoint} onChange={(event) => setEndpoint(event.target.value)} maxLength={200} pattern="/(?!/)[A-Za-z0-9_{}./-]{1,200}" placeholder="/v1/transactions" /></label>}
             {(category === "API" || category === "WEBHOOKS") && <label>HTTP status (optional)<input type="number" min={100} max={599} value={httpStatus} onChange={(event) => setHttpStatus(event.target.value)} placeholder="401" /></label>}
             {(category === "API" || category === "AUTHENTICATION") && <label>Request ID (optional)<input value={requestId} onChange={(event) => setRequestId(event.target.value)} maxLength={84} pattern="req_[A-Za-z0-9_-]{4,80}" placeholder="req_..." /></label>}

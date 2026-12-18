@@ -12,23 +12,15 @@ import { EndpointPage } from "../pages/apis/EndpointPage";
 import { AuditDetailsPage } from "../pages/audit/AuditDetailsPage";
 import { AuditLogsPage } from "../pages/audit/AuditLogsPage";
 import { ActivityPage } from "../pages/dashboard/ActivityPage";
-import { EnvironmentsPage } from "../pages/dashboard/EnvironmentsPage";
 import { OverviewPage } from "../pages/dashboard/OverviewPage";
-import { ProjectsPage } from "../pages/dashboard/ProjectsPage";
 import { SecurityPage } from "../pages/dashboard/SecurityPage";
 import { ApiKeysPage } from "../pages/credentials/ApiKeysPage";
 import { OAuthApplicationsPage } from "../pages/credentials/OAuthApplicationsPage";
 import { ServiceAccountsPage } from "../pages/credentials/ServiceAccountsPage";
-import { EnvironmentPage } from "../pages/environments/EnvironmentPage";
-import { EnvironmentSettingsPage } from "../pages/environments/EnvironmentSettingsPage";
 import { ApiExplorerPage } from "../pages/explorer/ApiExplorerPage";
 import { NotFoundPage } from "../pages/errors/NotFoundPage";
 import { ForbiddenPage } from "../pages/errors/ForbiddenPage";
 import { SupportPage } from "../pages/support/SupportPage";
-import { GoLivePage, goLiveSections, type GoLiveSectionId } from "../pages/golive/GoLivePage";
-import { ProjectActivityPage } from "../pages/projects/ProjectActivityPage";
-import { ProjectOverviewPage } from "../pages/projects/ProjectOverviewPage";
-import { ProjectSettingsPage } from "../pages/projects/ProjectSettingsPage";
 import { SandboxActivityPage } from "../pages/sandbox/SandboxActivityPage";
 import { SandboxPage } from "../pages/sandbox/SandboxPage";
 import { SandboxSettingsPage } from "../pages/sandbox/SandboxSettingsPage";
@@ -49,22 +41,17 @@ import { useAuth } from "../context/AuthContext";
 import { apiData } from "../lib/api";
 import { confirmLeavingUnsavedForm, installUnsavedChangesWarning } from "../lib/unsavedChanges";
 import { featureForPage, isFeatureEnabled, type PlatformRuntimeStatus } from "../lib/runtimeFeatures";
-import { pageIds, type PageId } from "./routes";
+import { isRetiredWorkspaceRoute, pageIds, type PageId } from "./routes";
 
-function pageFromLocation(): { page: PageId; logId: string | null; goLiveSection?: GoLiveSectionId; apiKeyId?: string } {
+function pageFromLocation(): { page: PageId; logId: string | null; apiKeyId?: string } {
   const pathname = window.location.pathname;
   const queryParams = new URLSearchParams(window.location.search);
   const apiKeyId = queryParams.get("apiKeyId") ?? undefined;
-  const goLiveMatch = pathname.match(/^\/go-live(?:\/([^/]+))?\/?$/);
-  if (goLiveMatch) {
-    const section = goLiveSections.find(([id]) => id === goLiveMatch[1])?.[0] ?? "readiness";
-    return { page: "go-live", logId: null, goLiveSection: section };
-  }
-  const pageParam = new URLSearchParams(window.location.search).get("page");
+  const pageParam = queryParams.get("page");
+  if (isRetiredWorkspaceRoute(pathname, pageParam) || /^\/api-keys\/?$/.test(pathname)) return { page: "api-keys", logId: null };
+  if (/^\/go-live(?:\/|$)/.test(pathname)) return { page: "go-live", logId: null };
   if (pageParam && pageIds.includes(pageParam as (typeof pageIds)[number])) {
-    return pageParam === "go-live"
-      ? { page: "go-live", logId: null, goLiveSection: "readiness" }
-      : { page: pageParam as PageId, logId: null, ...(apiKeyId ? { apiKeyId } : {}) };
+    return { page: pageParam as PageId, logId: null, ...(apiKeyId ? { apiKeyId } : {}) };
   }
   if (pathname === "/support" || pathname.startsWith("/support/")) {
     return { page: "support-hub", logId: null };
@@ -103,7 +90,7 @@ export default function App() {
   );
   const restoringHistory = useRef(false);
   const lastKnownUrl = useRef(window.location.href);
-  const { page: activePage, logId, apiKeyId, goLiveSection = "readiness" } = location;
+  const { page: activePage, logId, apiKeyId } = location;
 
   useEffect(() => {
     document.documentElement.dataset.theme = "light";
@@ -147,6 +134,7 @@ export default function App() {
 
   useEffect(() => {
     const pathname = window.location.pathname.replace(/\/+$/, "") || "/";
+    if (status === "checking") return;
     if (status !== "authenticated" && pathname === "/onboarding") {
       window.history.replaceState(window.history.state, "", "/login");
       lastKnownUrl.current = window.location.href;
@@ -161,7 +149,8 @@ export default function App() {
     // Return only to the fixed developer contact route, never an arbitrary URL.
     const returnToContact = pathname === "/login"
       && new URLSearchParams(window.location.search).get("return") === "contact";
-    const nextPath = !exemptPath && authPath ? (returnToContact ? "/contact" : "/") : null;
+    const nextPath = !exemptPath && authPath
+      ? (returnToContact ? "/contact" : pathname === "/onboarding" ? "/?page=api-keys" : "/") : null;
     if (nextPath && pathname !== nextPath) {
       window.history.replaceState(window.history.state, "", nextPath);
       lastKnownUrl.current = window.location.href;
@@ -213,18 +202,15 @@ export default function App() {
   }, [apiKeyId]);
 
   useEffect(() => {
-    if (activePage === "go-live") {
-      const canonicalPath = `/go-live/${goLiveSection}`;
-      if (`${window.location.pathname}${window.location.search}` !== canonicalPath) {
-        window.history.replaceState(
-          { ...window.history.state, pesaguardHistoryIndex: historyPosition.current },
-          "",
-          canonicalPath,
-        );
-        lastKnownUrl.current = window.location.href;
-      }
+    if (status !== "authenticated") return;
+    const retiredRoute = isRetiredWorkspaceRoute(window.location.pathname, new URLSearchParams(window.location.search).get("page"));
+    const canonicalPath = retiredRoute ? "/?page=api-keys" : activePage === "go-live" ? "/go-live" : null;
+    if (canonicalPath && `${window.location.pathname}${window.location.search}` !== canonicalPath) {
+      window.history.replaceState({ ...window.history.state, pesaguardHistoryIndex: historyPosition.current }, "", canonicalPath);
+      lastKnownUrl.current = window.location.href;
+      if (retiredRoute) setLocation({ page: "api-keys", logId: null });
     }
-  }, [activePage, goLiveSection]);
+  }, [activePage, status, location]);
 
   function pushHistoryUrl(nextUrl: string) {
     if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
@@ -237,27 +223,20 @@ export default function App() {
 
   function navigate(page: PageId, keyId?: string) {
     if (!confirmLeavingUnsavedForm()) return;
+    if (isRetiredWorkspaceRoute("/", page)) page = "api-keys";
     const params = new URLSearchParams();
     if (page !== "overview" && page !== "support-hub" && page !== "go-live") {
       params.set("page", page);
     }
     if (keyId && (page === "usage" || page === "logs")) params.set("apiKeyId", keyId);
     const nextUrl = page === "overview" ? "/" : page === "support-hub" ? "/support"
-      : page === "go-live" ? "/go-live/readiness" : `/?${params.toString()}`;
+      : page === "go-live" ? "/go-live" : `/?${params.toString()}`;
     pushHistoryUrl(nextUrl);
     setLocation({
       page,
       logId: null,
       ...(keyId && (page === "usage" || page === "logs") ? { apiKeyId: keyId } : {}),
-      ...(page === "go-live" ? { goLiveSection: "readiness" as const } : {}),
     });
-  }
-
-  function navigateGoLiveSection(section: GoLiveSectionId) {
-    if (!confirmLeavingUnsavedForm()) return;
-    const nextUrl = `/go-live/${section}`;
-    pushHistoryUrl(nextUrl);
-    setLocation({ page: "go-live", logId: null, goLiveSection: section });
   }
 
   function openLog(logId: string) {
@@ -286,13 +265,6 @@ export default function App() {
 
   const renderPage = () => {
     const requiredPermission: Partial<Record<PageId, string>> = {
-      projects: "project:read",
-      "project-overview": "project:read",
-      "project-settings": "project:update",
-      "project-activity": "audit:read",
-      environments: "environment:read",
-      "environment-detail": "environment:read",
-      "environment-settings": "environment:update",
       "api-keys": "credential:read",
       "oauth-applications": "oauth_application:read",
       "service-accounts": "credential:read",
@@ -325,19 +297,13 @@ export default function App() {
       case "overview":
         return <OverviewPage onNavigate={navigate} />;
       case "projects":
-        return <ProjectsPage onNavigate={navigate} />;
       case "project-overview":
-        return <ProjectOverviewPage onNavigate={navigate} />;
       case "project-settings":
-        return <ProjectSettingsPage />;
       case "project-activity":
-        return <ProjectActivityPage />;
       case "environments":
-        return <EnvironmentsPage onNavigate={navigate} />;
       case "environment-detail":
-        return <EnvironmentPage />;
       case "environment-settings":
-        return <EnvironmentSettingsPage />;
+        return <OverviewPage onNavigate={navigate} />;
       case "api-explorer":
         return <ApiExplorerPage />;
       case "api-lifecycle":
@@ -351,7 +317,7 @@ export default function App() {
       case "api-endpoint":
         return <EndpointPage />;
       case "api-keys":
-        return <ApiKeysPage key={organization?.id} onNavigate={navigate} productionEnabled={runtimeStatus?.features?.productionAccess !== false} />;
+        return <ApiKeysPage key={organization?.id} onNavigate={navigate} />;
       case "oauth-applications":
         return <OAuthApplicationsPage />;
       case "service-accounts":
@@ -383,8 +349,14 @@ export default function App() {
       case "production-requirements":
       case "verification":
       case "go-live":
-        return <GoLivePage onNavigate={navigate} activeSection={goLiveSection}
-          onNavigateSection={navigateGoLiveSection} />;
+        return <section className="panel backend-capability-state">
+          <h1>Live access</h1>
+          <p>New keys from this portal are for Test. Already issued Live keys remain manageable in API Keys if your role allows it. For a new production integration, contact Developer Support.</p>
+          <div className="overview-header-actions">
+            <button className="button button--primary" type="button" onClick={() => navigate("api-keys")}>Open API Keys</button>
+            {isFeatureEnabled(runtimeStatus?.features ?? {}, "support") && <button className="button button--secondary" type="button" onClick={() => navigate("support-hub")}>Developer Support</button>}
+          </div>
+        </section>;
       case "audit-logs":
         return <AuditLogsPage />;
       case "audit-details":

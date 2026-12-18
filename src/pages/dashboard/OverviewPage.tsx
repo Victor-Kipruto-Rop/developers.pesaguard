@@ -1,4 +1,4 @@
-import { ArrowRight, FolderKanban, KeyRound, Rocket, Terminal, Workflow } from "lucide-react";
+import { ArrowRight, KeyRound, Terminal, Workflow } from "lucide-react";
 import type { PageId } from "../../app/routes";
 import { DashboardMonitor } from "../../components/developer/DashboardMonitor";
 import { useDeveloperWorkspace } from "../../components/layout/AppShell";
@@ -11,33 +11,19 @@ interface OverviewPageProps {
 
 export function OverviewPage({ onNavigate }: OverviewPageProps) {
   const { organization, isAuthenticated, hasPermission, permissionsLoaded } = useAuth();
-  const { project, environment, loading, error, featureEnabled } = useDeveloperWorkspace();
-  const canOpenKeys = permissionsLoaded && (hasPermission("credential:read") || hasPermission("credential:create") || (featureEnabled("go-live") && (hasPermission("production_access:request") || hasPermission("production_access:review"))));
-  const canCreateProject = permissionsLoaded && hasPermission("project:create");
-  const canBrowseProjects = permissionsLoaded && hasPermission("project:read");
-  const canGoLive = permissionsLoaded && hasPermission("production:view") && featureEnabled("go-live");
-
-  function createProject() {
-    window.sessionStorage.setItem("pesaguard.command.intent", "create-project");
-    onNavigate("projects");
-  }
-
+  const { policy, testContext, loading, error, featureEnabled } = useDeveloperWorkspace();
+  const canOpenKeys = permissionsLoaded && (hasPermission("credential:read") || hasPermission("credential:create"));
+  const keyAction = canOpenKeys ? { label: "Open API Keys", run: () => onNavigate("api-keys") } : undefined;
   const nextStep = !permissionsLoaded || loading
-    ? { title: "Checking your workspace", body: "Loading your project and environment.", icon: Workflow }
+    ? { title: "Checking your workspace", body: "Checking Test access with the API.", icon: Workflow }
     : error
-      ? { title: "Project context unavailable", body: "The workspace could not load your available contexts. Refresh this page or open Projects to try again.", icon: Workflow,
-          action: canBrowseProjects ? { label: "Open projects", run: () => onNavigate("projects") } : undefined }
-      : !project
-        ? { title: canCreateProject ? "Create a project to get started" : "No project available", body: canCreateProject ? "Keep your integration and API keys together in one project." : "Ask your workspace administrator to give you access to a project.", icon: FolderKanban,
-            action: canCreateProject && canBrowseProjects ? { label: "Create project", run: createProject } : undefined }
-        : !environment
-          ? { title: "Choose an active environment", body: "Use the environment selector above to keep test and production activity separate.", icon: Workflow,
-              action: hasPermission("environment:read") ? { label: "View environments", run: () => onNavigate("environments") } : undefined }
-          : environment.type === "PRODUCTION"
-            ? { title: "Check production access", body: "Use API Keys to see whether this environment can issue credentials. Go Live verifies readiness before enabling live traffic.", icon: Rocket,
-                action: canOpenKeys ? { label: "Open production API keys", run: () => onNavigate("api-keys") } : canGoLive ? { label: "Open Go Live", run: () => onNavigate("go-live") } : undefined }
-            : { title: "Test your integration", body: "Use the selected environment to create or manage a test key and try a request before going live.", icon: Terminal,
-                action: canOpenKeys ? { label: "Open API keys", run: () => onNavigate("api-keys") } : { label: "Open API Explorer", run: () => onNavigate("api-explorer") } };
+      ? { title: "Test setup is unavailable", body: "The API did not confirm Test access. Check API Keys for the current status.", icon: Workflow, action: keyAction }
+      : !testContext
+        ? { title: policy?.canIssue ? "Create your first API key" : "Check Test access", body: policy?.canIssue
+            ? "Create a Test key to start using the API. Your Test workspace is set up automatically."
+            : "If Test access is missing, ask your workspace administrator to check your permissions.", icon: KeyRound, action: keyAction }
+        : { title: "Test your integration", body: "Use an existing Test key with API Explorer. Test activity stays separate from live traffic.", icon: Terminal,
+            action: { label: "Open API Explorer", run: () => onNavigate("api-explorer") } };
   const NextIcon = nextStep.icon;
 
   return (
@@ -46,7 +32,7 @@ export function OverviewPage({ onNavigate }: OverviewPageProps) {
         <div>
           <p className="workspace-overline">DEVELOPER WORKSPACE</p>
           <h1>{organization?.name || "Workspace overview"}</h1>
-          <p>{project?.name && environment?.name ? `${project.name} · ${environment.name}` : "Projects, integration activity, and next steps."}</p>
+          <p>Integration activity, API keys, and next steps.</p>
         </div>
         {isAuthenticated && canOpenKeys && (
           <button className="button button--secondary" type="button" onClick={() => onNavigate("api-keys")}><KeyRound size={15} aria-hidden="true" />API Keys</button>
@@ -67,8 +53,8 @@ export function OverviewPage({ onNavigate }: OverviewPageProps) {
               </button>
             )}
           </section>
-          <DashboardMonitor onNavigate={onNavigate} projectId={project?.id} environmentId={environment?.id}
-            environmentName={environment?.name} usageEnabled={featureEnabled("usage")} webhooksEnabled={featureEnabled("webhooks")} />
+          <DashboardMonitor onNavigate={onNavigate} projectId={testContext?.projectId} environmentId={testContext?.environmentId}
+            environmentName={testContext ? "Test" : undefined} usageEnabled={featureEnabled("usage")} webhooksEnabled={featureEnabled("webhooks")} />
         </>
       ) : <OverviewPreview onNavigate={onNavigate} />}
     </div>

@@ -234,7 +234,7 @@ export function PublicHomePage() {
             <span className="benefit-icon"><LockKeyhole size={21} /></span>
             <span className="benefit-number">03 / STAY IN CONTROL</span>
             <h3>Workspace-level tools</h3>
-            <p>Organize projects and environments from your developer workspace.</p>
+            <p>Create scoped Test keys and manage them from your developer workspace.</p>
             <a href={`${docs}/`}>See the developer docs <ArrowUpRight size={15} /></a>
           </article>
         </div>
@@ -265,12 +265,12 @@ export function PublicHomePage() {
         <div className="onboarding-copy">
           <span className="section-eyebrow">GET STARTED</span>
           <h2>From account setup<br />to your <em>first request.</em></h2>
-          <p>Create an account, confirm your email, and use your workspace to configure a sandbox project.</p>
+          <p>Create an account, confirm your email, and add a Test key. PesaGuard sets up the sandbox for you.</p>
           <a className="public-home-button button-primary" href="/register">Sign up to get started</a>
         </div>
         <ol className="onboarding-steps">
           <li><span className="onboarding-step-number">01</span><span><strong>Create your account</strong><small>Set up your developer profile and workspace.</small></span><Check size={17} /></li>
-          <li><span className="onboarding-step-number">02</span><span><strong>Prepare your sandbox</strong><small>Configure a project and test environment.</small></span><Zap size={17} /></li>
+          <li><span className="onboarding-step-number">02</span><span><strong>Create a Test key</strong><small>Name the key and choose only the permissions it needs.</small></span><Zap size={17} /></li>
           <li><span className="onboarding-step-number">03</span><span><strong>Make an API request</strong><small>Follow the API reference and sandbox guides.</small></span><ArrowUpRight size={17} /></li>
         </ol>
       </section>

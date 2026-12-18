@@ -1,16 +1,11 @@
 import { useToast } from "../../components/ui/ToastProvider";
 import { getUserMessage } from "../../lib/errors";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Clipboard, Eye, EyeOff, KeyRound, Play, ShieldCheck, Terminal, Timer } from "lucide-react";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { API_BASE_URL as PORTAL_API_BASE_URL, ApiError, NetworkRequestError, apiData } from "../../lib/api";
 import { copyTextToClipboard } from "../../lib/clipboard";
-import {
-  readActiveEnvironmentId,
-  readActiveProjectId,
-  setActiveEnvironment,
-  setActiveProject,
-} from "../../lib/activeEnvironment";
+import { useDeveloperWorkspace } from "../../components/layout/AppShell";
 
 type Endpoint = {
   id: string;
@@ -28,12 +23,9 @@ type ApiEnvironment = {
   status: string;
   baseUrl: string;
 };
-type ApiProject = { id: string; name: string };
-type ProjectList = { items: ApiProject[] };
 
 const sessionEndpoints: Endpoint[] = [
   { id: "organization", label: "Personal workspace", path: "/api/v1/organization", description: "Read the personal workspace associated with your signed-in session." },
-  { id: "projects", label: "Projects", path: "/api/v1/projects?page=0&size=20", description: "List projects available to your personal workspace." },
   { id: "members", label: "Organization members", path: "/api/v1/organization/members", description: "Read persisted member and invitation status records." },
   { id: "sessions", label: "Active sessions", path: "/api/v1/auth/sessions", description: "List sessions owned by your signed-in account." },
   { id: "audit", label: "Audit events", path: "/api/v1/audit-events?page=0&size=20", description: "Read the latest organization-scoped audit records." },
@@ -42,13 +34,13 @@ const sessionEndpoints: Endpoint[] = [
 ];
 
 const apiKeyEndpoints: Endpoint[] = [
-  { id: "usage", label: "Usage summary", path: "/api/v1/key-data/usage", description: "Usage totals for the key's bound project and environment.", scope: "usage:read" },
-  { id: "audit", label: "Project audit events", path: "/api/v1/key-data/audit-events?page=0&size=20", description: "A project-scoped page of persisted audit events.", scope: "audit:read" },
-  { id: "events", label: "Project events", path: "/api/v1/key-data/events?page=0&size=20", description: "Recent event records for the key's project.", scope: "events:read" },
+  { id: "usage", label: "Usage summary", path: "/api/v1/key-data/usage", description: "Usage totals scoped to this Test key.", scope: "usage:read" },
+  { id: "audit", label: "Test audit events", path: "/api/v1/key-data/audit-events?page=0&size=20", description: "A page of persisted Test audit events.", scope: "audit:read" },
+  { id: "events", label: "Test events", path: "/api/v1/key-data/events?page=0&size=20", description: "Recent event records available to this Test key.", scope: "events:read" },
   { id: "event-catalog", label: "Event catalog", path: "/api/v1/key-data/events/catalog", description: "Active and deprecated event definitions.", scope: "events:read" },
-  { id: "subscriptions", label: "Event subscriptions", path: "/api/v1/key-data/events/subscriptions", description: "Subscriptions for the key's project and environment.", scope: "events:read" },
-  { id: "deliveries", label: "Event deliveries", path: "/api/v1/key-data/events/deliveries", description: "Delivery attempts for the key's project and environment.", scope: "events:read" },
-  { id: "webhooks", label: "Webhook endpoints", path: "/api/v1/key-data/webhooks", description: "Webhook endpoints registered for the key's project.", scope: "webhooks:read" },
+  { id: "subscriptions", label: "Event subscriptions", path: "/api/v1/key-data/events/subscriptions", description: "Subscriptions available to this Test key.", scope: "events:read" },
+  { id: "deliveries", label: "Event deliveries", path: "/api/v1/key-data/events/deliveries", description: "Delivery attempts available to this Test key.", scope: "events:read" },
+  { id: "webhooks", label: "Webhook endpoints", path: "/api/v1/key-data/webhooks", description: "Webhook endpoints available to this Test key.", scope: "webhooks:read" },
 ];
 
 export function ApiExplorerPage() {
@@ -56,10 +48,10 @@ export function ApiExplorerPage() {
   const [authenticationMode, setAuthenticationMode] = useState<AuthenticationMode>("session");
   const [apiKey, setApiKey] = useState("");
   const [apiKeyVisible, setApiKeyVisible] = useState(false);
-  const [projects, setProjects] = useState<ApiProject[]>([]);
-  const [environments, setEnvironments] = useState<ApiEnvironment[]>([]);
-  const [projectId, setProjectId] = useState("");
-  const [environmentId, setEnvironmentId] = useState("");
+  const { testContext, loading: testContextLoading } = useDeveloperWorkspace();
+  const projectId = testContext?.projectId;
+  const environmentId = testContext?.environmentId;
+  const [testEnvironment, setTestEnvironment] = useState<ApiEnvironment>();
   const [environmentError, setEnvironmentError] = useState("");
   const [environmentLoading, setEnvironmentLoading] = useState(false);
   const [endpointId, setEndpointId] = useState(sessionEndpoints[0].id);
@@ -76,12 +68,9 @@ export function ApiExplorerPage() {
   const availableEndpoints = authenticationMode === "session" ? sessionEndpoints : apiKeyEndpoints;
   const endpoint = availableEndpoints.find((item) => item.id === endpointId) ?? availableEndpoints[0];
   const exampleToken = authenticationMode === "api-key" ? "$PESAGUARD_API_KEY" : "$PESAGUARD_ACCESS_TOKEN";
-  const projectEnvironments = useMemo(
-    () => environments.filter((environment) => environment.projectId === projectId),
-    [environments, projectId],
-  );
-  const selectedEnvironment = projectEnvironments.find((environment) => environment.id === environmentId);
-  const productionKeyBlocked = authenticationMode === "api-key" && selectedEnvironment?.type === "PRODUCTION";
+  const selectedEnvironment = testEnvironment?.id === environmentId && testEnvironment?.projectId === projectId
+    ? testEnvironment : undefined;
+  const testKeyEntered = apiKey.trim().startsWith("pgk_sbx_");
   const requestBaseUrl = authenticationMode === "api-key"
     ? selectedEnvironment?.baseUrl?.replace(/\/+$/, "") ?? ""
     : PORTAL_API_BASE_URL;
@@ -90,61 +79,27 @@ export function ApiExplorerPage() {
   --header "Authorization: Bearer ${exampleToken}"`;
 
   useEffect(() => {
-    if (authenticationMode !== "api-key") return;
-    let active = true;
-    setEnvironmentLoading(true);
+    setApiKey("");
+    setApiKeyVisible(false);
+    setTestEnvironment(undefined);
     setEnvironmentError("");
-    apiData<ProjectList>("/api/v1/projects?page=0&size=100")
-      .then(async (payload) => {
-        if (!Array.isArray(payload.items)) throw new Error("The projects API returned an invalid list.");
-        const nextEnvironments = (await Promise.all(payload.items.map((project) =>
-          apiData<ApiEnvironment[]>(`/api/v1/projects/${encodeURIComponent(project.id)}/environments`))))
-          .flat();
-        if (!active) return;
-        setProjects(payload.items);
-        setEnvironments(nextEnvironments);
-        const savedProjectId = readActiveProjectId();
-        const nextProjectId = payload.items.some((project) => project.id === savedProjectId)
-          ? savedProjectId
-          : payload.items.some((project) => project.id === projectId) ? projectId : payload.items[0]?.id ?? "";
-        setProjectId(nextProjectId);
-        const savedEnvironmentId = readActiveEnvironmentId(nextProjectId);
-        const nextEnvironment = nextEnvironments.find((environment) =>
-          environment.id === savedEnvironmentId && environment.projectId === nextProjectId)
-          ?? nextEnvironments.find((environment) => environment.projectId === nextProjectId
-            && environment.type === "SANDBOX" && environment.status === "ACTIVE")
-          ?? nextEnvironments.find((environment) => environment.projectId === nextProjectId
-            && environment.status === "ACTIVE");
-        setEnvironmentId(nextEnvironment?.id ?? "");
-        const nextProject = payload.items.find((project) => project.id === nextProjectId);
-        if (nextProject && nextEnvironment) setActiveEnvironment(nextProject, nextEnvironment);
-      })
-      .catch((cause: unknown) => {
-        if (active) setEnvironmentError(getUserMessage(cause, "Unable to load project environments."));
-      })
-      .finally(() => {
-        if (active) setEnvironmentLoading(false);
-      });
-    return () => { active = false; };
-  }, [authenticationMode]);
-
-  useEffect(() => {
-    function syncEnvironmentSelection() {
-      const nextProjectId = readActiveProjectId();
-      if (projects.some((project) => project.id === nextProjectId)) {
-        setProjectId(nextProjectId);
-        const nextEnvironmentId = readActiveEnvironmentId(nextProjectId);
-        if (environments.some((environment) =>
-          environment.id === nextEnvironmentId && environment.projectId === nextProjectId)) {
-          setEnvironmentId(nextEnvironmentId);
-          setApiKey("");
-          clearResult();
-        }
-      }
+    if (authenticationMode !== "api-key" || !projectId || !environmentId) {
+      setEnvironmentLoading(false);
+      return;
     }
-    window.addEventListener("pesaguard:active-context-changed", syncEnvironmentSelection);
-    return () => window.removeEventListener("pesaguard:active-context-changed", syncEnvironmentSelection);
-  }, [environments, projects]);
+    const controller = new AbortController();
+    setEnvironmentLoading(true);
+    void apiData<ApiEnvironment[]>(`/api/v1/projects/${encodeURIComponent(projectId)}/environments`, { signal: controller.signal })
+      .then((items) => {
+        const trustedTest = Array.isArray(items) ? items.find((item) => item.id === environmentId
+          && item.projectId === projectId && item.status === "ACTIVE" && item.type === "SANDBOX") : undefined;
+        if (!trustedTest?.baseUrl) throw new Error("Test API details unavailable");
+        if (!controller.signal.aborted) setTestEnvironment(trustedTest);
+      })
+      .catch(() => { if (!controller.signal.aborted) setEnvironmentError("The API did not confirm a Test base URL."); })
+      .finally(() => { if (!controller.signal.aborted) setEnvironmentLoading(false); });
+    return () => controller.abort();
+  }, [authenticationMode, projectId, environmentId]);
 
   useEffect(() => {
     let active = true;
@@ -184,37 +139,9 @@ export function ApiExplorerPage() {
     clearResult();
   }
 
-  function selectProject(nextProjectId: string) {
-    const project = projects.find((item) => item.id === nextProjectId);
-    if (!project) return;
-    setProjectId(project.id);
-    const nextProjectEnvironments = environments.filter((item) => item.projectId === project.id);
-    const environment = nextProjectEnvironments.find((item) =>
-      item.id === readActiveEnvironmentId(project.id))
-      ?? nextProjectEnvironments.find((item) => item.type === "SANDBOX" && item.status === "ACTIVE")
-      ?? nextProjectEnvironments.find((item) => item.status === "ACTIVE");
-    setEnvironmentId(environment?.id ?? "");
-    setApiKey("");
-    setApiKeyVisible(false);
-    clearResult();
-    setActiveProject(project);
-    if (environment) setActiveEnvironment(project, environment);
-  }
-
-  function selectEnvironment(nextEnvironmentId: string) {
-    const project = projects.find((item) => item.id === projectId);
-    const environment = projectEnvironments.find((item) => item.id === nextEnvironmentId);
-    if (!project || !environment) return;
-    setEnvironmentId(environment.id);
-    setApiKey("");
-    setApiKeyVisible(false);
-    clearResult();
-    setActiveEnvironment(project, environment);
-  }
-
   async function sendRequest() {
     if (!requestPolicy || (authenticationMode === "api-key"
-      && (!apiKey.trim() || !selectedEnvironment || !requestBaseUrl || productionKeyBlocked))) return;
+      && (!testKeyEntered || !selectedEnvironment || !requestBaseUrl))) return;
     setLoading(true);
     clearResult();
     const startedAt = performance.now();
@@ -299,38 +226,25 @@ export function ApiExplorerPage() {
                 <ShieldCheck size={15} /><span><strong>Portal session</strong><small>Use your current sign-in</small></span>
               </button>
               <button type="button" className={authenticationMode === "api-key" ? "is-active" : ""} aria-pressed={authenticationMode === "api-key"} onClick={() => selectAuthentication("api-key")}>
-                <KeyRound size={15} /><span><strong>API key</strong><small>Use a project-scoped key</small></span>
+                <KeyRound size={15} /><span><strong>API key</strong><small>Use a Test key</small></span>
               </button>
             </div>
           </fieldset>
 
           {authenticationMode === "api-key" && (
             <>
-              <div className="api-live-environment-fields">
-                <label className="api-live-label">Project
-                  <select className="field-control" value={projectId} onChange={(event) => selectProject(event.target.value)} disabled={environmentLoading || projects.length === 0}>
-                    <option value="">Select project</option>
-                    {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
-                  </select>
-                </label>
-                <label className="api-live-label">Environment
-                  <select className="field-control" value={environmentId} onChange={(event) => selectEnvironment(event.target.value)} disabled={environmentLoading || projectEnvironments.length === 0}>
-                    <option value="">Select environment</option>
-                    {projectEnvironments.map((environment) => <option key={environment.id} value={environment.id} disabled={environment.status !== "ACTIVE"}>{environment.name} · {environment.type} · {environment.status}</option>)}
-                  </select>
-                </label>
-              </div>
-              {environmentError && <p className="workflow-error" role="alert">Unable to load environments: {environmentError}</p>}
+              {testContextLoading || environmentLoading
+                ? <p className="field-help" role="status">Checking your managed Test connection…</p>
+                : !testContext ? <p className="field-help" role="status">Open API Keys to create a Test key before using it here.</p>
+                : environmentError && <p className="workflow-error" role="alert">{environmentError}</p>}
               {selectedEnvironment && <div className="api-live-environment-url">
-                <span>{selectedEnvironment.type} Base URL</span><code>{selectedEnvironment.baseUrl}</code>
-                <small>API-key requests go directly to this environment host so the key is validated against its bound environment.</small>
+                <span>Test API URL</span><code>{selectedEnvironment.baseUrl}</code>
+                <small>API-key requests go directly to this environment host so the API validates the key against Test.</small>
               </div>}
-              {productionKeyBlocked
-                ? <div className="api-live-production-key-notice" role="status"><ShieldCheck size={16} /><span><strong>Production keys stay server-side.</strong> Do not paste production credentials into a browser. Use the generated integration snippet with this production Base URL.</span></div>
-                : <div className="api-live-label">
+              <div className="api-live-label">
                   <label htmlFor="api-live-api-key">API key</label>
                   <span className="api-live-secret-field">
-                    <input id="api-live-api-key" className="field-control" type={apiKeyVisible ? "text" : "password"} autoComplete="off" spellCheck={false} aria-describedby="api-live-api-key-help" value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder="Paste a sandbox API key" disabled={!selectedEnvironment || selectedEnvironment.type === "PRODUCTION"} />
+                    <input id="api-live-api-key" className="field-control" type={apiKeyVisible ? "text" : "password"} autoComplete="off" spellCheck={false} aria-describedby="api-live-api-key-help" value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder="Paste a Test API key" disabled={!selectedEnvironment} />
                     <button
                       className="api-live-secret-toggle"
                       type="button"
@@ -342,8 +256,8 @@ export function ApiExplorerPage() {
                       {apiKeyVisible ? <EyeOff size={16} /> : <Eye size={16} />}
                     </button>
                   </span>
-                  <span id="api-live-api-key-help" className="api-live-description">Sandbox key is used for this request only, is not stored, and is cleared after completion.</span>
-                </div>}
+                  <span id="api-live-api-key-help" className="api-live-description">Use a Test key only. Live keys should stay on your server. The pasted Test key is cleared after the request.</span>
+                </div>
             </>
           )}
 
@@ -360,7 +274,7 @@ export function ApiExplorerPage() {
               <span className="api-live-method">GET</span>
               <code>{endpoint.path}</code>
             </div>
-            <span className="api-live-host">{requestBaseUrl || "Select an environment to see the API host"}</span>
+            <span className="api-live-host">{requestBaseUrl || "Test API host not confirmed"}</span>
             {endpoint.scope && <span className="api-live-scope">Required API-key scope <code>{endpoint.scope}</code></span>}
           </div>
 
@@ -385,7 +299,7 @@ export function ApiExplorerPage() {
           </details>
 
           <div className="api-live-actions">
-            <button className="button button--primary" type="button" disabled={loading || !requestPolicy || (authenticationMode === "api-key" && (!apiKey.trim() || !selectedEnvironment || !requestBaseUrl || productionKeyBlocked))} onClick={() => void sendRequest()}>
+            <button className="button button--primary" type="button" disabled={loading || !requestPolicy || (authenticationMode === "api-key" && (!testKeyEntered || !selectedEnvironment || !requestBaseUrl))} onClick={() => void sendRequest()}>
               <Play size={14} />{loading ? "Waiting for the server…" : "Send request"}
             </button>
           </div>

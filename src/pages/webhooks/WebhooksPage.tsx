@@ -26,17 +26,8 @@ import { PageHeader } from "../../components/ui/PageHeader";
 import { useAuth } from "../../context/AuthContext";
 import { apiBlob, apiData } from "../../lib/api";
 import { copyTextToClipboard } from "../../lib/clipboard";
-import {
-  readActiveEnvironmentContext,
-  readActiveEnvironmentId,
-  readActiveProjectId,
-  setActiveEnvironment,
-  setActiveProject,
-} from "../../lib/activeEnvironment";
+import { useDeveloperWorkspace } from "../../components/layout/AppShell";
 
-type Project = { id: string; name: string };
-type Environment = { id: string; projectId: string; name: string; type: string; status: string; baseUrl?: string };
-type ProjectResponse = { items: Project[] };
 type Endpoint = {
   id: string;
   projectId: string;
@@ -103,10 +94,9 @@ export function WebhooksPage() {
   const canUpdate = hasPermission("webhook:update");
   const canDelete = hasPermission("webhook:delete");
 
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [projectId, setProjectId] = useState("");
-  const [environments, setEnvironments] = useState<Environment[]>([]);
-  const [environmentId, setEnvironmentId] = useState("");
+  const { testContext } = useDeveloperWorkspace();
+  const projectId = testContext?.projectId ?? "";
+  const environmentId = testContext?.environmentId ?? "";
   const [endpoints, setEndpoints] = useState<Endpoint[]>([]);
   const [selectedEndpointId, setSelectedEndpointId] = useState("");
   const [catalog, setCatalog] = useState<EventType[]>([]);
@@ -147,76 +137,6 @@ export function WebhooksPage() {
     const statusMatches = deliveryStatusFilter === "ALL" || delivery.status === deliveryStatusFilter;
     return endpointMatches && statusMatches;
   });
-
-  useEffect(() => {
-    if (!isAuthenticated || (!canRead && !canCreate)) {
-      setLoading(false);
-      return;
-    }
-    const controller = new AbortController();
-    setLoading(true);
-    setError("");
-    void apiData<ProjectResponse>("/api/v1/projects?page=0&size=100", { signal: controller.signal })
-      .then((result) => {
-        if (!Array.isArray(result.items)) throw new Error("The projects API returned an invalid response.");
-        setProjects(result.items);
-        const selected = result.items.find((project) => project.id === readActiveProjectId())
-          ?? result.items[0];
-        setProjectId((current) =>
-          result.items.some((project) => project.id === current) ? current : selected?.id ?? "");
-        if (selected) setActiveProject(selected);
-      })
-      .catch((requestError: unknown) => {
-        if (!controller.signal.aborted) {
-          setError(getUserMessage(requestError, "Projects could not be loaded."));
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, [isAuthenticated, canRead, canCreate]);
-
-  useEffect(() => {
-    if (!isAuthenticated || !projectId) {
-      setEnvironments([]);
-      setEnvironmentId("");
-      return;
-    }
-    const project = projects.find((item) => item.id === projectId);
-    if (!project) return;
-    const controller = new AbortController();
-    void apiData<Environment[]>(
-      `/api/v1/projects/${encodeURIComponent(projectId)}/environments`,
-      { signal: controller.signal },
-    ).then((result) => {
-      if (!Array.isArray(result)) throw new Error("The environments API returned an invalid response.");
-      if (controller.signal.aborted) return;
-      setEnvironments(result);
-      const selected = result.find((environment) => environment.id === readActiveEnvironmentId(projectId))
-        ?? result.find((environment) => environment.type === "SANDBOX" && environment.status === "ACTIVE")
-        ?? result.find((environment) => environment.status === "ACTIVE");
-      setEnvironmentId(selected?.id ?? "");
-      if (selected) setActiveEnvironment(project, selected);
-    }).catch((requestError: unknown) => {
-      if (!controller.signal.aborted) {
-        setEnvironments([]);
-        setEnvironmentId("");
-        setError(getUserMessage(requestError, "Project environments could not be loaded."));
-      }
-    });
-    return () => controller.abort();
-  }, [isAuthenticated, projectId, projects]);
-
-  useEffect(() => {
-    function syncActiveEnvironment() {
-      const context = readActiveEnvironmentContext();
-      setProjectId(context.projectId);
-      setEnvironmentId(context.environmentId);
-    }
-    window.addEventListener("pesaguard:active-context-changed", syncActiveEnvironment);
-    return () => window.removeEventListener("pesaguard:active-context-changed", syncActiveEnvironment);
-  }, []);
 
   useEffect(() => {
     if (!isAuthenticated || !canRead || !projectId || !environmentId) {
@@ -543,7 +463,7 @@ export function WebhooksPage() {
       />
 
       {!isAuthenticated && <p className="workflow-error" role="alert">Sign in to manage webhook endpoints.</p>}
-      {deliveryExportTruncated && <p className="workflow-hint" role="status">The export reached the 5,000-row limit. Select a different project and export again to narrow the result set.</p>}
+      {deliveryExportTruncated && <p className="workflow-hint" role="status">The export reached the 5,000-row limit. Only the first 5,000 Test delivery records were exported.</p>}
       {isAuthenticated && !canRead && !canCreate && (
         <p className="workflow-error" role="alert">You do not have permission to manage webhook endpoints.</p>
       )}
@@ -551,47 +471,7 @@ export function WebhooksPage() {
       {isAuthenticated && (canRead || canCreate) && (
         <>
           <div className="webhooks-toolbar">
-            <label>
-              <span>Project</span>
-              <select
-                value={projectId}
-                onChange={(event) => {
-                  const project = projects.find((item) => item.id === event.target.value);
-                  if (!project) return;
-                  setProjectId(project.id);
-                  setEnvironmentId("");
-                  setDeliveryPage(0);
-                  setEditingEndpointId("");
-                  setActiveProject(project);
-                }}
-                disabled={loading || saving || projects.length === 0}
-              >
-                <option value="">Select a project</option>
-                {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
-              </select>
-            </label>
-            <label>
-              <span>Environment</span>
-              <select
-                value={environmentId}
-                onChange={(event) => {
-                  const project = projects.find((item) => item.id === projectId);
-                  const environment = environments.find((item) => item.id === event.target.value);
-                  if (!project || !environment) return;
-                  setEnvironmentId(environment.id);
-                  setDeliveryPage(0);
-                  setActiveEnvironment(project, environment);
-                }}
-                disabled={!projectId || saving || environments.length === 0}
-              >
-                <option value="">Select an environment</option>
-                {environments.map((environment) => (
-                  <option key={environment.id} value={environment.id}>
-                    {environment.name} ({environment.type})
-                  </option>
-                ))}
-              </select>
-            </label>
+            <p className="field-help">Endpoints and delivery history shown here belong to Test.</p>
             {canCreate && (
               <button
                 className="button button--primary"

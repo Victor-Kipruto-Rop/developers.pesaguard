@@ -1,3 +1,4 @@
+import { useDeveloperWorkspace } from "../../components/layout/AppShell";
 import { ActionFeedback } from "../../components/ui/ToastProvider";
 import { ValidatedForm } from "../../components/forms/ValidatedForm";
 import { getUserMessage } from "../../lib/errors";
@@ -10,6 +11,7 @@ type SandboxInstance = {
   id: string;
   name: string;
   status: string;
+  environmentId: string;
 };
 
 type SandboxLimits = {
@@ -46,6 +48,8 @@ function errorMessage(error: unknown) {
 }
 
 export function SandboxSettingsPage() {
+  const { testContext } = useDeveloperWorkspace();
+  const environmentId = testContext?.environmentId;
   const [sandboxes, setSandboxes] = useState<SandboxInstance[]>([]);
   const [selectedSandboxId, setSelectedSandboxId] = useState("");
   const [limitsRefresh, setLimitsRefresh] = useState(0);
@@ -61,8 +65,11 @@ export function SandboxSettingsPage() {
     setError("");
     setNotice("");
     try {
-      const result = await apiData<SandboxInstance[]>("/api/v1/sandboxes", { signal });
-      if (!Array.isArray(result)) throw new Error("The sandbox API returned an invalid list.");
+      if (!environmentId) return;
+      const payload = await apiData<SandboxInstance[]>("/api/v1/sandboxes", { signal });
+      if (!Array.isArray(payload)) throw new Error("The sandbox API returned an invalid list.");
+      if (signal?.aborted) return;
+      const result = payload.filter((sandbox) => sandbox.environmentId === environmentId);
       setSandboxes(result);
       setSelectedSandboxId((current) => result.some((sandbox) => sandbox.id === current)
         ? current
@@ -75,7 +82,7 @@ export function SandboxSettingsPage() {
     } finally {
       if (!signal?.aborted) setLoadingSandboxes(false);
     }
-  }, []);
+  }, [environmentId]);
 
   async function refresh() {
     await loadSandboxes();
