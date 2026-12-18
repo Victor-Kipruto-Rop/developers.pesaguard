@@ -110,7 +110,7 @@ function WebhookEventPicker({ events, catalog, selected, onChange, disabled, edi
           </div>
         </div>
         <small>Select all current event types or choose them individually. New types are not added automatically.</small>
-        {editing && <small>Unchecking a type pauses its delivery. Legacy event types are managed separately under Subscriptions.</small>}
+        {editing && <small>Unchecking a type pauses its delivery. Individually paused subscriptions stay paused when you reselect a type. Manage legacy events under Subscriptions.</small>}
         <div className="webhook-event-picker__options">
           {events.map((name) => {
             const details = catalog.find((type) => type.name === name);
