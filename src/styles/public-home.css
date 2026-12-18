@@ -1931,3 +1931,74 @@
   align-items: center;
   gap: 5px;
 }
+
+.hero-api-example {
+  min-width: 0;
+  background: rgba(18, 37, 28, .94);
+  backdrop-filter: blur(18px);
+}
+
+.hero-api-example .api-window-top {
+  flex-wrap: wrap;
+  gap: 9px;
+  padding: 6px clamp(9px, 2vw, 19px);
+}
+
+.hero-api-languages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px clamp(9px, 2vw, 19px);
+  border-bottom: 1px solid rgba(218, 243, 224, .12);
+}
+
+.hero-api-example button {
+  border: 1px solid transparent;
+  background: transparent;
+  color: #e1ece4;
+  font: inherit;
+  font-size: 11px;
+  border-radius: 5px;
+  padding: 5px 7px;
+  cursor: pointer;
+}
+
+.hero-api-example button[aria-pressed="true"],
+.hero-api-example button:hover {
+  background: rgba(111, 203, 137, .16);
+  border-color: rgba(176, 235, 190, .36);
+}
+
+.hero-api-toggle { margin-left: auto; }
+.hero-api-example button:focus-visible,
+.hero-api-code:focus-visible {
+  outline: 2px solid #a9e6b8;
+  outline-offset: -2px;
+}
+
+.hero-api-example .hero-api-code {
+  min-height: calc(16.4em + 44px);
+}
+
+.hero-api-code-content {
+  animation: hero-api-code-enter .24s ease both;
+}
+
+.hero-api-example .api-window-foot {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+@keyframes hero-api-code-enter {
+  from { opacity: .55; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-api-code-content { animation: none; }
+}
+
+.hero-api-example .api-window-foot {
+  min-height: 48px;
+  padding: 12px clamp(9px, 2vw, 19px);
+}

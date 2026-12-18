@@ -15,7 +15,7 @@ const documents: Record<DocumentKind, {
     eyebrow: "DEVELOPER PLATFORM · TERMS",
     title: "Terms",
     summary: "Terms for access to the PesaGuard developer workspace, APIs, credentials, and sandbox tools.",
-    contactEmail: "legal@pesaguard.co.ke",
+    contactEmail: "support@pesaguard.co.ke",
     sections: [
       {
         title: "1. Scope and acceptance",
@@ -59,7 +59,7 @@ const documents: Record<DocumentKind, {
       },
       {
         title: "11. Changes and contact",
-        body: "PesaGuard may update these terms as the Platform changes or as required by law. The current version will be published on this page, and material changes will be communicated through an appropriate developer-platform channel where required. For questions about these terms, email legal@pesaguard.co.ke. For account support, use the support channel linked from the developer platform.",
+        body: "PesaGuard may update these terms as the Platform changes or as required by law. The current version will be published on this page, and material changes will be communicated through an appropriate developer-platform channel where required. For questions about these terms, email support@pesaguard.co.ke. For account support, use the support channel linked from the developer platform.",
       },
     ],
   },
@@ -67,11 +67,11 @@ const documents: Record<DocumentKind, {
     eyebrow: "DEVELOPER PLATFORM · PRIVACY",
     title: "Privacy",
     summary: "How information is handled when you use the PesaGuard developer workspace, APIs, and related platform features.",
-    contactEmail: "privacy@pesaguard.co.ke",
+    contactEmail: "support@pesaguard.co.ke",
     sections: [
       {
         title: "1. Scope and controller",
-        body: "This notice describes information handled when you use the PesaGuard developer platform, including developer accounts, workspaces, projects, environments, APIs, and integrations (the “Platform”). Other PesaGuard websites or services may have separate privacy notices. The PesaGuard entity responsible for your information depends on the service and your location; contact privacy@pesaguard.co.ke for entity or privacy questions.",
+        body: "This notice describes information handled when you use the PesaGuard developer platform, including developer accounts, workspaces, projects, environments, APIs, and integrations (the “Platform”). Other PesaGuard websites or services may have separate privacy notices. The PesaGuard entity responsible for your information depends on the service and your location; contact support@pesaguard.co.ke for entity or privacy questions.",
       },
       {
         title: "2. Information you provide",
@@ -107,7 +107,7 @@ const documents: Record<DocumentKind, {
       },
       {
         title: "10. Your choices and rights",
-        body: "You can review or update certain profile and workspace information through available account controls. Depending on your location, you may have rights to request access, correction, deletion, restriction, portability, or to object to certain processing. Email privacy@pesaguard.co.ke to submit a privacy request. PesaGuard may need to verify your identity and may retain information where permitted or required by law.",
+        body: "You can review or update certain profile and workspace information through available account controls. Depending on your location, you may have rights to request access, correction, deletion, restriction, portability, or to object to certain processing. Email support@pesaguard.co.ke to submit a privacy request. PesaGuard may need to verify your identity and may retain information where permitted or required by law.",
       },
       {
         title: "11. Children and notice changes",

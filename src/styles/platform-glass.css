@@ -526,3 +526,14 @@
     box-shadow: none;
   }
 }
+
+/* Registration reads in order: name, email, phone, password, confirm. */
+#root .public-auth--register .public-auth-register-full-name {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 660px) {
+  #root .public-auth--register .public-auth-register-phone-group {
+    grid-column: auto;
+  }
+}

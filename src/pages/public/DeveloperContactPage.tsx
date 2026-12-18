@@ -4,7 +4,7 @@ import { DeveloperAuthTopbar } from "../../components/forms/DeveloperAuthTopbar"
 import { FloatingField } from "../../components/forms/FloatingField";
 import { invalidFormToast, useToast } from "../../components/ui/ToastProvider";
 import { useAuth } from "../../context/AuthContext";
-import { apiData, ApiError } from "../../lib/api";
+import { apiData, apiFetch, ApiError } from "../../lib/api";
 import "./developer-contact.css";
 
 const topics = [
@@ -20,9 +20,11 @@ type Topic = typeof topics[number][0];
 const MAX_SUBJECT = 180;
 const MAX_MESSAGE = 8000;
 
-function DeveloperContactForm() {
+function DeveloperContactForm({ guest }: { guest: boolean }) {
   const { organization } = useAuth();
   const { showToast } = useToast();
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
   const [topic, setTopic] = useState<Topic | "">("");
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
@@ -31,6 +33,10 @@ function DeveloperContactForm() {
   const [unconfirmed, setUnconfirmed] = useState(false);
   const [ticketId, setTicketId] = useState("");
   const pending = useRef(false);
+  const nameValid = name.trim().length >= 1 && name.trim().length <= 100;
+  const emailValid = email.trim().length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const nameInvalid = guest && attempted && !nameValid;
+  const emailInvalid = guest && attempted && !emailValid;
   const topicInvalid = attempted && !topic;
   const subjectInvalid = attempted && (!subject.trim() || subject.trim().length > MAX_SUBJECT);
   const messageInvalid = attempted && (!message.trim() || message.trim().length > MAX_MESSAGE);
@@ -39,7 +45,7 @@ function DeveloperContactForm() {
     event.preventDefault();
     if (pending.current || ticketId || unconfirmed) return;
     setAttempted(true);
-    if (!topic || !subject.trim() || subject.trim().length > MAX_SUBJECT ||
+    if ((guest && (!nameValid || !emailValid)) || !topic || !subject.trim() || subject.trim().length > MAX_SUBJECT ||
         !message.trim() || message.trim().length > MAX_MESSAGE) {
       showToast(invalidFormToast);
       return;
@@ -47,28 +53,40 @@ function DeveloperContactForm() {
     pending.current = true;
     setBusy(true);
     try {
-      // This is the existing developer support workflow, not a Core or public-site request.
-      const result = await apiData<{ id: string }>("/api/v1/support/tickets", {
-        method: "POST",
-        body: JSON.stringify({ category: topic, subject: subject.trim(), description: message.trim(), priority: "NORMAL" }),
-      });
-      if (!result || typeof result.id !== "string" || !result.id.trim()) {
-        throw new Error("Support ticket reference missing from response");
+      const reference = guest
+        ? (await apiFetch<{ reference: string }>("/api/v1/support/contact", {
+            method: "POST",
+            anonymous: true,
+            credentials: "omit",
+            body: JSON.stringify({ name: name.trim(), email: email.trim(), topic, subject: subject.trim(), message: message.trim() }),
+          }))?.reference
+        : (await apiData<{ id: string }>("/api/v1/support/tickets", {
+            method: "POST",
+            body: JSON.stringify({ category: topic, subject: subject.trim(), description: message.trim(), priority: "NORMAL" }),
+          }))?.id;
+      if (typeof reference !== "string" || !reference.trim()) {
+        throw new Error("Support request reference missing from response");
       }
-      setTicketId(result.id);
+      setTicketId(reference);
+      setName("");
+      setEmail("");
       setSubject("");
       setMessage("");
-      showToast({ kind: "success", title: "Support request submitted", message: "Reference: " + result.id });
+      showToast({ kind: "success", title: "Support request submitted", message: "Reference: " + reference });
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401) {
+      if (!guest && error instanceof ApiError && error.status === 401) {
         showToast({ kind: "warning", title: "Your session expired", message: "Sign in again before sending a support request." });
-      } else if (error instanceof ApiError && error.status === 403) {
+      } else if (!guest && error instanceof ApiError && error.status === 403) {
         showToast({ kind: "error", title: "This account cannot submit the request", message: "Check that you’re signed in to the right workspace." });
       } else if (error instanceof ApiError && error.status === 429) {
         showToast({ kind: "warning", title: "Too many requests", message: "Wait a moment before trying again." });
+      } else if (guest && error instanceof ApiError && (error.status === 400 || error.status === 422)) {
+        showToast({ kind: "warning", title: "Check your request", message: "Review your details and try again." });
+      } else if (guest && error instanceof ApiError && ([403, 404, 405].includes(error.status))) {
+        showToast({ kind: "error", title: "Contact form is unavailable", message: "Your message is still here. Please try again later." });
       } else {
         setUnconfirmed(true);
-        showToast({ kind: "error", title: "Could not confirm submission", message: "Check your support tickets before trying again." });
+        showToast({ kind: "error", title: "Could not confirm submission", message: guest ? "Keep your message and wait before retrying to avoid duplicates." : "Check your support tickets before trying again." });
       }
     } finally {
       pending.current = false;
@@ -79,13 +97,27 @@ function DeveloperContactForm() {
   if (ticketId) return (
     <div className="developer-contact-result">
       <p role="status">Request reference: <strong>{ticketId}</strong></p>
-      <a href={"/support/tickets?ticket=" + encodeURIComponent(ticketId)}>View your support ticket <ArrowRight size={16} aria-hidden="true" /></a>
+      {!guest && <a href={"/support/tickets?ticket=" + encodeURIComponent(ticketId)}>View your support ticket <ArrowRight size={16} aria-hidden="true" /></a>}
     </div>
   );
 
   return (
     <form className="public-auth-form developer-contact-form" onSubmit={(event) => void submit(event)} aria-busy={busy} noValidate>
-      {organization?.name && <p className="developer-contact-workspace">Sending as a member of <strong>{organization.name}</strong>.</p>}
+      {!guest && organization?.name && <p className="developer-contact-workspace">Sending as a member of <strong>{organization.name}</strong>.</p>}
+      {guest && <>
+        <FloatingField id="developer-contact-name" label="Full names" searchIcon={false}>
+          <input id="developer-contact-name" autoComplete="name" placeholder="e.g. Amina Otieno" required maxLength={100}
+            value={name} onChange={(event) => setName(event.target.value)} aria-invalid={nameInvalid || undefined}
+            aria-describedby={nameInvalid ? "developer-contact-name-error" : undefined} />
+        </FloatingField>
+        {nameInvalid && <p className="public-auth-field-error" id="developer-contact-name-error">Enter your full names.</p>}
+        <FloatingField id="developer-contact-email" label="Email address" searchIcon={false}>
+          <input id="developer-contact-email" type="email" autoComplete="email" placeholder="name@example.com" required maxLength={254}
+            value={email} onChange={(event) => setEmail(event.target.value)} aria-invalid={emailInvalid || undefined}
+            aria-describedby={emailInvalid ? "developer-contact-email-error" : undefined} />
+        </FloatingField>
+        {emailInvalid && <p className="public-auth-field-error" id="developer-contact-email-error">Enter a valid email address.</p>}
+      </>}
       <FloatingField id="developer-contact-topic" label="Topic" searchIcon={false}>
         <select id="developer-contact-topic" value={topic} onChange={(event) => setTopic(event.target.value as Topic | "")}
           required aria-invalid={topicInvalid || undefined} aria-describedby={topicInvalid ? "developer-contact-topic-error" : undefined}>
@@ -110,8 +142,8 @@ function DeveloperContactForm() {
       {messageInvalid && <p className="public-auth-field-error" id="developer-contact-message-error">Enter a message of up to 8,000 characters.</p>}
       <p className="developer-contact-hint" id="developer-contact-safety">Do not include passwords, API keys, verification codes, or customer payment data.</p>
       {unconfirmed ? <div className="developer-contact-result">
-        <p role="status">The service didn’t confirm whether it created a ticket. Your message is still here.</p>
-        <a href="/support/tickets" target="_blank" rel="noopener noreferrer">Check your support tickets (opens in a new tab)</a>
+        <p role="status">The service didn’t confirm whether your request was received. Your message is still here.</p>
+        {!guest && <a href="/support/tickets" target="_blank" rel="noopener noreferrer">Check your support tickets (opens in a new tab)</a>}
         <button className="public-auth-secondary" type="button" onClick={() => setUnconfirmed(false)}>Continue editing or retry</button>
       </div> : <button className="public-auth-submit" type="submit" disabled={busy}>
         {busy ? <><LoaderCircle className="public-auth-spinner" size={17} aria-hidden="true" /> Sending…</> : "Send support request"}
@@ -132,15 +164,11 @@ export function DeveloperContactPage({ canSubmit, temporarilyUnavailable }: { ca
             <h1 id="developer-contact-title">Contact PesaGuard</h1>
             <p>Get help with your developer account, sandbox, or integration.</p>
           </div>
-          {!isAuthenticated ? <div className="developer-contact-guest">
-            <p>Sign in to send a secure support request. We’ll save it under your developer account so you can track the reply.</p>
-            <a className="public-auth-submit" href="/login?return=contact">Sign in to contact support <ArrowRight size={16} aria-hidden="true" /></a>
-            <p><a href="/forgot-password">Reset your password</a> · <a href="/faqs">Browse developer FAQs</a></p>
-          </div> : canSubmit
-            ? <DeveloperContactForm key={(user?.id ?? "") + ":" + (organization?.id ?? "")} />
-            : <p role="status">{temporarilyUnavailable
-              ? "The developer support form is temporarily unavailable. Please check again shortly."
-              : "Select a developer workspace before submitting a support request."}</p>}
+          {temporarilyUnavailable
+            ? <p role="status">The developer support form is temporarily unavailable. Please check again shortly.</p>
+            : canSubmit && isAuthenticated && organization?.id
+              ? <DeveloperContactForm key={(user?.id ?? "") + ":" + organization.id} guest={false} />
+              : <DeveloperContactForm key="guest" guest />}
         </section>
       </div>
       <footer className="public-auth-bottom public-auth-bottom--login public-auth-bottom--flow">
