@@ -64,3 +64,11 @@ Open `/events/` to inspect independent Test and Live event fixtures. The seven-d
 Use the Events drawer to inspect sanitized payloads, deliveries, correlated events, and sample lifecycle timing. Replay and retry require confirmation and create only a local queued attempt and audit record. They never contact a webhook, execute a payment, or rerun reconciliation. Replay keeps the original event ID and payload. Retry stays attached to the original failed delivery. These sample changes survive in-app navigation and reset on reload. A production adapter still needs verified event contracts, server-side scope and access enforcement, redaction, retention, durable audit, signing, and delivery scheduling.
 
 Browser check: `TEST_ORIGIN=http://127.0.0.1:3001 node tests/events.browser.mjs` (same Playwright/Chromium overrides as the dashboard tests).
+
+### Usage
+
+Open `/usage/` to explore independent Test and Live analytics. The sample adapter has 119 days of hourly rollups. The seven-day Test view shows 24,856 API requests, 12,846 webhook attempts, 486.2 MB of request/response payload data, and 128 HTTP 429 responses. Request, endpoint, key, rate-limit and webhook breakdowns derive from the same rollups within the page. Current quotas and the forecast use a separate UTC monthly boundary; resource inventories do not reset monthly. Metrics and policies are illustrative, not production measurements. Request Logs and Events links open the related preview fixtures; their independent sample datasets are not the source of Usage totals.
+
+Alert rules are scoped in memory and reset on reload. Evaluate sample alerts to exercise threshold crossing and deduplication. No notifications are sent. CSV and JSON exports contain filtered aggregate metadata only. A production adapter must perform server-side authorization, aggregation, quota and rate policy lookup, export filtering, retention, and durable alert evaluation/audit; the browser does not access Redis, PostgreSQL, Prometheus, or production APIs.
+
+Run `node tests/usage-model.mjs` for model verification and `TEST_ORIGIN=http://127.0.0.1:3001 node tests/usage.browser.mjs` for the browser checks (use the same Playwright/Chromium overrides as the other dashboard tests).

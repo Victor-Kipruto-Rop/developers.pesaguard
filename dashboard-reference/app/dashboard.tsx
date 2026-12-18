@@ -1,5 +1,6 @@
 "use client";
 
+import { UsageView } from "./usage-view";
 import { EventsMonitor } from "./events-monitor";
 import { RequestLogs } from "./request-logs";
 import { DeveloperOverview } from "./overview";
@@ -18,7 +19,6 @@ import { Activity, ArrowUpRight, BarChart3, BookOpen, Box, Check, ChevronDown, C
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip as GraphTooltip } from "recharts";
 import { activeEntry, GROUPS, lockReason, NAV, type Context, type Environment, type IconName } from "../lib/navigation";
 import { CHANGELOG, mockApi, type Dashboard, type RequestRow } from "../lib/mock-api";
 const ICONS:Record<IconName,typeof House>={home:House,rocket:Rocket,key:KeyRound,webhook:Webhook,terminal:Terminal,box:Box,
@@ -26,7 +26,6 @@ const ICONS:Record<IconName,typeof House>={home:House,rocket:Rocket,key:KeyRound
 const FOOTER_TABS = ["cURL", "Node.js", "Python"] as const;
 const API_EXAMPLE="https://api.example.com";
 const STORAGE="developer-reference-environment";
-const fmt=new Intl.NumberFormat("en-KE");
 const statusTone=(status:number)=>status<400?"good":status===429?"warn":"bad";
 type Props={env:Environment;data:Dashboard};
 function Pill({children,tone="plain"}:{children:ReactNode;tone?:"plain"|"good"|"warn"|"bad"}) { return <span className={`pill ${tone}`}>{children}</span>; }
@@ -161,14 +160,6 @@ function Quickstart({env}:{env:Environment}) {
    </Tabs.Content></Tabs.Root>
  </section>;
 }
-function Metrics({data}:{data:Dashboard}) {return <div className="metrics">{[["Requests (24h)",fmt.format(data.requests),""],["Success rate",data.requests?`${data.success}%`:"—","num-success"],["p95 latency",data.requests?`${data.p95} ms`:"—",""],["Errors",fmt.format(data.errors),"num-warning"]].map(([label,value,tone])=><Card key={label}><span className="muted">{label}</span><strong className={tone}>{value}</strong></Card>)}</div>;}
-function UsageChart({data}:{data:Dashboard}) {return <Card title="API usage" extra={<span className="muted">Last 24 hours</span>} className="usage-chart">
- {data.series.length?<div className="chart" role="img" aria-label="API requests over the last 24 hours" aria-describedby="chart-summary">
- <p className="sr-only" id="chart-summary">Sample requests increased from {data.series[0].requests} to {data.series.at(-1)?.requests} per two-hour interval.</p>
- <ResponsiveContainer width="100%" height="100%" minWidth={0}><AreaChart data={data.series} margin={{top:13,right:0,bottom:0,left:0}}>
-  <CartesianGrid vertical={false} stroke="#E5E7EB"/><GraphTooltip labelFormatter={i=>data.series[Number(i)]?.hour??""}/>
-  <Area type="linear" dataKey="requests" stroke="#4F46E5" strokeWidth={2.5} fill="#EEF2FF" fillOpacity={1} isAnimationActive={false}/>
- </AreaChart></ResponsiveContainer></div>:<State kind="empty" message="No API requests in this environment yet."/>}</Card>;}
 function Health({data}:{data:Dashboard}) {return <Card title="API status"><ul className="health">{data.health.map(s=><li key={s.name}>{s.name}<Pill tone={s.state==="Operational"?"good":"warn"}>{s.state}</Pill></li>)}</ul></Card>;}
 function Recent({rows,onSelect}:{rows:RequestRow[];onSelect?:(row:RequestRow)=>void}) {return rows.length?<div className="table-scroll"><table><thead><tr>{["Method","Endpoint","Status","Latency","Time"].map(x=><th key={x} scope="col">{x}</th>)}</tr></thead>
  <tbody>{rows.map(r=><tr key={r.id}><td><code>{r.method}</code></td><td>{onSelect?<button type="button" className="text-link mono" onClick={()=>onSelect(r)}>{r.endpoint}</button>:<code>{r.endpoint}</code>}</td><td><Pill tone={statusTone(r.status)}>{r.status}</Pill></td><td>{r.latency} ms</td><td>{r.time}</td></tr>)}</tbody></table></div>:<State kind="empty" message="No requests to show."/>;}
@@ -214,6 +205,10 @@ function ScopedEvents({workspace,project,env,manage}:{workspace:string;project:s
  const scope=useMemo(()=>({workspace,project,env}),[workspace,project,env]);
  return <EventsMonitor key={JSON.stringify(scope)} scope={scope} manage={manage}/>;
 }
+function ScopedUsage({workspace,project,env,manage}:{workspace:string;project:string;env:Environment;manage:boolean}){
+ const scope=useMemo(()=>({workspace,project,env}),[workspace,project,env]);
+ return <UsageView key={JSON.stringify([scope,manage])} scope={scope} manage={manage}/>;
+}
 function Page(props:Props & {page:string;workspace:string;project:string;manage:boolean}) {
  const {page,env,data}=props;
  switch(page){
@@ -225,7 +220,7 @@ function Page(props:Props & {page:string;workspace:string;project:string;manage:
  case "logs":return <ScopedRequestLogs workspace={props.workspace} project={props.project} env={env}/>;
  case "events":return <ScopedEvents workspace={props.workspace} project={props.project} env={env} manage={props.manage}/>;
  case "errors":return <Logs data={data} kind={page}/>;
- case "usage":return <><Title title="Usage" subtitle="Sample request and latency trends."/><Metrics data={data}/><UsageChart data={data}/><Card title="Request breakdown"><Recent rows={data.samples}/></Card></>;
+ case "usage":return <ScopedUsage workspace={props.workspace} project={props.project} env={env} manage={props.manage}/>;
  case "status":return <><Title title="API status" subtitle="Simulated health, not live service status."/><Health data={data}/></>;
  case "changelog":return <><Title title="Changelog" subtitle="Sample product updates."/><News full/></>;
  case "team":case "billing":case "settings":return <Account {...props}/>;
