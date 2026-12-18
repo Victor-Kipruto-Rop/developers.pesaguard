@@ -14,7 +14,7 @@ import { AuditLogsPage } from "../pages/audit/AuditLogsPage";
 import { ActivityPage } from "../pages/dashboard/ActivityPage";
 import { OverviewPage } from "../pages/dashboard/OverviewPage";
 import { SecurityPage } from "../pages/dashboard/SecurityPage";
-import { ApiKeysPage } from "../pages/credentials/ApiKeysPage";
+import { AccountApiKeysPage } from "../pages/credentials/AccountApiKeysPage";
 import { OAuthApplicationsPage } from "../pages/credentials/OAuthApplicationsPage";
 import { ServiceAccountsPage } from "../pages/credentials/ServiceAccountsPage";
 import { ApiExplorerPage } from "../pages/explorer/ApiExplorerPage";
@@ -317,7 +317,7 @@ export default function App() {
       case "api-endpoint":
         return <EndpointPage />;
       case "api-keys":
-        return <ApiKeysPage key={organization?.id} onNavigate={navigate} />;
+        return <AccountApiKeysPage key={organization?.id} />;
       case "oauth-applications":
         return <OAuthApplicationsPage />;
       case "service-accounts":

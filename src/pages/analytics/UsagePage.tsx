@@ -108,9 +108,9 @@ export function UsagePage({ apiKeyId }: { apiKeyId?: string }) {
   const [range, setRange] = useState<DateRange>("30d");
   const [fromDate, setFromDate] = useState(inputDate(initialFrom));
   const [toDate, setToDate] = useState(today);
-  const { testContext } = useDeveloperWorkspace();
-  const projectId = testContext?.projectId ?? "";
-  const environmentId = testContext?.environmentId ?? "";
+  const { productionContext } = useDeveloperWorkspace();
+  const projectId = productionContext?.projectId ?? "";
+  const environmentId = productionContext?.environmentId ?? "";
   const [series, setSeries] = useState<UsageSeries | null>(null);
   const [endpoints, setEndpoints] = useState<string[]>([]);
   const [loading, setLoading] = useState(isAuthenticated);
@@ -249,7 +249,7 @@ export function UsagePage({ apiKeyId }: { apiKeyId?: string }) {
       <PageHeader
         eyebrow="MONITOR"
         title={apiKeyId ? "API key usage" : "Usage"}
-        description={apiKeyId ? `Monitor request volume, reliability, and response times for the selected API key only.` : "Monitor request volume, reliability, and response times for your managed Test workspace."}
+        description={apiKeyId ? `Monitor request volume, reliability, and response times for the selected API key only.` : "Monitor request volume, reliability, and response times for your production integration."}
         action={
           <div className="usage-header-actions">
             <button className="button button--secondary" type="button" onClick={() => setRetryKey((current) => current + 1)} disabled={loading}>
