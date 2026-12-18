@@ -1,3 +1,4 @@
+import { resources } from "./resources";
 import { ANCHOR, addSampleRecurrence, categories as domains, errors, initial, keys, logClock, methods, range, readFilters, readLogRecords, type Log, type Scope } from "./request-logs";
 
 export const levels=["Critical","High","Medium","Low"] as const;
@@ -236,15 +237,15 @@ export function logsHref(scope:Scope,f:Filters,log?:Log,group?:string){
  return "/logs/?"+p;
 }
 export const guidance:Record<number,{causes:string[];steps:string[];retry:string;link:string;label:string}>={
- 400:{causes:["Malformed JSON or an unsupported request content type.","Incorrect request parameters."],steps:["Compare the request method and body with the API reference.","Validate JSON and required query parameters before sending."],retry:"Correct the request before resubmitting.",link:"/reference/",label:"API reference"},
+ 400:{causes:["Malformed JSON or an unsupported request content type.","Incorrect request parameters."],steps:["Compare the request method and body with the API reference.","Validate JSON and required query parameters before sending."],retry:"Correct the request before resubmitting.",link:resources.apiReference,label:"API reference"},
  401:{causes:["Missing, expired, revoked, or wrong-environment API credential."],steps:["Check the Authorization header in your own integration without sharing the value.","Confirm the key is active and belongs to the selected environment."],retry:"Retry only after restoring authentication.",link:"/api-keys/",label:"API keys"},
  403:{causes:["The key lacks the required scope or workspace access."],steps:["Check resource ownership and required scopes.","Use a permitted key without expanding permissions unnecessarily."],retry:"Wait until authorization has been corrected.",link:"/api-keys/",label:"API keys"},
- 404:{causes:["Incorrect route, resource ID or environment."],steps:["Compare the route and method with the API reference.","Confirm the resource exists in this workspace and environment."],retry:"Do not retry an unchanged invalid identifier.",link:"/reference/",label:"API reference"},
+ 404:{causes:["Incorrect route, resource ID or environment."],steps:["Compare the route and method with the API reference.","Confirm the resource exists in this workspace and environment."],retry:"Do not retry an unchanged invalid identifier.",link:resources.apiReference,label:"API reference"},
  408:{causes:["The client deadline expired before an outcome was confirmed."],steps:["Check request duration and the client timeout.","Look up the original request or resource before repeating a write."],retry:"Use bounded retries only for safe operations.",link:"/logs/",label:"Request Logs"},
- 422:{causes:["One or more required fields or data types are invalid."],steps:["Review allowed values and field types in the API reference.","Validate the updated request in the playground with sample data."],retry:"Correct validation failures first.",link:"/reference/",label:"API reference"},
+ 422:{causes:["One or more required fields or data types are invalid."],steps:["Review allowed values and field types in the API reference.","Validate the updated request in the playground with sample data."],retry:"Correct validation failures first.",link:resources.apiReference,label:"API reference"},
  429:{causes:["A configured request window or quota was exceeded."],steps:["Inspect usage and identify bursts or redundant calls.","Honor Retry-After when provided; apply exponential backoff with jitter."],retry:"Ramp traffic back up gradually and avoid unbounded retry loops.",link:"/usage/",label:"Usage & rate limits"},
- 500:{causes:["The service could not complete the request."],steps:["Save the request ID and check API status.","Contact developer support if repeated failures persist."],retry:"Retry only when safe and the original outcome is known.",link:"/status/",label:"API status"},
- 503:{causes:["The service was temporarily unable to accept the request."],steps:["Check API status and honor Retry-After when provided.","Use bounded backoff to prevent repeated load during recovery."],retry:"Avoid uncontrolled retries.",link:"/status/",label:"API status"},
+ 500:{causes:["The service could not complete the request."],steps:["Save the request ID and check API status.","Contact developer support if repeated failures persist."],retry:"Retry only when safe and the original outcome is known.",link:resources.status,label:"API status"},
+ 503:{causes:["The service was temporarily unable to accept the request."],steps:["Check API status and honor Retry-After when provided.","Use bounded backoff to prevent repeated load during recovery."],retry:"Avoid uncontrolled retries.",link:resources.status,label:"API status"},
 };
 export type ExportSet="page"|"selected"|"all"|"occurrences"|"complete";
 export type ExportFormat="csv"|"json"|"jsonl";

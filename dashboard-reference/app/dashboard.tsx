@@ -1,5 +1,7 @@
 "use client";
 
+import { ResourceLink } from "./resource-link";
+
 import { ErrorsView } from "./errors-view";
 import { UsageView } from "./usage-view";
 import { EventsMonitor } from "./events-monitor";
@@ -21,7 +23,7 @@ import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { activeEntry, GROUPS, lockReason, NAV, type Context, type Environment, type IconName } from "../lib/navigation";
-import { CHANGELOG, mockApi, type Dashboard, type RequestRow } from "../lib/mock-api";
+import { mockApi, type Dashboard, type RequestRow } from "../lib/mock-api";
 const ICONS:Record<IconName,typeof House>={home:House,rocket:Rocket,key:KeyRound,webhook:Webhook,terminal:Terminal,box:Box,
   list:List,pulse:Activity,chart:BarChart3,error:CircleAlert,book:BookOpen,code:Code,spark:Sparkles,radio:Radio,users:Users,card:CreditCard,settings:Settings};
 const FOOTER_TABS = ["cURL", "Node.js", "Python"] as const;
@@ -46,6 +48,9 @@ function Modal({open,onChange,title,description,children,drawer=false}:{open:boo
 }
 function NavLink({entry,context,progress,onNavigate}:{entry:(typeof NAV)[number];context:Context;progress?:Dashboard;onNavigate:()=>void}) {
  const selected=activeEntry(usePathname())?.id===entry.id; const Icon=ICONS[entry.icon];
+ if(entry.resource)return <ResourceLink className="nav-item" resource={entry.resource} onClick={onNavigate}>
+  <Icon aria-hidden="true" size={18} strokeWidth={1.8}/><span>{entry.label}</span><ArrowUpRight size={13} className="resource-arrow" aria-hidden="true"/>
+ </ResourceLink>;
  const reason=lockReason(entry,context);
  const badge=entry.badge==="setup"&&progress&&context.environment==="test"?<Pill tone="warn">{progress.setup} of 4</Pill>:entry.badge==="errors"&&!!progress?.openErrors?<Pill tone="bad">{progress.openErrors}</Pill>:null;
  const label=<><Icon aria-hidden="true" size={18} strokeWidth={1.8}/><span>{entry.label}</span>{reason?<Pill>Locked</Pill>:badge}</>;
@@ -105,9 +110,9 @@ function Shell({page}:{page:string}) {
      <label className="search-bar"><Search size={16} aria-hidden="true"/><input ref={search} placeholder={page==="playground"?"Search docs, APIs, guides…":"Search docs, logs, keys…"} aria-label="Search docs, logs, keys" onChange={e=>{setQuery(e.target.value);setPalette(true);e.currentTarget.value="";}} onKeyDown={e=>{if(e.key==="Enter")setPalette(true);}}/><kbd>{page==="playground"?"Ctrl K":"/"}</kbd></label>
      <button type="button" className="search-mobile icon-button" aria-label="Search" onClick={()=>setPalette(true)}><Search size={20}/></button>
      <div className="top-actions"><Pill tone="warn">Sample data</Pill>{page==="playground" ?
-      <><Link className="icon-button pg-icon pg-top-help" href="/docs/" aria-label="Help" title="Help"><CircleHelp size={19}/></Link>
+      <><ResourceLink className="icon-button pg-icon pg-top-help" resource="support" aria-label="Help" title="Help"><CircleHelp size={19}/></ResourceLink>
         <NotificationBell/><button type="button" className="pg-profile" aria-label="Profile" onClick={()=>setProfile(true)}><span className="avatar">VK</span><ChevronDown size={14}/></button></>:
-      <><NotificationBell/><Link className="docs-link" href="/docs/">Docs <ArrowUpRight size={13}/></Link><button type="button" className="primary" onClick={()=>setGoLive(true)}>Go live</button></>}
+      <><NotificationBell/><ResourceLink className="docs-link" resource="documentation">Docs <ArrowUpRight size={13} aria-hidden="true"/></ResourceLink><button type="button" className="primary" onClick={()=>setGoLive(true)}>Go live</button></>}
      </div>
     </header>
     <main id="main" className="content">
@@ -120,7 +125,7 @@ function Shell({page}:{page:string}) {
  </div>
  <Modal open={palette} onChange={v=>{setPalette(v);if(!v)setQuery("");}} title="Search workspace" description="Jump to an available dashboard page.">
     <input className="search-modal-input" aria-label="Search pages" placeholder="Search docs, logs, keys…" value={query} onChange={e=>setQuery(e.target.value)} autoFocus/>
-    <div className="search-results">{results.length===0&&!keyResults.length&&!logResults.length&&<State kind="empty" message="No matching pages or records."/>}{results.map(e=><button type="button" key={e.id} disabled={!context.data||!!lockReason(e,context.data)} onClick={()=>pick(e.href)}>{e.label}<small>{e.section}</small></button>)}
+    <div className="search-results">{results.length===0&&!keyResults.length&&!logResults.length&&<State kind="empty" message="No matching pages or records."/>}{results.map(e=>e.resource?<ResourceLink className="search-resource" key={e.id} resource={e.resource} onClick={()=>{setPalette(false);setQuery("");}}>{e.label}<small>{e.section} <ArrowUpRight size={13} aria-hidden="true"/></small></ResourceLink>:<button type="button" key={e.id} disabled={!context.data||!!lockReason(e,context.data)} onClick={()=>pick(e.href)}>{e.label}<small>{e.section}</small></button>)}
     {keyResults.map(key=><button type="button" key={key.id} onClick={()=>pick("/api-keys/")}>{key.name}<small>Sample API key</small></button>)}
     {logResults.map(row=><button type="button" key={row.id} onClick={()=>pick("/logs/")}><code>{row.method} {row.endpoint}</code><small>Request {row.status}</small></button>)}</div>
  </Modal>
@@ -161,10 +166,8 @@ function Quickstart({env}:{env:Environment}) {
    </Tabs.Content></Tabs.Root>
  </section>;
 }
-function Health({data}:{data:Dashboard}) {return <Card title="API status"><ul className="health">{data.health.map(s=><li key={s.name}>{s.name}<Pill tone={s.state==="Operational"?"good":"warn"}>{s.state}</Pill></li>)}</ul></Card>;}
 function Recent({rows,onSelect}:{rows:RequestRow[];onSelect?:(row:RequestRow)=>void}) {return rows.length?<div className="table-scroll"><table><thead><tr>{["Method","Endpoint","Status","Latency","Time"].map(x=><th key={x} scope="col">{x}</th>)}</tr></thead>
  <tbody>{rows.map(r=><tr key={r.id}><td><code>{r.method}</code></td><td>{onSelect?<button type="button" className="text-link mono" onClick={()=>onSelect(r)}>{r.endpoint}</button>:<code>{r.endpoint}</code>}</td><td><Pill tone={statusTone(r.status)}>{r.status}</Pill></td><td>{r.latency} ms</td><td>{r.time}</td></tr>)}</tbody></table></div>:<State kind="empty" message="No requests to show."/>;}
-function News({full=false}:{full?:boolean}) {return <Card title={full?"Changelog":"What's new"}><ul className="news">{CHANGELOG.map(x=><li key={x.title}><p>{x.title}</p><span className="muted">{x.time}</span>{full&&<p className="muted">{x.body}</p>}</li>)}</ul>{!full&&<Link className="text-link" href="/changelog/">View changelog →</Link>}</Card>;}
 function useFormAction() {
  const client=useQueryClient();const notify=useNotification();const running=useRef(false);const [busy,setBusy]=useState(false);
  async function run(fn:()=>Promise<void>,message:string){
@@ -214,12 +217,8 @@ function Page(props:Props & {page:string;workspace:string;project:string;manage:
  case "events":return <ScopedEvents workspace={props.workspace} project={props.project} env={env} manage={props.manage}/>;
  case "errors":return <ScopedErrors workspace={props.workspace} project={props.project} env={env} manage={props.manage}/>;
  case "usage":return <ScopedUsage workspace={props.workspace} project={props.project} env={env} manage={props.manage}/>;
- case "status":return <><Title title="API status" subtitle="Simulated health, not live service status."/><Health data={data}/></>;
- case "changelog":return <><Title title="Changelog" subtitle="Sample product updates."/><News full/></>;
  case "team":case "billing":case "settings":return <Account {...props}/>;
  case "sdks":return <SdkPage env={props.env}/>;
- case "reference":case "docs":return <><Title title={NAV.find(x=>x.id===page)!.label} subtitle="These endpoints and SDK examples are for this frontend prototype only."/><div className="pair"><Card title={page==="reference"?"Sample endpoints":"Make a sample API request"}>
-  <ul className="rows"><li><code>POST /v1/items</code><span>Create a sample item</span></li><li><code>GET /v1/items/it_123</code><span>Retrieve a sample item</span></li><li><code>GET /v1/events</code><span>List sample events</span></li></ul><Link className="text-link" href="/playground/">Open API playground →</Link></Card><Quickstart env={env}/></div></>;
  default:return <State kind="empty" message="This page is not available." />;
  }
 }

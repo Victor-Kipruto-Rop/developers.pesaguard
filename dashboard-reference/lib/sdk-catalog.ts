@@ -9,11 +9,11 @@ export type Brand = keyof typeof brands;
 export type Sdk = {
   id:string; slug:string; name:string; logo:Brand; languages:Brand[]; manager?:Brand; managerName:string;
   classification:"Official SDK"|"Community"; packageName:string; version:string; description:string;
-  install:string; runtimes:string; docs:string; repository?:string; availability:"Illustrative";
+  install:string; runtimes:string; repository?:string; availability:"Illustrative";
   release:{version:string;notes:string};
 };
 
-const rows:Omit<Sdk,"availability"|"docs"|"release"|"slug">[]=[
+const rows:Omit<Sdk,"availability"|"release"|"slug">[]=[
   {id:"python",name:"Python",logo:"python",languages:["python"],managerName:"pip",classification:"Official SDK",packageName:"pesaguard",version:"v1.2.0",description:"Build payment and reconciliation integrations with Python.",install:"pip install pesaguard",runtimes:"Python 3.10+ (sample target)"},
   {id:"node",name:"Node.js / TypeScript",logo:"nodejs",languages:["nodejs","typescript"],manager:"npm",managerName:"npm",classification:"Official SDK",packageName:"@pesaguard/sdk",version:"v1.1.0",description:"Integrate PesaGuard into JavaScript and TypeScript applications.",install:"npm install @pesaguard/sdk",runtimes:"Node.js 22+ (sample target)"},
   {id:"php",name:"PHP",logo:"php",languages:["php"],manager:"composer",managerName:"Composer",classification:"Official SDK",packageName:"pesaguard/pesaguard-php",version:"v1.0.0",description:"Build financial integrations with PHP and Laravel.",install:"composer require pesaguard/pesaguard-php",runtimes:"PHP 8.2+ (sample target)"},
@@ -21,7 +21,7 @@ const rows:Omit<Sdk,"availability"|"docs"|"release"|"slug">[]=[
   {id:"go",name:"Go",logo:"go",languages:["go"],managerName:"Go modules",classification:"Community",packageName:"github.com/pesaguard/pesaguard-go",version:"v0.8.0",description:"Build lightweight integrations in Go.",install:"go get github.com/pesaguard/pesaguard-go",runtimes:"Go 1.22+ (sample target)"},
   {id:"dotnet",name:".NET / C#",logo:"dotnet",languages:["dotnet","csharp"],manager:"nuget",managerName:"NuGet",classification:"Community",packageName:"PesaGuard",version:"v0.7.0",description:"Connect .NET applications to PesaGuard.",install:"dotnet add package PesaGuard",runtimes:".NET 8+ (sample target)"},
 ];
-export const sdks:Sdk[]=rows.map(row=>({...row,slug:row.id,docs:"/docs/",availability:"Illustrative",
+export const sdks:Sdk[]=rows.map(row=>({...row,slug:row.id,availability:"Illustrative",
   release:{version:row.version,notes:"Illustrative release record for the preview. No public release has been verified."}}));
 
 export const languages=[

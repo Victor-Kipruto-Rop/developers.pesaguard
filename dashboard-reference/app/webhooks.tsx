@@ -1,5 +1,7 @@
 "use client";
 
+import { ResourceLink } from "./resource-link";
+
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -119,7 +121,7 @@ export function Webhooks({env}:{env:Environment}) {
     <div className="keys-heading hooks-heading">
       <div className="page-heading"><h1>Webhooks</h1><p>Manage event destinations and inspect deliveries.</p></div>
       <div className="inline">
-        <a className="secondary" href="/docs/"><BookOpen size={15} aria-hidden="true"/> Documentation</a>
+        <ResourceLink className="secondary" resource="webhooks"><BookOpen size={15} aria-hidden="true"/> Documentation</ResourceLink>
         <button ref={createButton} type="button" className="primary key-create" onClick={openFrom({kind:"create"})} disabled={!editable}><Plus size={15} aria-hidden="true"/> Create webhook</button>
       </div>
     </div>

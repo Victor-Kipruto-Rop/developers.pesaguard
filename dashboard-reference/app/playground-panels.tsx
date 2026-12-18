@@ -1,4 +1,7 @@
 "use client";
+
+import { PortalLink } from "./resource-link";
+import { resources } from "../lib/resources";
 import * as Tabs from "@radix-ui/react-tabs";
 import { Activity, BookOpen, Braces, Code, Copy, Download, ExternalLink, Play, Plus, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -156,7 +159,7 @@ export function EndpointDocumentation({draft,copy}:{draft:RequestDraft;copy:Copy
     </section>}
     <section className="panel pg-doc-links">
       <h2>Related documentation</h2>
-      {[["Transaction API reference","/reference/"],["Authentication guide","/docs/"],["SDKs and examples","/sdks/"]].map(([name,href])=><a key={name} href={href}><BookOpen size={15}/>{name}<ExternalLink size={13} aria-hidden="true"/></a>)}
+      {[["API reference",resources.apiReference],["Authentication guide",resources.authentication],["SDK documentation",resources.sdks]].map(([name,href])=><PortalLink key={name} href={href}><BookOpen size={15}/>{name}<ExternalLink size={13} aria-hidden="true"/></PortalLink>)}
     </section>
   </aside>;
 }

@@ -1,5 +1,8 @@
 "use client";
 
+import { PortalLink, ResourceLink } from "./resource-link";
+import { resources } from "../lib/resources";
+
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Tabs from "@radix-ui/react-tabs";
 import { useQuery } from "@tanstack/react-query";
@@ -21,12 +24,12 @@ const toolGroups=[
   {title:"API tools",description:"Inspect the API contract and try a sample request.",items:[
     {name:names.openapi,description:"Read the sample schema and endpoint definitions.",action:"View specification",tool:"openapi",brand:"openapi"},
     {name:names.postman,description:"Preview an importable sample collection.",action:"View collection",tool:"postman",brand:"postman"},
-    {name:"API reference",description:"Browse the routes available in the preview.",action:"View reference",href:"/reference/",icon:Braces},
+    {name:"API reference",description:"Read the official OpenAPI contract.",action:"View reference",href:resources.apiReference,icon:Braces},
   ]},
   {title:"Guides & examples",description:"Go from the first request to an integration.",items:[
-    {name:"Integration examples",description:"Walk through your first demo integration.",action:"View integration examples",href:"/getting-started/",icon:Code},
-    {name:"Webhook examples",description:"Explore event subscriptions and delivery logs.",action:"View webhook examples",href:"/webhooks/",icon:Webhook},
-    {name:"Changelog",description:"See what changed in the developer preview.",action:"View changelog",href:"/changelog/",icon:History},
+    {name:"Integration examples",description:"Follow the official quickstart.",action:"View integration examples",href:resources.quickstart,icon:Code},
+    {name:"Webhook examples",description:"Read the webhook delivery guide.",action:"View webhook examples",href:resources.webhooks,icon:Webhook},
+    {name:"Changelog",description:"Review documentation and API changes.",action:"View changelog",href:resources.changelog,icon:History},
   ]},
 ] as const;
 const toolFile:Record<Tool,string>={openapi:"openapi.preview.json",postman:"postman.preview.json"};
@@ -78,7 +81,7 @@ export function SdkPage({env}:{env:Environment}) {
     <header className="keys-heading sdk-heading">
       <div className="page-heading"><h1>SDKs &amp; libraries</h1><p>Explore client libraries and developer tools for integrating with PesaGuard.</p></div>
       <div className="inline sdk-header-actions">
-        <Link className="secondary" href="/docs/"><BookOpen size={15}/> View documentation</Link>
+        <ResourceLink className="secondary" resource="sdks"><BookOpen size={15}/> View documentation</ResourceLink>
         <a className="primary" href={integrationSource} target="_blank" rel="noopener noreferrer"><span className="sdk-github-tile"><SDKLogo brand="github" placement="tab" decorative/></span> GitHub repositories <ExternalLink size={14}/></a>
       </div>
     </header>
@@ -114,7 +117,7 @@ export function SdkPage({env}:{env:Environment}) {
         </div>
         <div className="sdk-card-footer">
           <button className="secondary" type="button" onClick={e=>open({kind:"sdk",sdk},e.currentTarget)} aria-label={`View ${sdk.name} details`}>View details</button>
-          <Link className="text-link" href={sdk.docs}>Docs</Link>
+          <ResourceLink className="text-link" resource="sdks">Docs</ResourceLink>
           {sdk.repository?<a className="text-link" href={sdk.repository}>GitHub</a>:<span className="muted sdk-availability" title="No public SDK repository has been verified">Repo unverified</span>}
         </div>
       </article>)}</div>}
@@ -158,7 +161,7 @@ export function SdkPage({env}:{env:Environment}) {
               </>;
               return <li key={row.name}>
                 {"tool" in row?<button className="sdk-tool-target" type="button" aria-label={row.action} onClick={e=>open({kind:"tool",tool:row.tool},e.currentTarget)}>{details}</button>:
-                <Link className="sdk-tool-target" href={row.href} aria-label={row.action}>{details}</Link>}
+                <PortalLink className="sdk-tool-target" href={row.href} aria-label={row.action}>{details}</PortalLink>}
               </li>;
             })}
           </ul>
@@ -198,7 +201,7 @@ export function SdkPage({env}:{env:Environment}) {
             <CodeBlock value={"raw = read_unmodified_request_body()\nverify_with_provider_signature_contract(raw, request_headers, signing_secret)\nreject_invalid_or_replayed_events()"} filename="illustrative pseudocode" copy={(value,message)=>void copy(value,message)}/>
             <p className="muted">Use the documented signature format for your actual integration. This example does not define that format.</p>
             <h3>Release history</h3><p><strong>{activeSdk.release.version}</strong> · {activeSdk.release.notes}</p>
-            <div className="inline"><Link className="secondary" href={activeSdk.docs}>Developer documentation</Link>
+            <div className="inline"><ResourceLink className="secondary" resource="sdks">Developer documentation</ResourceLink>
               {activeSdk.repository?<a className="text-link" href={activeSdk.repository}><SDKLogo brand="github" placement="tab" decorative/> Repository</a>:<span className="muted">SDK repository not verified.</span>}</div>
           </>}
           {tool&&<>

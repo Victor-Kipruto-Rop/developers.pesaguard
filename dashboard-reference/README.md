@@ -80,3 +80,9 @@ Open `/errors/` to inspect grouped failures. Errors and Request Logs share the s
 Lifecycle changes and notes are local to the preview and do not modify retained request records. Use Restore/Ignore only to change investigation tracking, not to imply the integration is fixed. Simulated recurrence records a new sample occurrence without sending an API request or repeating financial work. Error alert checks record sample threshold crossings and recoveries without sending notices. Reports contain scoped metadata and optional sanitized error messages; they never include credentials, request payloads or private notes.
 
 A production adapter needs server-authorized retention, redaction, grouping, durable audit, exports, alerts and correlation. The browser does not talk to Prometheus, Redis, Jaeger, or any production endpoint. Run `node tests/error-model.mjs` and `TEST_ORIGIN=http://127.0.0.1:3001 node tests/errors.browser.mjs` (same Playwright/Chromium overrides as other preview suites).
+
+### Documentation and Status links
+
+The Resources sidebar links to the existing public Documentation, OpenAPI reference, Changelog and Status websites. The preview does not generate local copies of these pages. Sandbox and Live intentionally use the same official destinations; no workspace data or credentials travel with the links. Contextual documentation links use the same allowlisted configuration in `lib/resources.ts`. Sample playground, webhook tooling, and downloadable example files remain local to the preview.
+
+Run `TEST_ORIGIN=http://127.0.0.1:3001 node tests/resources.browser.mjs` to check desktop and mobile links, keyboard activation, and new-tab behavior. The browser test intercepts the public destination request locally; verify external availability separately with an ordinary HTTP GET.

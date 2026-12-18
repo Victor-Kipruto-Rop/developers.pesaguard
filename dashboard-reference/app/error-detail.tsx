@@ -1,4 +1,7 @@
 "use client";
+
+import { PortalLink, ResourceLink } from "./resource-link";
+import { errorResource, resources } from "../lib/resources";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import * as Tabs from "@radix-ui/react-tabs";
@@ -24,7 +27,7 @@ export function IssueMenu({item,manage,open,act,more=false}:{item:Issue;manage:b
    {!more&&<Dropdown.Item className="key-action-item" onSelect={()=>{moved.current=true;open(trigger.current??undefined);}}>View issue details</Dropdown.Item>}
    {manage&&actionsFor(item.state).map(action=><Dropdown.Item key={action} className="key-action-item" onSelect={()=>{moved.current=true;act(action,trigger.current??undefined);}}>{operationLabel[action]}</Dropdown.Item>)}
    <Dropdown.Item className="key-action-item" onSelect={()=>void copy(item.id,"Issue ID copied.")}><Copy size={14}/> Copy issue ID</Dropdown.Item>
-   <Dropdown.Item className="key-action-item" asChild><Link href={guidance[item.http]?.link??"/docs/"}>View documentation <ArrowUpRight size={14}/></Link></Dropdown.Item>
+   <Dropdown.Item className="key-action-item" asChild><ResourceLink resource={errorResource(item.http)}>View documentation <ArrowUpRight size={14} aria-hidden="true"/></ResourceLink></Dropdown.Item>
   </Dropdown.Content></Dropdown.Portal>
  </Dropdown.Root>;
 }
@@ -102,15 +105,15 @@ export function IssueDrawer({issue,query,bounds,manage,close,restore,action,note
      <h3>What to do next</h3><ol className="err-guide-list">{guide.steps.map(r=><li key={r}>{r}</li>)}</ol>
      <h3>Retry guidance</h3><p>{guide.retry} For financial writes, retry only when safe idempotency is supported or after verifying the original outcome.</p>
      <p><strong>Related endpoint:</strong> <code>{issue.method} {issue.route}</code></p>
-     <div className="err-resource-links"><Link className="secondary" href={guide.link}>{guide.label}</Link>
+     <div className="err-resource-links"><PortalLink className="secondary" href={guide.link}>{guide.label}</PortalLink>
       <Link className="secondary" href={logsHref(query.scope,query.filters,latest.log)}>Request Logs</Link>
       <Link className="secondary" href={endpointFor(latest.log.endpoint,latest.log.method)?playgroundHref(latest.log):"/playground/"}>API Playground</Link>
       <Link className="secondary" href="/events/">Events</Link>
       {guide.link!=="/usage/"&&<Link className="secondary" href="/usage/">Usage</Link>}
-      {guide.link!=="/reference/"&&<Link className="secondary" href="/reference/">API reference</Link>}
-      {guide.link!=="/status/"&&<Link className="secondary" href="/status/">API status</Link>}
-      <a className="secondary" href="mailto:support@pesaguard.co.ke">Developer support</a>
-     </div></>:<p className="state">Troubleshooting guidance is not available for this error. <a className="text-link" href="mailto:support@pesaguard.co.ke">Developer support</a></p>}
+      {guide.link!==resources.apiReference&&<ResourceLink className="secondary" resource="apiReference">API reference</ResourceLink>}
+      {guide.link!==resources.status&&<ResourceLink className="secondary" resource="status">API status</ResourceLink>}
+      <ResourceLink className="secondary" resource="support">Developer support</ResourceLink>
+     </div></>:<p className="state">Troubleshooting guidance is not available for this error. <ResourceLink className="text-link" resource="support">Developer support</ResourceLink></p>}
    </Tabs.Content>
    <Tabs.Content value="activity" className="rl-tabcontent">
     {manage&&<><label className="err-check"><input type="checkbox" checked={issue.autoReopen} onChange={e=>toggle(e.target.checked)}/> Automatically reopen on a matching occurrence</label>

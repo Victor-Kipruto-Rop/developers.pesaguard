@@ -1,5 +1,8 @@
 "use client";
 
+import { PortalLink, ResourceLink } from "./resource-link";
+import { isResourceUrl, resources as official } from "../lib/resources";
+
 import * as Dialog from "@radix-ui/react-dialog";
 import { useQuery } from "@tanstack/react-query";
 import { Activity, AlertCircle, ArrowRight, BookOpen, Boxes, Check, CheckCircle2, ChevronRight, Clock, Code,
@@ -25,12 +28,12 @@ const quick=[
   {title:"SDKs & libraries",description:"Explore clients and developer tools.",action:"Explore SDKs",href:"/sdks/",Icon:Boxes},
 ];
 const resources=[
-  {title:"Documentation",description:"Read the developer guides.",href:"/docs/",Icon:BookOpen},
-  {title:"API reference",description:"Browse example routes and payloads.",href:"/reference/",Icon:Code},
-  {title:"SDKs & libraries",description:"Find language and installation examples.",href:"/sdks/",Icon:Boxes},
-  {title:"Integration examples",description:"Walk through the first setup steps.",href:"/getting-started/",Icon:Terminal},
+  {title:"Documentation",description:"Read the developer guides.",href:official.documentation,Icon:BookOpen},
+  {title:"API reference",description:"Browse the official OpenAPI contract.",href:official.apiReference,Icon:Code},
+  {title:"SDKs & libraries",description:"Read the published client guides.",href:official.sdks,Icon:Boxes},
+  {title:"Integration examples",description:"Walk through the official quickstart.",href:official.quickstart,Icon:Terminal},
   {title:"Postman collection",description:"Find the sample download under Developer tools.",href:"/sdks/#developer-tools",brand:"postman" as const},
-  {title:"Changelog",description:"Review updates to this preview.",href:"/changelog/",Icon:History},
+  {title:"Changelog",description:"Review documentation and API changes.",href:official.changelog,Icon:History},
 ];
 
 function Panel({title,action,children,className=""}:{title:string;action?:ReactNode;children:ReactNode;className?:string}) {
@@ -131,13 +134,13 @@ export function DeveloperOverview({workspace,env,setup}:{workspace:string;env:En
       <Usage data={query.data.usage}/>
       <Panel title="Developer resources">
         <ul className="ov-resources">{resources.map(item=><li key={item.title}>
-          <Link href={item.href} className="ov-resource">
+          <PortalLink href={item.href} className="ov-resource">
             {"brand" in item&&item.brand?<SDKLogo brand={item.brand} placement="tool"/>:item.Icon&&<item.Icon size={19} aria-hidden="true"/>}
-            <span><strong>{item.title}</strong><small>{item.description}</small></span><ChevronRight size={15} aria-hidden="true"/>
-          </Link>
+            <span><strong>{item.title}</strong><small>{item.description}</small></span>{isResourceUrl(item.href)?<ExternalLink size={15} aria-hidden="true"/>:<ChevronRight size={15} aria-hidden="true"/>}
+          </PortalLink>
         </li>)}</ul>
       </Panel>
-      <Panel title="API system status" action={<a className="text-link ov-more" href="https://status.pesaguard.co.ke/" target="_blank" rel="noopener noreferrer">View live status page<ExternalLink size={14} aria-hidden="true"/></a>}>
+      <Panel title="API system status" action={<ResourceLink className="text-link ov-more" resource="status">View live status page<ExternalLink size={14} aria-hidden="true"/></ResourceLink>}>
         <p className="muted">Last live check: not connected. Preview refreshed <time dateTime={query.data.refreshedAt}>{fmtTime(query.data.refreshedAt)}</time>.</p>
         <ul className="ov-service-list">{query.data.services.map(service=><li key={service.name}>{service.name}
           <span className={`pill ${service.status==="Operational"?"good":service.status==="Degraded performance"?"warn":service.status==="Unknown"?"":"bad"}`}>{service.status}</span>

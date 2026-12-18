@@ -7,7 +7,7 @@ const load=(file,deps)=>{
  new Function("exports","require",code)(out.exports,key=>deps[key]);return out.exports;
 };
 const l=load("../lib/request-logs.ts",{"./playground":{MOCK_ORIGIN:"https://api.example.invalid"}}),
- m=load("../lib/error-monitor.ts",{"./request-logs":l}), alerts=load("../lib/error-alerts.ts",{"./error-monitor":m,"./request-logs":l});
+ m=load("../lib/error-monitor.ts",{"./request-logs":l,"./resources":load("../lib/resources.ts",{})}), alerts=load("../lib/error-alerts.ts",{"./error-monitor":m,"./request-logs":l});
 const scope={workspace:"Sample",project:"Default",env:"test"};
 const q={scope,filters:m.defaults,interval:"day",page:1,size:25,sort:"level",asc:true};
 const first=await m.loadErrors(q);

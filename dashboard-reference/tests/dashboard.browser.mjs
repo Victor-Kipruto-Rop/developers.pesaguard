@@ -61,8 +61,12 @@ try {
   await dialog.getByRole("textbox",{name:"Search pages"}).fill("it_123");
   await dialog.getByRole("button",{name:/GET \/v1\/items\/it_123/}).waitFor();
   await dialog.getByRole("textbox",{name:"Search pages"}).fill("changelog");
-  await dialog.getByRole("button",{name:/Changelog/}).click();
-  await page.getByRole("heading",{name:"Changelog",exact:true,level:1}).waitFor();
+  const changelog=dialog.getByRole("link",{name:/Changelog/});
+  assert.equal(await changelog.getAttribute("href"),"https://docs.pesaguard.co.ke/changelog/");
+  assert.equal(await changelog.getAttribute("target"),"_blank");
+  await dialog.getByRole("textbox",{name:"Search pages"}).fill("getting started");
+  await dialog.getByRole("button",{name:/Getting started/}).click();
+  await page.getByRole("heading",{name:"Getting started",exact:true,level:1}).waitFor();
   await bell.click();
   await inbox.getByText("Example request copied.",{exact:true}).waitFor();
   await inbox.getByRole("button",{name:"Close notifications"}).click();

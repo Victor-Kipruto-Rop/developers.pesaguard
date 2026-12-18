@@ -1,4 +1,6 @@
 "use client";
+
+import { ResourceLink } from "./resource-link";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useQuery } from "@tanstack/react-query";
 import { Activity, ArrowDown, ArrowUp, Banknote, ChevronLeft, ChevronRight, Download, Filter, GitMerge, Pause, Play, Radio, RefreshCw, Search, ShieldAlert, ShieldCheck, Webhook, X } from "lucide-react";
@@ -142,7 +144,7 @@ export function EventsMonitor({scope,manage}:{scope:Scope;manage:boolean}){
    </div>
   </header>
   <div className="rl-context"><span className={"pill "+(scope.env==="test"?"warn":"rl-redirect")}>{env}</span>
-   <span>Illustrative events only. These aren’t verified production contracts.</span>
+   <span>Illustrative events only. These aren’t verified production contracts. <ResourceLink className="text-link" resource="eventCatalog">View documented webhook events</ResourceLink></span>
    {rows.data&&<span>Last updated <time dateTime={new Date(rows.data.updated).toISOString()}>{time(rows.data.updated)}</time></span>}</div>
   {enabled&&<div className={"rl-connection "+(stream==="Disconnected"?"lost":"")} role="status">
    <i className={stream==="Connected"?"rl-live on":"rl-live"}/><strong>Sample event stream: {stream}</strong>
@@ -167,7 +169,7 @@ export function EventsMonitor({scope,manage}:{scope:Scope;manage:boolean}){
    {rows.isError?<p className="state" role="alert">Unable to load events. <button className="text-link" type="button" onClick={()=>void rows.refetch()}>Retry</button></p>:
     loading?<div className="rl-loading-table" role="status" aria-label="Loading events">{Array.from({length:5},(_,i)=><span className="rl-skeleton" key={i}/>)}</div>:
     !total?<div className="rl-empty">{rows.data?.inventory?<><strong>No events match your filters.</strong><button type="button" className="secondary" onClick={clear}>Clear filters</button></>:
-     <><strong>No events yet.</strong><Link className="secondary" href="/playground/">Open API playground</Link><Link className="text-link" href="/webhooks/">View webhook documentation</Link></>}</div>:
+     <><strong>No events yet.</strong><Link className="secondary" href="/playground/">Open API playground</Link><ResourceLink className="text-link" resource="webhooks">View webhook documentation</ResourceLink></>}</div>:
     <><div className="table-scroll keys-scroll rl-scroll" role="region" aria-label="Event inventory" tabIndex={0}><table className="keys-table rl-table ev-table">
      <thead><tr>{cols.map(([field,label])=><th key={field} scope="col" aria-sort={order.field===field?(order.asc?"ascending":"descending"):"none"}>
       <button type="button" onClick={()=>{setOrder({field,asc:order.field===field?!order.asc:true});setPage(1);}}>{label}{field===order.field&&(order.asc?<ArrowUp size={13}/>:<ArrowDown size={13}/>)}</button>

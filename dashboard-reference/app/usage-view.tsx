@@ -1,4 +1,6 @@
 "use client";
+
+import { ResourceLink } from "./resource-link";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { useQuery } from "@tanstack/react-query";
@@ -231,7 +233,7 @@ export function UsageView({scope,manage}:{scope:Scope;manage:boolean}){
    usage.isError||!d?<section className="panel us-panel"><p role="alert" className="state">Unable to load usage data. <button type="button" className="text-link" onClick={()=>void usage.refetch()}>Retry</button></p>
     <p className="state">Usage limit information is currently unavailable.</p></section>:<>
    {(!d.total.requests&&valid)&&<div className="panel rl-empty"><strong>{d.coverage?"No usage data matches your filters.":"No API usage recorded yet."}</strong>
-    {d.coverage?<button type="button" className="secondary" onClick={clear}>Clear filters</button>:<div className="inline"><Link className="primary" href="/playground/">Open API playground</Link><Link className="secondary" href="/getting-started/">View integration guide</Link></div>}</div>}
+    {d.coverage?<button type="button" className="secondary" onClick={clear}>Clear filters</button>:<div className="inline"><Link className="primary" href="/playground/">Open API playground</Link><ResourceLink className="secondary" resource="quickstart">View integration guide</ResourceLink></div>}</div>}
    <Panel id="usage-quotas" title="Current usage" description="Track consumption against your configured usage limits."
     action={<span className="pill">Sample usage period</span>}>
     <div className="us-period muted">{dateSpan(d.period)} · Resets <time dateTime={new Date(d.period[1]).toISOString()}>{dateInput(d.period[1])} at 00:00 UTC</time></div>
@@ -269,7 +271,7 @@ export function UsageView({scope,manage}:{scope:Scope;manage:boolean}){
      <tbody>{d.ratePolicies.map(p=><tr key={p.name}><td><strong>{p.name}</strong></td><td>{p.scope}</td><td>{p.limit} requests</td><td>{p.name.endsWith("burst")?"1 second":"1 minute"}</td>
       <td>{d.total.requests?num(p.observed):"—"}</td><td><span className={"pill "+(!d.total.requests?"":p.observed>=p.limit?"warn":"good")}>{!d.total.requests?"No observations":p.observed>=p.limit?"At or above limit":"Within limit"}</span></td></tr>)}</tbody>
     </table></div>
-    <p className="muted us-section-note">Sample counters reset at the start of their next window. After HTTP 429, check the response’s <code>Retry-After</code> header where present. <Link className="text-link" href={requestHref(undefined,{...filters,status:"429"})}>View sample HTTP 429 logs</Link></p>
+    <p className="muted us-section-note">Sample counters reset at the start of their next window. After HTTP 429, check the response’s <code>Retry-After</code> header where present. <Link className="text-link" href={requestHref(undefined,{...filters,status:"429"})}>View sample HTTP 429 logs</Link>{" · "}<ResourceLink className="text-link" resource="rateLimits">API rate-limit documentation</ResourceLink></p>
    </Panel>
    <Panel id="api-key-usage" title="Usage by API key" description="Understand which credentials generate traffic. Identifiers are masked.">
     <UsageInventory type="key" rows={d.keys} query={query} open={open}/>

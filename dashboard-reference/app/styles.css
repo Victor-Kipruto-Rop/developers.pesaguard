@@ -94,8 +94,8 @@ table code{font-size:12px}.wide-pair .panel:last-child{min-height:248px}
 .dialog p{margin:0 0 10px}.mobile-drawer{inset:0 auto 0 0;width:min(90%,285px)}.mobile-drawer .sidebar-layout{padding-top:57px}.mobile-close{position:absolute;right:12px;top:7px}
 .search-modal-input,.form input:not([type="checkbox"]),.form select,.form textarea{border:1px solid var(--border);padding:10px 12px;border-radius:var(--control);min-height:44px;width:100%;min-width:0;background:white}
 .search-results{display:grid;gap:4px;max-height:55vh;overflow:auto;margin-top:10px}
-.search-results button{min-height:44px;text-align:left;border:0;border-radius:8px;background:var(--subtle);display:flex;align-items:center;justify-content:space-between;padding:6px 10px;gap:8px}
-.search-results button:hover{background:var(--soft)}.search-results small{color:var(--muted)}
+.search-results button,.search-results .search-resource{min-height:44px;text-align:left;border:0;border-radius:8px;background:var(--subtle);display:flex;align-items:center;justify-content:space-between;padding:6px 10px;gap:8px}
+.search-results button:hover,.search-results .search-resource:hover{background:var(--soft)}.search-results small{color:var(--muted)}
 .form{display:grid;gap:10px;max-width:510px;margin-bottom:10px}.form.form-row{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));max-width:100%}
 .form label{display:grid;gap:5px;font-size:13px;color:var(--nav)}.form textarea,.secret{font-family:var(--mono)}.form>.primary{justify-self:start}
 .event-pick{margin:0;padding:10px;border:1px solid var(--border);border-radius:10px}.event-pick legend{padding:0 4px}.event-pick label{display:flex;align-items:center;min-height:44px;gap:10px}.event-pick input{accent-color:var(--primary);width:17px;height:17px}
@@ -468,3 +468,8 @@ table code{font-size:12px}.wide-pair .panel:last-child{min-height:248px}
 @media(max-width:1160px){.ov-metrics,.ov-quick-grid,.ov-resources{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:800px){.ov-analytics{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:540px){.ov-metrics,.ov-quick-grid,.ov-resources{grid-template-columns:minmax(0,1fr)}.ov-heading-controls{justify-content:flex-start}.ov-checklist li{flex-wrap:wrap}.ov-checklist li .ov-more{margin-left:37px;flex-basis:100%}.ov-inline-metrics{grid-template-columns:minmax(0,1fr)}}
+
+/* Public resource links share the sidebar icons, spacing and hover treatment. */
+.resource-arrow{color:var(--muted)}
+.nav-item:hover .resource-arrow,.nav-item:focus-visible .resource-arrow{color:var(--primary)}
+.search-resource small{display:inline-flex;align-items:center;gap:4px}

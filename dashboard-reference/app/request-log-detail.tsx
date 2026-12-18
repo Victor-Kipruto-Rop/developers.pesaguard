@@ -1,5 +1,8 @@
 "use client";
 
+import { ResourceLink } from "./resource-link";
+import { errorResource } from "../lib/resources";
+
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import * as Tabs from "@radix-ui/react-tabs";
@@ -82,7 +85,7 @@ function ErrorDetail({row}:{row:Log}){
  return <section className="rl-error-detail"><h3>{row.status} {statusText(row.status)}</h3>
   <p><code>{err?.[1]??"request_failed"}</code> · <code>{row.id}</code></p>
   <p>{err?.[2]??"The sample request failed."} {err?.[3]??"Use the request ID to investigate the failure."}</p>
-  <Link className="text-link" href={row.status===503?"/status/":"/docs/"}>Troubleshooting resources <ExternalLink size={13}/></Link>
+  <ResourceLink className="text-link" resource={errorResource(row.status)}>Troubleshooting resources <ExternalLink size={13} aria-hidden="true"/></ResourceLink>
  </section>;
 }
 export function LogDetail({row,view,onView,onClose,restore}:{row:Log;view:string;onView:(v:string)=>void;onClose:()=>void;restore:()=>void}){
