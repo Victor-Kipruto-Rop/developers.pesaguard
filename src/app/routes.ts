@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  Activity,
+  LayoutDashboard,
   BookOpenText,
   ChartNoAxesCombined,
   Code2,
@@ -8,6 +8,8 @@ import {
   KeyRound,
   LifeBuoy,
   Rocket,
+  FolderKanban,
+  Settings,
   Webhook,
 } from "lucide-react";
 
@@ -105,7 +107,7 @@ export const pageIds = [
   "maintenance",
 ] as const satisfies readonly PageId[];
 
-export type NavigationGroup = "Overview" | "Build" | "Monitor" | "Resources";
+export type NavigationGroup = "Overview" | "Build" | "Monitor" | "Launch" | "Resources";
 export type NavigationDrawer = "changelog";
 
 export type NavigationTarget =
@@ -122,20 +124,17 @@ export interface NavigationItem {
 }
 
 export const navigationItems: NavigationItem[] = [
-  { id: "workspace", label: "Workspace", icon: Activity, group: "Overview", target: { kind: "page", page: "overview" } },
-  { id: "projects", label: "Projects", icon: Code2, group: "Overview", target: { kind: "page", page: "projects" } },
-  { id: "environments", label: "Environments", icon: Activity, group: "Overview", target: { kind: "page", page: "environments" } },
-  { id: "api-explorer", label: "API Explorer", icon: Code2, group: "Build", target: { kind: "page", page: "api-explorer" } },
+  { id: "workspace", label: "Overview", icon: LayoutDashboard, group: "Overview", target: { kind: "page", page: "overview" } },
+  { id: "projects", label: "Projects", icon: FolderKanban, group: "Build", target: { kind: "page", page: "projects" } },
   { id: "api-keys", label: "API Keys", icon: KeyRound, group: "Build", target: { kind: "page", page: "api-keys" } },
   { id: "webhooks", label: "Webhooks", icon: Webhook, group: "Build", target: { kind: "page", page: "webhooks" } },
-  { id: "load-testing", label: "Load Testing", icon: Activity, group: "Build", target: { kind: "page", page: "load-testing" } },
+  { id: "api-explorer", label: "API Explorer", icon: Code2, group: "Build", target: { kind: "page", page: "api-explorer" } },
   { id: "usage", label: "Usage", icon: ChartNoAxesCombined, group: "Monitor", target: { kind: "page", page: "usage" } },
-  { id: "activity", label: "Activity", icon: Activity, group: "Monitor", target: { kind: "page", page: "activity" } },
-  { id: "go-live", label: "Go-Live", icon: Rocket, group: "Build", target: { kind: "page", page: "go-live" } },
-  { id: "documentation", label: "Documentation", icon: BookOpenText, group: "Resources", target: { kind: "external", href: "https://docs.pesaguard.co.ke" } },
-  { id: "api-reference", label: "API Reference", icon: Code2, group: "Resources", target: { kind: "page", page: "api-catalog" } },
-  { id: "changelog", label: "Changelog", icon: FileText, group: "Resources", target: { kind: "drawer", drawer: "changelog" } },
+  { id: "logs", label: "Logs", icon: FileText, group: "Monitor", target: { kind: "page", page: "logs" } },
+  { id: "go-live", label: "Go Live", icon: Rocket, group: "Launch", target: { kind: "page", page: "go-live" } },
+  { id: "documentation", label: "Docs", icon: BookOpenText, group: "Resources", target: { kind: "external", href: "https://docs.pesaguard.co.ke" } },
   { id: "support", label: "Support", icon: LifeBuoy, group: "Resources", target: { kind: "page", page: "support-hub" } },
+  { id: "settings", label: "Settings", icon: Settings, group: "Resources", target: { kind: "page", page: "account-settings" } },
 ];
 
 export const apiEndpointSearchIndex = [

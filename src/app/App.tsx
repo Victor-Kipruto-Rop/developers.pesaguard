@@ -317,7 +317,8 @@ export default function App() {
       return <div className="onboarding-loading" role="status">Loading workspace permissions…</div>;
     }
     const createOnlyViewAllowed = activePage === "api-keys"
-      ? hasPermission("credential:create")
+      ? hasPermission("credential:create") || (runtimeStatus?.features?.productionAccess !== false
+        && (hasPermission("production_access:request") || hasPermission("production_access:review")))
       : activePage === "webhooks" && hasPermission("webhook:create");
     if (required && !hasPermission(required) && !createOnlyViewAllowed) return <ForbiddenPage />;
     switch (activePage) {
@@ -350,7 +351,7 @@ export default function App() {
       case "api-endpoint":
         return <EndpointPage />;
       case "api-keys":
-        return <ApiKeysPage onNavigate={navigate} />;
+        return <ApiKeysPage key={organization?.id} onNavigate={navigate} productionEnabled={runtimeStatus?.features?.productionAccess !== false} />;
       case "oauth-applications":
         return <OAuthApplicationsPage />;
       case "service-accounts":

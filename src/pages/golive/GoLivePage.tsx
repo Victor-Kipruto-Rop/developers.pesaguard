@@ -1,3 +1,4 @@
+import "../credentials/production-access.css";
 import { ActionFeedback } from "../../components/ui/ToastProvider";
 import { getUserMessage } from "../../lib/errors";
 import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
@@ -512,6 +513,15 @@ export function GoLivePage({ onNavigate, activeSection, onNavigateSection }: GoL
         }} disabled={loading || running || postLaunchLoading}><LoaderCircle size={15} className={loading || postLaunchLoading ? "usage-refresh-icon" : ""} />{loading || postLaunchLoading ? "Refreshing…" : "Refresh"}</button>}
       />
 
+      {isAuthenticated && isProduction && <section className="panel production-access-panel" aria-label="Production credentials and access">
+        <div className="production-access-summary">
+          <span className="production-access-icon"><KeyRound size={19} /></span>
+          <div><span className="section-eyebrow">BEFORE LAUNCH</span><h2>Production access and keys</h2>
+            <p>Request access and follow the decision in API Keys. Once your grant is active, create a scoped key, then return here to verify and launch.</p>
+          </div>
+          <button className="button button--secondary" type="button" onClick={() => onNavigate("api-keys")}>Open Production API Keys <ExternalLink size={14} /></button>
+        </div>
+      </section>}
       <ActionFeedback kind="error" message={error} />
       <ActionFeedback kind="info" message={notice} />
       {isAuthenticated && <section className="golive-context" aria-label="Go-Live context">
