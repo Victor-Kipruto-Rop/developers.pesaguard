@@ -27,6 +27,8 @@ import { SandboxSettingsPage } from "../pages/sandbox/SandboxSettingsPage";
 import { SecurityCenterPage } from "../pages/security/SecurityCenterPage";
 import { SecurityEventsPage } from "../pages/security/SecurityEventsPage";
 import { SessionsPage } from "../pages/security/SessionsPage";
+import { FinancePage } from "../pages/finance/FinancePage";
+import { readFinanceAvailability, type FinanceAvailability } from "../pages/finance/financeAccess";
 import { TeamPage } from "../pages/team/TeamPage";
 import { AccountSettingsPage } from "../pages/settings/AccountSettingsPage";
 import { WebhooksPage } from "../pages/webhooks/WebhooksPage";
@@ -58,6 +60,7 @@ function pageFromLocation(): { page: PageId; logId: string | null; apiKeyId?: st
   if (pathname === "/support" || pathname.startsWith("/support/")) {
     return { page: "support-hub", logId: null };
   }
+  if (/^\/finance\/?$/.test(pathname)) return { page: "finance", logId: null };
   if (/^\/team\/?$/.test(pathname)) return { page: "team", logId: null };
   if (pathname === "/debugging") return { page: "debugging", logId: null };
   if (pathname === "/load-testing" || pathname === "/load-testing/") return { page: "load-testing", logId: null };
@@ -85,6 +88,11 @@ const publicResourceRedirects: Record<string, string> = {
 export default function App() {
   const { status, hasPermission, permissionsLoaded, logout, organization, user } = useAuth();
   const [runtimeStatus, setRuntimeStatus] = useState<PlatformRuntimeStatus | null>(null);
+  const [financeRevision, setFinanceRevision] = useState(0);
+  const [financeProbe, setFinanceProbe] = useState<{ key: string; value: FinanceAvailability } | null>(null);
+  const financeIdentity = status === "authenticated" && organization?.id && user?.id
+    ? JSON.stringify([organization.id, user.id, financeRevision]) : "";
+  const financeAvailability: FinanceAvailability = financeProbe?.key === financeIdentity ? financeProbe.value : { state: "checking" };
   const [location, setLocation] = useState(pageFromLocation);
   const historyPosition = useRef(
     typeof window.history.state?.pesaguardHistoryIndex === "number"
@@ -94,6 +102,17 @@ export default function App() {
   const restoringHistory = useRef(false);
   const lastKnownUrl = useRef(window.location.href);
   const { page: activePage, logId, apiKeyId } = location;
+
+  useEffect(() => {
+    if (!financeIdentity) { setFinanceProbe(null); return; }
+    const controller = new AbortController();
+    void readFinanceAvailability(controller.signal).then((value) => {
+      if (!controller.signal.aborted) setFinanceProbe({ key: financeIdentity, value });
+    }).catch(() => {
+      if (!controller.signal.aborted) setFinanceProbe({ key: financeIdentity, value: { state: "error" } });
+    });
+    return () => controller.abort();
+  }, [financeIdentity]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = "light";
@@ -228,12 +247,12 @@ export default function App() {
     if (!confirmLeavingUnsavedForm()) return;
     if (isRetiredWorkspaceRoute("/", page)) page = "api-keys";
     const params = new URLSearchParams();
-    if (page !== "overview" && page !== "support-hub" && page !== "go-live" && page !== "team") {
+    if (page !== "overview" && page !== "support-hub" && page !== "go-live" && page !== "team" && page !== "finance") {
       params.set("page", page);
     }
     if (keyId && (page === "usage" || page === "logs")) params.set("apiKeyId", keyId);
     const nextUrl = page === "overview" ? "/" : page === "support-hub" ? "/support"
-      : page === "go-live" ? "/go-live" : page === "team" ? "/team" : `/?${params.toString()}`;
+      : page === "go-live" ? "/go-live" : page === "team" ? "/team" : page === "finance" ? "/finance" : `/?${params.toString()}`;
     pushHistoryUrl(nextUrl);
     setLocation({
       page,
@@ -373,6 +392,9 @@ export default function App() {
         return <SandboxActivityPage />;
       case "sandbox-settings":
         return <SandboxSettingsPage />;
+      case "finance":
+        return <FinancePage key={JSON.stringify([organization?.id, user?.id])} availability={financeAvailability}
+          refreshAvailability={() => setFinanceRevision((value) => value + 1)} />;
       case "team":
         return <TeamPage key={JSON.stringify([organization?.id, user?.id])} />;
       case "account-settings":
@@ -467,6 +489,7 @@ export default function App() {
 
   return <AppShell
     activePage={activePage}
+    financeNav={financeAvailability.state === "ready" && financeAvailability.eligible}
     onNavigate={navigate}
     features={runtimeStatus?.features ?? {}}
   >{renderPage()}</AppShell>;

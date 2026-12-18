@@ -86,6 +86,7 @@ type ChangelogEntry = {
 const SESSION_IDLE_TIMEOUT_MS = 30 * 60_000;
 
 interface AppShellProps {
+  financeNav?: boolean;
   activePage: PageId;
   onNavigate: (page: PageId) => void;
   features: Record<string, boolean>;
@@ -209,7 +210,7 @@ const commandEntries: CommandEntry[] = [
   { id: "open-support-hub", label: "Open support", detail: "Find documentation, developer support, status, tickets, and community links.", keywords: ["support", "help center", "tickets", "incidents", "community", "announcements"], group: "Help", icon: LifeBuoy, action: { kind: "navigate", page: "support-hub" } },
 ];
 
-export function AppShell({ activePage, onNavigate, features, children }: AppShellProps) {
+export function AppShell({ activePage, financeNav = false, onNavigate, features, children }: AppShellProps) {
   const { status, user, organization, hasPermission, permissionsLoaded, logout, welcomePending, consumeWelcome } = useAuth();
   const { showToast } = useToast();
   const connected = status === "authenticated";
@@ -929,6 +930,7 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
                   : item)
                 .filter((item) => item.target.kind !== "page" || isFeatureEnabled(features, featureForPage(item.target.page)))
                 .filter((item) => {
+                  if (item.target.kind === "page" && item.target.page === "finance") return financeNav;
                   if (item.target.kind === "page" && item.target.page === "team") return canViewTeam;
                   if (!connected || !permissionsLoaded || item.target.kind !== "page") return true;
                   const page = item.target.page;
