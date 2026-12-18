@@ -1,0 +1,29 @@
+# PesaGuard developer dashboard reference
+
+An isolated frontend implementation of the indigo reference design. It uses Next.js App Router, TypeScript, Tailwind tokens, Radix Dialog/Tabs/Tooltip, Lucide, Recharts, and TanStack Query. The existing Vite portal and deployment configuration are intentionally untouched.
+
+## Run
+From this folder, with Node 22 or newer:
+
+```sh
+npm ci
+npm run dev
+```
+
+Open http://127.0.0.1:3000. `npm run build` emits a static site in `out/`. Serve the directory with any static HTTP server that serves directory indexes. The routes are pre-rendered; app data is loaded in the browser.
+
+## Prototype behavior
+
+- The home reproduces the sidebar, Test/Live switch, search bar, setup and quickstart cards, KPIs, chart, status, requests, and changelog. Build and monitor pages share the same shell. The sidebar is a drawer below 1024 px.
+- Press **Ctrl/Cmd+K** to open search. **/** focuses desktop search or opens mobile search. Locked links state why they are unavailable. Direct navigation goes through the same frontend access check.
+- The typed mock contract in `lib/mock-api.ts` stands in for `/me/context`, metrics, logs, events, keys, webhooks, and workspace data. **All** statuses, times, endpoints, keys, webhook retries, and notifications are samples. Mutations are in-memory only (a reload resets them); the environment selection persists in this browser. No API calls, webhooks, emails or payments leave the prototype. Live mode is read-only.
+- Request logs and events have filtering and details drawers; API keys reveal sample secrets once; webhook registration supports all or individual sample events. The playground simulates a response. Billing intentionally has no provider connected.
+
+## Extend the navigation or connect data
+
+1. Add an entry to `lib/navigation.ts` with its icon, section, permission, environments, activation requirement and optional badge. The dynamic route generates its static path from the manifest.
+2. Add the corresponding view in `app/dashboard.tsx`. Preserve access checks on navigation and direct URLs. The manifest is presentation only: a real API must authorize tenant, role, environment and resource access on every request.
+3. Replace the mock adapter with typed backend calls using the existing contract, including a verified API origin and authenticated context. Keep Query keys scoped by workspace and environment where resources are real; invalidate affected data after writes. Never expose secret keys, credentials or service tokens in sample code, logs or client bundles. This branch does not define or deploy a backend.
+4. Update `tailwind.config.ts` and the CSS custom properties in `app/styles.css` together when changing design tokens.
+
+Browser smoke checks use a local static server and Playwright installed in the test environment. Set `TEST_ORIGIN`, `PLAYWRIGHT_MODULE` (optional absolute module path), and `CHROMIUM_PATH` (optional executable), then run `npm run test:browser`.
