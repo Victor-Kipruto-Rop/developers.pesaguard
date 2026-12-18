@@ -20,6 +20,18 @@ npm run dev
 Use the dedicated local developer backend, or mock it when testing the UI.
 No live credentials are needed for local UI checks.
 
+## Stage before production
+
+Deploy the Java API using the [staging VPS runbook](https://github.com/Victor-Kipruto-Rop/developer.plartform/blob/main/docs/developer-vps-staging.md). Verify TLS and the staging frontend's exact CORS origin before deploying the frontend. Use a separate Cloudflare Worker for staging:
+
+- Build variable: `VITE_API_BASE_URL=https://api.developers.staging.pesaguard.co.ke`
+- Build: `npm run build -- --mode staging`
+- Deploy: `npx wrangler deploy --config wrangler.staging.jsonc`
+- Frontend: `https://developers.staging.pesaguard.co.ke`
+
+Staging builds emit `dist-staging`. The production Worker uses `dist`, never
+the staging bundle. Local fixture builds emit `dist-fixture`; do not deploy it.
+
 ## Publish on the custom domain
 
 This repository includes a static Cloudflare Workers configuration. It binds
@@ -42,9 +54,9 @@ links such as `/login` and `/forgot-password`. It does not create an API proxy.
 4. Verify HTTPS, direct page navigation and a read-only frontend-to-backend
    request before sharing the site or exercising real account flows.
 
-The production build rejects localhost, the frontend origin, and the existing
-tenant/Core origin so a missing config cannot send developer credentials to
-the wrong service. Build variables prefixed with `VITE_` are public.
+The production build accepts only `https://api.developers.pesaguard.co.ke`,
+the standalone developer backend. A missing or wrong API origin stops the
+build before a bundle can route credentials to the wrong service. Build variables prefixed with `VITE_` are public.
 
 For an isolated browser fixture build only:
 `VITE_API_BASE_URL=http://127.0.0.1:4205 npm run build -- --mode fixture`.
