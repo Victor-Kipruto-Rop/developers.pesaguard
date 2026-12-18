@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } 
 import { activeProject, auditExport, auditRows, countries,dateLabel,defaultProject,email,issues,languages,mandatory,projectWrite,revoke,save,signIns,topics,zones,type Audit,type Category,type Editable,type Project,type Scope,type Session,type Snapshot } from "../lib/settings-preview";
 import type { Context,Environment } from "../lib/navigation";
 import { mockApi } from "../lib/mock-api";
+import { developerAccountLinks } from "../lib/account-security-links";
 import { resourceAnchorProps } from "../lib/resources";
 import { ResourceLink } from "./resource-link";
 import {useShellIntent,intentEvent} from "./use-shell-intent";
@@ -18,7 +19,7 @@ import { downloadBillingFile } from "../lib/billing-documents";
 const sections=[
  ["profile","Profile",UserRound,"name email avatar phone country time zone"],
  ["preferences","Preferences",SlidersHorizontal,"language time zone date format currency compact density keyboard shortcuts animations code"],
- ["security","Security",ShieldCheck,"password MFA 2FA recovery authentication OAuth Google passkeys"],
+ ["security","Security",ShieldCheck,"change reset password MFA 2FA recovery authentication OAuth GitHub Google passkeys"],
  ["notifications","Notifications",Bell,"alerts email app releases billing security"],
  ["sessions","Sessions",MonitorSmartphone,"devices sign in revoke other browser"],
  ["general","General",Building2,"workspace organization name slug logo default currency"],
@@ -115,7 +116,7 @@ export function SettingsView({context,setEnvironment,openGoLive}:{context:Contex
  const reset=()=>{setDraft(stored);setBase(stored);setErrors({});};
  function select(s:Section,focus=false){
   const term=search.toLowerCase();
-  const target=s==="security"?(/password/.test(term)?"st-password":/mfa|recover|passkey|2fa/.test(term)?"st-mfa":"st-auth"):s==="privacy"&&/export/.test(term)?"st-export":s==="api"?"st-api":s==="danger"?"st-danger":null;
+  const target=s==="security"?(/password/.test(term)?"st-password":/mfa|authenticator|recover|passkey|2fa/.test(term)?"st-mfa":/github|google|oauth/.test(term)?"st-providers":"st-auth"):s==="privacy"&&/export/.test(term)?"st-export":s==="api"?"st-api":s==="danger"?"st-danger":null;
   const link=s==="team"?"/team/":s==="billing"?"/billing/":null;
   const go=()=>{setSearch("");if(link){router.push(link);return;}const u=new URL(location.href);if(s==="profile")u.searchParams.delete("section");else u.searchParams.set("section",s);
     if(u.href!==location.href)history.pushState(null,"",u);stableUrl.current=u.href;setSection(s);if(focus)requestAnimationFrame(()=>{const elem=target?document.getElementById(target):null;(elem??heading.current)?.focus();});};
@@ -172,8 +173,15 @@ export function SettingsView({context,setEnvironment,openGoLive}:{context:Contex
  <Field name="API playground default" value="Uses the selected Test or Live mode"/><Field name="JSON viewer format" value="Formatted JSON"/></Fields></Panel>
  <Panel title="Interface preferences"><div className="st-switches">{([["compact","Compact monitoring tables"],["shortcuts","Enable global keyboard shortcuts"],["motion","Enable dashboard animations"],["tooltips","Show optional navigation tooltips"]] as const).map(([k,label])=><Toggle key={k} label={label} checked={v[k]} onChange={x=>field("prefs",k,x)}/>)}</div><p className="st-help">The dashboard remains light-only and respects device motion preferences.</p></Panel></>;break;
  case "security":body=<><Panel id="st-auth" title="Authentication methods"><Facts rows={[["Sign-in method","Email and password (sample)"],["Email address",email],["Status",<Tag>Preview identity</Tag>]]}/><ResourceLink className="secondary" resource="authentication">Authentication documentation <ArrowUpRight size={15}/></ResourceLink></Panel>
- <Panel id="st-password" title="Password management" description="Password changes require a live authenticated session. This preview does not ask for passwords."><button className="secondary" onClick={()=>block("Password management","Use the Developer Portal’s authenticated account flow. There is no password change endpoint connected to this preview.")}>View requirements</button></Panel>
- <Panel id="st-mfa" title="Two-factor authentication and recovery" description="No live MFA or recovery state can be read from this preview. Authenticator enrollment and recovery-code changes require server verification."><ResourceLink className="secondary" resource="security">Read security guidance <ArrowUpRight size={15}/></ResourceLink></Panel>
+ <Panel id="st-password" title="Password management" description="Use the official Developer Portal to change or recover your password. This preview never asks for credentials.">
+ <div className="st-actions"><a className="primary" href={developerAccountLinks.changePassword} {...resourceAnchorProps}>Change password <ArrowUpRight size={15}/></a>
+ <a className="secondary" href={developerAccountLinks.resetPassword} {...resourceAnchorProps}>Reset password <ArrowUpRight size={15}/></a></div>
+ <p className="st-help">To change it, sign in and open the Password tab in Account settings. If you can’t sign in, open password recovery in a signed-out or private window.</p></Panel>
+ <Panel id="st-mfa" title="Two-factor authentication and recovery" description="Set up an authenticator in the Developer Portal. MFA status and recovery codes are never shown in this preview.">
+ <a className="primary" href={developerAccountLinks.authenticator} {...resourceAnchorProps}>Set up or manage MFA <ArrowUpRight size={15}/></a>
+ <p className="st-help">After signing in, open Sign-in &amp; recovery in Security Center. Confirm setup with a six-digit code and keep your recovery codes somewhere private.</p></Panel>
+ <Panel id="st-providers" title="Connected sign-in providers" description="GitHub account sign-in and linking are not available in the Developer Portal.">
+ <p className="st-help">Developer OAuth applications grant access to integrations. They do not sign you in to your PesaGuard account.</p></Panel>
  <Panel title="Essential security alerts" description="Security alerts remain required. Optional notifications are managed separately."><button className="secondary" onClick={()=>select("notifications")}>Open notification preferences</button></Panel></>;break;
  case "notifications":body=<>{Object.entries(topics).map(([group,rows])=><Panel key={group} title={group} description={group==="Security"?"Required security notifications cannot be disabled.":undefined}>
  <Table headers={["Notification","Email","In-app"]} label={group+" preferences"}>{rows.map(n=><tr key={n}><th scope="row">{n}{mandatory.has(n)&&<small className="st-required">Required</small>}</th>{(["email","app"] as const).map(k=><td key={k}><input type="checkbox" role="switch" aria-label={n+(k==="email"?" email":" in-app")} checked={mandatory.has(n)||!!draft.notices[n]?.[k]} disabled={mandatory.has(n)} onChange={e=>field("notices",n,{...draft.notices[n],[k]:e.target.checked})}/></td>)}</tr>)}</Table></Panel>)}</>;break;
