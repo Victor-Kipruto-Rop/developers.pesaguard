@@ -5,6 +5,7 @@ import {
   ChartNoAxesCombined,
   Code2,
   FileText,
+  Landmark,
   KeyRound,
   LifeBuoy,
   Settings,
@@ -55,6 +56,7 @@ export type PageId =
   | "sandbox-activity"
   | "sandbox-settings"
   | "team"
+  | "finance"
   | "account-settings"
   | "danger-zone"
   | "not-found"
@@ -111,6 +113,7 @@ export const pageIds = [
   "sandbox-activity",
   "sandbox-settings",
   "team",
+  "finance",
   "account-settings",
   "not-found",
   "unauthorized",
@@ -140,6 +143,7 @@ export const navigationItems: NavigationItem[] = [
   { id: "api-keys", label: "API Keys", icon: KeyRound, group: "Build", target: { kind: "page", page: "api-keys" } },
   { id: "webhooks", label: "Webhooks", icon: Webhook, group: "Build", target: { kind: "page", page: "webhooks" } },
   { id: "api-explorer", label: "API Explorer", icon: Code2, group: "Build", target: { kind: "page", page: "api-explorer" } },
+  { id: "finance", label: "Finance", icon: Landmark, group: "Monitor", target: { kind: "page", page: "finance" } },
   { id: "usage", label: "Usage", icon: ChartNoAxesCombined, group: "Monitor", target: { kind: "page", page: "usage" } },
   { id: "logs", label: "Logs", icon: FileText, group: "Monitor", target: { kind: "page", page: "logs" } },
   { id: "events", label: "Lineage & delivery", icon: FileText, group: "Monitor", target: { kind: "page", page: "events" } },
