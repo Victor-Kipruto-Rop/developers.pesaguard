@@ -1,0 +1,17 @@
+{
+  "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
+  "name": "developers-pesaguard-staging",
+  "compatibility_date": "2026-12-18",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "developers.staging.pesaguard.co.ke",
+      "custom_domain": true
+    }
+  ],
+  "assets": {
+    "directory": "./dist-staging",
+    "not_found_handling": "single-page-application"
+  }
+}

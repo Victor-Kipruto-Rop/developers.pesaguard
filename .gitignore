@@ -11,3 +11,5 @@ dist/
 *.tsbuildinfo
 
 /node_modules
+dist-staging/
+dist-fixture/
