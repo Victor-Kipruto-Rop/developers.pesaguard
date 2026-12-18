@@ -1,3 +1,4 @@
+import { DeveloperBrandMark } from "../../components/brand/DeveloperBrandMark";
 import { ActionFeedback } from "../../components/ui/ToastProvider";
 import { ValidatedForm } from "../../components/forms/ValidatedForm";
 import { FloatingField } from "../../components/forms/FloatingField";
@@ -1085,7 +1086,7 @@ export function DeveloperOnboardingPage({
     <main className={`onboarding-page${accountFlow ? ` onboarding-page--account onboarding-page--${step}${step === "auth" ? ` onboarding-page--${authMode}` : ""}` : ""}`}>
       {accountFlow ? <DeveloperAuthTopbar /> : <header className="onboarding-topbar">
         <a className="onboarding-brand" href="/" aria-label="PesaGuard developer home">
-          <img src="/pesaguard-brand-mark.svg" alt="" width="34" height="36" />
+          <DeveloperBrandMark width="34" height="36" />
           <span>PesaGuard</span>
         </a>
         <nav className="onboarding-topbar-actions" aria-label="Onboarding help">

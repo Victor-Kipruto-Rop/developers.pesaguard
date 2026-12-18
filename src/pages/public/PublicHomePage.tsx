@@ -1,3 +1,4 @@
+import { DeveloperBrandMark } from "../../components/brand/DeveloperBrandMark";
 import { useEffect } from "react";
 import {
   ArrowRight,
@@ -81,7 +82,7 @@ const resources = [
 function Brand() {
   return (
     <a href="/" className="public-home-brand" aria-label="PesaGuard home">
-      <img src="/pesaguard-brand-mark.svg" alt="" aria-hidden="true" />
+      <DeveloperBrandMark aria-hidden="true" />
       <span className="public-home-brand-wordmark"><span>Pesa</span><span>Guard</span></span>
     </a>
   );
@@ -355,7 +356,7 @@ export function PublicHomePage() {
           <nav className="footer-quick-links" aria-label="Footer quick links">
             <a href="/terms">Terms</a>
             <a href="/privacy">Policy</a>
-            <a href="https://pesaguard.co.ke/contact">Contact PesaGuard <ArrowUpRight size={13} aria-hidden="true" /></a>
+            <a href="/contact">Contact PesaGuard <ArrowUpRight size={13} aria-hidden="true" /></a>
           </nav>
         </div>
       </footer>

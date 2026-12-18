@@ -1,3 +1,4 @@
+import { DeveloperBrandMark } from "../../components/brand/DeveloperBrandMark";
 import { useState } from "react";
 import "./DeveloperDashboardAccessLoader.css";
 
@@ -33,7 +34,7 @@ export function DeveloperDashboardAccessLoader({
         aria-busy={!error}
       >
         <div className={`developer-access-brand-mark${error ? " is-error" : ""}`} aria-hidden="true">
-          <img src="/pesaguard-brand-mark.svg" alt="" />
+          <DeveloperBrandMark />
           {!error && (
             <svg viewBox="0 0 176 190" focusable="false">
               <path

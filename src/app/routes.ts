@@ -154,7 +154,6 @@ export const apiEndpointSearchIndex = [
 export const externalLinks = {
   docs: "https://docs.pesaguard.co.ke",
   status: "https://status.pesaguard.co.ke",
-  publicSite: "https://pesaguard.co.ke",
 };
 
 export const helpLinks = [

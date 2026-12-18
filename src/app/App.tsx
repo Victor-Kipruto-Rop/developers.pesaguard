@@ -1,3 +1,4 @@
+import { DeveloperContactPage } from "../pages/public/DeveloperContactPage";
 import { useEffect, useRef, useState } from "react";
 import { AppShell } from "../components/layout/AppShell";
 import { UsagePage } from "../pages/analytics/UsagePage";
@@ -86,14 +87,13 @@ function pageFromLocation(): { page: PageId; logId: string | null; goLiveSection
 const publicResourceRedirects: Record<string, string> = {
   "/docs": "https://docs.pesaguard.co.ke/",
   "/api-reference": "https://docs.pesaguard.co.ke/api-reference/",
-  "/pricing": "https://pesaguard.co.ke/pricing",
   "/changelog": "https://docs.pesaguard.co.ke/changelog/",
   "/status": "https://status.pesaguard.co.ke/",
   "/support": "https://docs.pesaguard.co.ke/support/",
 };
 
 export default function App() {
-  const { status, hasPermission, permissionsLoaded, logout } = useAuth();
+  const { status, hasPermission, permissionsLoaded, logout, organization } = useAuth();
   const [runtimeStatus, setRuntimeStatus] = useState<PlatformRuntimeStatus | null>(null);
   const [location, setLocation] = useState(pageFromLocation);
   const historyPosition = useRef(
@@ -158,7 +158,10 @@ export default function App() {
       || pathname === "/faqs" || pathname === "/accept-invitation";
     const authPath = ["/login", "/register", "/verify-email", "/forgot-password", "/reset-password", "/locked", "/onboarding"]
       .includes(pathname);
-    const nextPath = !exemptPath && authPath ? "/" : null;
+    // Return only to the fixed developer contact route, never an arbitrary URL.
+    const returnToContact = pathname === "/login"
+      && new URLSearchParams(window.location.search).get("return") === "contact";
+    const nextPath = !exemptPath && authPath ? (returnToContact ? "/contact" : "/") : null;
     if (nextPath && pathname !== nextPath) {
       window.history.replaceState(window.history.state, "", nextPath);
       lastKnownUrl.current = window.location.href;
@@ -432,6 +435,13 @@ export default function App() {
     "/locked": "locked",
   };
   const authRouteView = authRouteViews[pathname];
+
+  if (pathname === "/contact") {
+    const supportAvailable = Boolean(runtimeStatus && !runtimeStatus.maintenanceMode
+      && isFeatureEnabled(runtimeStatus.features ?? {}, featureForPage("support-hub")));
+    return <DeveloperContactPage canSubmit={supportAvailable && Boolean(organization?.id)}
+      temporarilyUnavailable={!supportAvailable} />;
+  }
 
   const invitationRoute = pathname === "/accept-invitation";
   if (invitationRoute) {

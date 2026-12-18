@@ -1,4 +1,5 @@
 import { Wrench } from "lucide-react";
+import { DeveloperAuthTopbar } from "../../components/forms/DeveloperAuthTopbar";
 import { PageHeader } from "../../components/ui/PageHeader";
 
 export function MaintenancePage({ message, estimatedRecoveryAt, onSignOut }: {
@@ -8,7 +9,8 @@ export function MaintenancePage({ message, estimatedRecoveryAt, onSignOut }: {
 }) {
   const recovery = estimatedRecoveryAt ? new Date(estimatedRecoveryAt) : null;
   return (
-    <>
+    <main className="public-auth">
+      <DeveloperAuthTopbar />
       <PageHeader eyebrow="MAINTENANCE" title="Platform maintenance" description={message} />
       <section className="panel center-panel">
         <div className="empty-state-box">
@@ -19,6 +21,6 @@ export function MaintenancePage({ message, estimatedRecoveryAt, onSignOut }: {
           <button type="button" className="button button-secondary" onClick={onSignOut}>Sign out</button>
         </div>
       </section>
-    </>
+    </main>
   );
 }

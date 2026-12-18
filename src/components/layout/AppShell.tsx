@@ -1,3 +1,4 @@
+import { DeveloperBrandMark } from "../brand/DeveloperBrandMark";
 import { getUserMessage } from "../../lib/errors";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
@@ -941,7 +942,7 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
       <aside id="developer-sidebar" className={`sidebar${sidebarOpen ? " sidebar--open" : ""}`} aria-label="Developer navigation">
         <div className="sidebar-brand-row">
           <button className="brand-lockup" type="button" onClick={() => navigate("overview")} aria-label="Open workspace overview">
-            <img src="/pesaguard-brand-mark.svg" alt="" width="30" height="32" />
+            <DeveloperBrandMark width="30" height="32" />
             <span className="brand-name">Pesa<span>Guard</span></span>
           </button>
           <button
