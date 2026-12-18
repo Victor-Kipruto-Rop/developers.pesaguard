@@ -171,7 +171,7 @@ export function SettingsView({context,setEnvironment,openGoLive}:{context:Contex
  case "profile":body=<section className="st-profile" aria-label="Profile settings">
  <Panel title="Profile picture">
   <Avatar name={p.display} url={p.avatar} change={x=>field("profile","avatar",x)} label="Change photo" role={`Developer · ${context.role}`}/>
-  <p className="st-profile-note">JPG, PNG or WebP. Up to 2 MB.</p>{errors.avatar&&<p className="st-error">{errors.avatar}</p>}
+  <p className="st-help">JPG, PNG or WebP. Up to 2 MB.</p>{errors.avatar&&<p className="st-error">{errors.avatar}</p>}
  </Panel>
  <Panel title="Personal information">
   <form onSubmit={apply} aria-label="Edit personal information">
@@ -180,7 +180,7 @@ export function SettingsView({context,setEnvironment,openGoLive}:{context:Contex
     {fld("profile","display","Display name",undefined,70)}{fld("profile","title","Job title",undefined,100)}
     <div id="st-email" className="st-profile-email">
      <label className="st-field" htmlFor="sample-profile-email">Email address</label>
-     <div className="st-profile-email-value"><input id="sample-profile-email" value={email} type="email" readOnly/><span className="st-profile-status positive">Sample verified</span></div>
+     <div className="st-profile-email-value"><input id="sample-profile-email" value={email} type="email" readOnly/><Tag>Sample verified</Tag></div>
     </div>
     {fld("profile","country","Country",strings(countries))}{fld("profile","zone","Time zone",strings(zones))}
    </Fields>
@@ -190,7 +190,7 @@ export function SettingsView({context,setEnvironment,openGoLive}:{context:Contex
     <button type="button" className="secondary" onClick={()=>block("Change email","This local preview cannot send a verification message or change a login identity.")}>Change email</button>
    </details>
    <div className="st-profile-actions">
-    {stale&&dirty&&<p className="st-profile-note" role="status">Settings were updated elsewhere. Cancel to load the latest version.</p>}
+    {stale&&dirty&&<p className="st-help" role="status">Settings were updated elsewhere. Cancel to load the latest version.</p>}
     <button type="button" className="secondary" disabled={busy||!dirty} onClick={reset}>Cancel</button>
     <button className="primary" disabled={busy||stale||!dirty}>{busy?"Saving…":"Save changes"}</button>
    </div>
@@ -200,9 +200,9 @@ export function SettingsView({context,setEnvironment,openGoLive}:{context:Contex
   <ul className="st-profile-providers">
    {(["Google","GitHub"] as const).map(provider=>{
     const linked=sampleProviders.includes(provider), Icon=provider==="GitHub"?Github:ShieldCheck;
-    return <li key={provider}><span className="st-profile-provider-icon"><Icon size={15} aria-hidden="true"/></span>
-     <div><strong>{provider}</strong><small>Authentication provider</small></div>
-     <span className={"st-profile-status"+(linked?" positive":"")}>{linked?"Connected (sample)":"Not connected"}</span></li>;
+    return <li key={provider}><Icon size={15} aria-hidden="true"/>
+     <div><strong>{provider}</strong><small className="muted">Authentication provider</small></div>
+     <Tag>{linked?"Connected (sample)":"Not connected"}</Tag></li>;
    })}
   </ul>
   <button type="button" className="text-link" onClick={()=>select("security",true,"st-providers")}>Manage sign-in providers <ArrowRight size={14}/></button>

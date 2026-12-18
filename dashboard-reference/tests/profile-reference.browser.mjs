@@ -14,8 +14,8 @@ try{
   const profile=page.getByRole("region",{name:"Profile settings"});
   await profile.getByRole("heading",{name:"Connected accounts"}).waitFor();
   assert.deepEqual(await profile.getByRole("heading").allTextContents(),["Profile picture","Personal information","Connected accounts"]);
-  assert.equal(await profile.locator(".st-panel").first().evaluate(e=>getComputedStyle(e).backgroundColor),"rgb(8, 8, 8)");
-  assert.equal(await profile.locator(".st-avatar").evaluate(e=>getComputedStyle(e).borderRadius),"50%");
+  assert.equal(await profile.locator(".st-panel").first().evaluate(e=>getComputedStyle(e).backgroundColor),await page.locator(".st-sidebar").evaluate(e=>getComputedStyle(e).backgroundColor));
+  assert.equal(await profile.locator(".st-avatar").evaluate(e=>getComputedStyle(e).borderRadius),"12px");
   assert.equal(await profile.getByLabel("Email address").getAttribute("readonly"),"");
   assert.equal(await profile.getByText("Sample verified",{exact:true}).count(),1);
   await profile.getByText("Additional details",{exact:true}).click();
