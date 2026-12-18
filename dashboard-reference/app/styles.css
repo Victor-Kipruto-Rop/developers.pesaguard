@@ -192,3 +192,24 @@ table code{font-size:12px}.wide-pair .panel:last-child{min-height:248px}
 @media(max-width:800px){
   .hooks-table tbody td:last-child{position:sticky;right:0;background:var(--bg);box-shadow:-3px 0 5px -5px var(--muted)}
 }
+
+/* Recent notices next to the dashboard's top-bar controls. */
+.dashboard-toast{top:82px}
+.notification-slot .dashboard-toast{top:12px}
+.notification-bell{position:relative;flex:none;border:0;background:transparent}
+.notification-count{position:absolute;top:1px;right:0;display:grid;place-items:center;min-width:17px;height:17px;padding:0 3px;border-radius:999px;background:var(--primary);color:white;font-size:10px;font-weight:700;line-height:1}
+.notification-inbox-overlay{background:#0f172a26}
+.notification-inbox{position:fixed;z-index:21;right:12px;top:78px;width:min(390px,calc(100% - 24px));max-height:calc(100dvh - 90px);overflow:auto;padding:14px;background:white;border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 32px #0f172a23}
+.notification-inbox .card-head{margin-bottom:2px}
+.notification-empty{padding:20px 0 8px;color:var(--muted)}
+.notification-list{list-style:none;padding:9px 0 0}
+.notification-entry{display:flex;gap:10px;padding:11px 8px;border-top:1px solid var(--border);overflow-wrap:anywhere}
+.notification-entry svg{flex:none;margin-top:2px;color:var(--notification-tone)}
+.notification-entry[data-tone="success"]{--notification-tone:#166534}
+.notification-entry[data-tone="error"]{--notification-tone:#991b1b}
+.notification-entry[data-tone="warning"]{--notification-tone:#92400e}
+.notification-entry[data-tone="info"]{--notification-tone:#3730a3}
+.notification-entry strong,.notification-entry span{display:block}
+.notification-entry strong{font-size:12px;color:var(--notification-tone)}
+.notification-entry span{font-size:13px}
+@media(max-width:360px){.topbar{padding-inline:8px;gap:4px}.top-actions{gap:4px}.top-actions>.pill{padding-inline:6px}}

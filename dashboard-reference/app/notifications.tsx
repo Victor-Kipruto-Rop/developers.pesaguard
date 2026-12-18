@@ -1,6 +1,7 @@
 "use client";
 
-import { CheckCircle2, CircleAlert, GripVertical, Info, TriangleAlert, X } from "lucide-react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { Bell, CheckCircle2, CircleAlert, GripVertical, Info, TriangleAlert, X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState,
   type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -13,10 +14,14 @@ const variants = {
 };
 type Tone = keyof typeof variants;
 type Notice = { id:number; tone:Tone; message:string };
+const HISTORY_LIMIT=20;
 type Point = { x:number; y:number };
 const Context = createContext<{
   notify:(tone:Tone, message:string)=>void;
   register:(element:HTMLDivElement)=>()=>void;
+  recent:Notice[];
+  unread:number;
+  openInbox:()=>void;
 } | null>(null);
 
 export function useNotification() {
@@ -26,23 +31,60 @@ export function useNotification() {
 }
 
 export function NotificationProvider({ children }:{children:ReactNode}) {
-  const [notice,setNotice]=useState<Notice|null>(null);
+  const [feed,setFeed]=useState<{notice:Notice|null;recent:Notice[];seen:number}>({notice:null,recent:[],seen:0});
   const [targets,setTargets]=useState<HTMLDivElement[]>([]);
   const next=useRef(0);
   const notify=useCallback((tone:Tone,message:string)=>{
     const id=++next.current;
-    setNotice(current=>current?.message===message && current.tone===tone ? current : {id,tone,message});
+    const notice={id,tone,message};
+    setFeed(current=>current.notice?.message===message && current.notice.tone===tone ? current : {
+      ...current, notice, recent:[notice,...current.recent].slice(0,HISTORY_LIMIT),
+    });
   },[]);
   const register=useCallback((element:HTMLDivElement)=>{
     setTargets(current=>[...current,element]);
     return ()=>setTargets(current=>current.filter(target=>target!==element));
   },[]);
-  const toast=notice && <Notification key={notice.id} notice={notice} close={()=>setNotice(null)}/>;
+  const openInbox=useCallback(()=>setFeed(current=>({...current,notice:null,seen:current.recent[0]?.id??current.seen})),[]);
+  const toast=feed.notice && <Notification key={feed.notice.id} notice={feed.notice}
+    close={()=>setFeed(current=>({...current,notice:null}))}/>;
   const target=targets.at(-1);
-  return <Context.Provider value={{notify,register}}>
+  const unread=feed.recent.filter(item=>item.id>feed.seen).length;
+  return <Context.Provider value={{notify,register,recent:feed.recent,unread,openInbox}}>
     {children}
     {target && toast ? createPortal(toast,target) : toast}
   </Context.Provider>;
+}
+
+export function NotificationBell() {
+  const feed=useContext(Context);
+  if(!feed) throw Error("The notification bell needs the dashboard provider.");
+  return <Dialog.Root onOpenChange={open=>{if(open)feed.openInbox();}}>
+    <Dialog.Trigger className="icon-button notification-bell" type="button"
+      aria-label={feed.unread ? `Notifications (${feed.unread} unread)` : "Notifications"} title="Notifications">
+      <Bell size={19} aria-hidden="true"/>
+      {!!feed.unread&&<span className="notification-count" aria-hidden="true">{feed.unread}</span>}
+    </Dialog.Trigger>
+    <Dialog.Portal>
+      <Dialog.Overlay className="overlay notification-inbox-overlay"/>
+      <Dialog.Content className="notification-inbox">
+        <div className="card-head">
+          <Dialog.Title>Notifications</Dialog.Title>
+          <Dialog.Close type="button" className="icon-button notification-bell" aria-label="Close notifications"><X size={18} aria-hidden="true"/></Dialog.Close>
+        </div>
+        <Dialog.Description className="muted">Recent activity in this preview session.</Dialog.Description>
+        {feed.recent.length?<ul className="notification-list">
+          {feed.recent.map(item=>{
+            const {Icon,label}=variants[item.tone];
+            return <li key={item.id} className="notification-entry" data-tone={item.tone}>
+              <Icon size={17} aria-hidden="true"/><div><strong>{label}</strong><span>{item.message}</span></div>
+            </li>;
+          })}
+        </ul>:<p className="notification-empty">No notifications yet.</p>}
+        <NotificationSlot/>
+      </Dialog.Content>
+    </Dialog.Portal>
+  </Dialog.Root>;
 }
 
 // Mount this inside a modal so its notification remains interactive and accessible
@@ -53,7 +95,7 @@ export function NotificationSlot() {
   useEffect(()=>{
     if(ref.current && register) return register(ref.current);
   },[register]);
-  return <div ref={ref}/>;
+  return <div ref={ref} className="notification-slot"/>;
 }
 
 function Notification({ notice, close }:{notice:Notice;close:()=>void}) {

@@ -1,5 +1,5 @@
 "use client";
-import { NotificationProvider, NotificationSlot, useNotification } from "./notifications";
+import { NotificationBell, NotificationSlot, useNotification } from "./notifications";
 import { Webhooks } from "./webhooks";
 import { ApiKeys } from "./api-keys";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -96,7 +96,7 @@ function Shell({page}:{page:string}) {
      <button type="button" className="menu icon-button" aria-label="Open navigation" onClick={()=>setNav(true)}><Menu size={22}/></button>
      <label className="search-bar"><Search size={16} aria-hidden="true"/><input ref={search} placeholder="Search docs, logs, keys…" aria-label="Search docs, logs, keys" onChange={e=>{setQuery(e.target.value);setPalette(true);e.currentTarget.value="";}} onKeyDown={e=>{if(e.key==="Enter")setPalette(true);}}/><kbd>/</kbd></label>
      <button type="button" className="search-mobile icon-button" aria-label="Search" onClick={()=>setPalette(true)}><Search size={20}/></button>
-     <div className="top-actions"><Pill tone="warn">Sample data</Pill><Link className="docs-link" href="/docs/">Docs <ArrowUpRight size={13}/></Link><button type="button" className="primary" onClick={()=>setGoLive(true)}>Go live</button></div>
+     <div className="top-actions"><Pill tone="warn">Sample data</Pill><NotificationBell/><Link className="docs-link" href="/docs/">Docs <ArrowUpRight size={13}/></Link><button type="button" className="primary" onClick={()=>setGoLive(true)}>Go live</button></div>
     </header>
     <main id="main" className="content">
      {!context.data ? <State kind={context.isError?"error":"loading"} message="Couldn’t load this sample workspace." retry={context.isError?()=>void context.refetch():undefined}/> :
@@ -120,7 +120,7 @@ function Shell({page}:{page:string}) {
  </Modal>
  </Tooltip.Provider>;
 }
-export function DashboardApp({page}:{page:string}) {const [client]=useState(()=>new QueryClient({defaultOptions:{queries:{retry:false,staleTime:12_000}}}));return <QueryClientProvider client={client}><NotificationProvider><Shell page={page}/></NotificationProvider></QueryClientProvider>;}
+export function DashboardApp({page}:{page:string}) {const [client]=useState(()=>new QueryClient({defaultOptions:{queries:{retry:false,staleTime:12_000}}}));return <QueryClientProvider client={client}><Shell page={page}/></QueryClientProvider>;}
 
 function Title({title,subtitle}:{title:string;subtitle?:string}) {return <div className="page-heading"><h1>{title}</h1>{subtitle&&<p>{subtitle}</p>}</div>;}
 function ProgressCard({data}:{data:Dashboard}) {

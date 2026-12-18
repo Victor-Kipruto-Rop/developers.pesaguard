@@ -15,6 +15,12 @@ try {
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
   assert.equal(await page.getByRole("heading",{name:"API usage"}).count(),1);
   assert.equal(await page.getByRole("table").count(),1);
+  const bell=page.getByRole("button",{name:/^Notifications/});
+  await bell.click();
+  const inbox=page.getByRole("dialog",{name:"Notifications",exact:true});
+  await inbox.getByText("No notifications yet.").waitFor();
+  await page.keyboard.press("Escape");
+  await inbox.waitFor({state:"hidden"});
   if(width===1440&&process.env.TEST_SCREENSHOT)await page.screenshot({path:process.env.TEST_SCREENSHOT,fullPage:true});
   if(width>=1024) {
    await page.getByRole("button",{name:/Select workspace/}).click();
@@ -45,6 +51,11 @@ try {
   assert.equal((await toast.boundingBox()).y,before.y);
   await closeToast();
   await toast.waitFor({state:"hidden"});
+  assert.equal(await bell.getAttribute("aria-label"),"Notifications (1 unread)");
+  await bell.click();
+  await inbox.getByText("Code copied.",{exact:true}).waitFor();
+  await inbox.getByRole("button",{name:"Close notifications"}).click();
+  assert.equal(await bell.getAttribute("aria-label"),"Notifications");
   await page.keyboard.press("Control+k");
   const dialog=page.getByRole("dialog");
   await dialog.getByRole("textbox",{name:"Search pages"}).fill("it_123");
@@ -52,6 +63,9 @@ try {
   await dialog.getByRole("textbox",{name:"Search pages"}).fill("changelog");
   await dialog.getByRole("button",{name:/Changelog/}).click();
   await page.getByRole("heading",{name:"Changelog",exact:true,level:1}).waitFor();
+  await bell.click();
+  await inbox.getByText("Code copied.",{exact:true}).waitFor();
+  await inbox.getByRole("button",{name:"Close notifications"}).click();
   if(width<1024)await page.getByRole("button",{name:"Open navigation"}).click();
   const navigation=page.getByRole("navigation",{name:"Dashboard navigation"}).filter({visible:true});
   await navigation.getByRole("link",{name:"API keys",exact:true}).click();
@@ -187,5 +201,5 @@ try {
   await ctx.close();
  }
  assert.deepEqual(outside,[]);
- console.log("Passed at 320, 768, 1024 and 1440 px: routes, navigation drawer, keyboard search, code copy, keys, webhook lifecycle and event selection, retry, toast colors/drag/keyboard/dismissal and Live isolation.");
+ console.log("Passed at 320, 768, 1024 and 1440 px: routes, navigation drawer, keyboard search, code copy, keys, webhook lifecycle and event selection, retry, toast colors/drag/keyboard/dismissal, notification bell history and Live isolation.");
 } finally{await browser.close();}
