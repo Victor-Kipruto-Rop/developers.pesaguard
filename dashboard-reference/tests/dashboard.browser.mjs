@@ -37,6 +37,17 @@ try {
   await navigation.getByRole("link",{name:"API keys",exact:true}).click();
   const inventory=page.getByRole("table");
   await inventory.getByText("Default secret key").waitFor();
+  const noBorder=el=>getComputedStyle(el).borderTopWidth==="0px";
+  assert(await page.getByRole("button",{name:"Create API key",exact:true}).evaluate(noBorder));
+  assert(await page.getByRole("button",{name:"Actions for Default secret key"}).evaluate(noBorder));
+  const pageSize=page.getByRole("button",{name:"Keys per page: 40",exact:true});
+  assert(await pageSize.evaluate(noBorder));
+  await pageSize.click();
+  const choices=page.getByRole("menuitemradio");
+  assert.deepEqual((await choices.allTextContents()).map(label=>label.trim()),["40 items","80 items","120 items"]);
+  await page.getByRole("menuitemradio",{name:"80 items"}).click();
+  await page.getByRole("button",{name:"Keys per page: 80",exact:true}).waitFor();
+  await page.getByText("Page 1 of 1 · 4 keys",{exact:true}).waitFor();
   assert.equal(await inventory.getByRole("row").count(),5);
   if(width===1440&&process.env.TEST_KEYS_SCREENSHOT)await page.screenshot({path:process.env.TEST_KEYS_SCREENSHOT,fullPage:true});
   await page.getByRole("button",{name:"Copy masked reference for Default secret key"}).click();

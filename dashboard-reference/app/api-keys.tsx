@@ -3,16 +3,20 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ellipsis, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { KEY_SCOPES, mockApi, type Key, type KeyType } from "../lib/mock-api";
 import type { Environment } from "../lib/navigation";
+
+const PAGE_SIZES = [40, 80, 120] as const;
 
 type Action = { mode: "create" } | { mode: "edit" | "delete"; key: Key } | { mode: "reveal"; value: string };
 
 export function ApiKeys({ env }: { env: Environment }) {
   const keyQuery = useQuery({ queryKey: ["keys", env], queryFn: () => mockApi.keys(env) });
   const client = useQueryClient();
+  const [pageSize, setPageSize] = useState<number>(40);
+  const [page, setPage] = useState(1);
   const [action, setAction] = useState<Action | null>(null);
   const [name, setName] = useState("");
   const [type, setType] = useState<KeyType>("Secret");
@@ -24,6 +28,10 @@ export function ApiKeys({ env }: { env: Environment }) {
   const create = useRef<HTMLButtonElement>(null);
   const restore = useRef<HTMLButtonElement | null>(null);
   const isTest = env === "test";
+  const keys = keyQuery.data ?? [];
+  const pageCount = Math.max(1, Math.ceil(keys.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const pageKeys = keys.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   function open(next: Action, trigger: HTMLButtonElement | null) {
     if (!isTest || writing.current) return;
@@ -51,7 +59,7 @@ export function ApiKeys({ env }: { env: Environment }) {
       if (action.mode === "create") {
         const value = await mockApi.issue(env, name, scope, type);
         await client.invalidateQueries({ queryKey: ["keys", env] });
-        setAction({ mode: "reveal", value }); setFeedback("Sample key created.");
+        setPage(1); setAction({ mode: "reveal", value }); setFeedback("Sample key created.");
       } else if (action.mode === "edit") {
         await mockApi.editKey(env, action.key.id, name, scope);
         await client.invalidateQueries({ queryKey: ["keys", env] });
@@ -60,6 +68,7 @@ export function ApiKeys({ env }: { env: Environment }) {
         await mockApi.deleteKey(env, action.key.id);
         restore.current = create.current;
         await client.invalidateQueries({ queryKey: ["keys", env] });
+        setPage(Math.min(currentPage, Math.max(1, Math.ceil((keys.length - 1) / pageSize))));
         setAction(null); setFeedback("Sample key deleted.");
       }
     } catch (err) {
@@ -80,7 +89,7 @@ export function ApiKeys({ env }: { env: Environment }) {
         <h1>API keys</h1>
         <p>Authenticate requests to the API. Treat secret keys like passwords.</p>
       </div>
-      <button ref={create} type="button" className="primary" disabled={!isTest}
+      <button ref={create} type="button" className="primary key-create" disabled={!isTest}
         onClick={e => open({ mode:"create" }, e.currentTarget)}><Plus aria-hidden="true" size={14}/> Create API key</button>
     </div>
     <section className="panel keys-panel" aria-labelledby="key-list-heading">
@@ -91,10 +100,10 @@ export function ApiKeys({ env }: { env: Environment }) {
       {keyQuery.isError ? <p role="alert" className="state">Couldn’t load sample keys. <button className="text-link" type="button" onClick={() => void keyQuery.refetch()}>Retry</button></p> :
         keyQuery.isPending ? <p role="status" className="state">Loading keys…</p> :
         !keyQuery.data.length ? <p className="state">No keys in this environment.</p> :
-        <div className="table-scroll keys-scroll" role="region" aria-label="API key inventory" tabIndex={0}>
+        <><div className="table-scroll keys-scroll" role="region" aria-label="API key inventory" tabIndex={0}>
           <table className="keys-table">
             <thead><tr>{["Name","Key","Type","Created","Last used"].map(label => <th key={label} scope="col">{label}</th>)}<th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
-            <tbody>{keyQuery.data.map(key =>
+            <tbody>{pageKeys.map(key =>
               <tr key={key.id}>
                 <td><strong>{key.name}</strong></td>
                 <td><div className="key-value"><code>{key.masked}</code><button type="button" className="text-link"
@@ -105,7 +114,33 @@ export function ApiKeys({ env }: { env: Environment }) {
                 <td>{isTest && <KeyActions keyRow={key} onAction={open}/>}</td>
               </tr>)}</tbody>
           </table>
-        </div>}
+        </div>
+        <nav className="key-pagination" aria-label="API key pagination">
+          <span>Page {currentPage} of {pageCount} · {keys.length} {keys.length === 1 ? "key" : "keys"}</span>
+          <Dropdown.Root>
+            <Dropdown.Trigger type="button" className="key-page-size" aria-label={`Keys per page: ${pageSize}`}>
+              {pageSize} items <ChevronDown aria-hidden="true" size={14}/>
+            </Dropdown.Trigger>
+            <Dropdown.Portal>
+              <Dropdown.Content className="key-action-menu" align="end" sideOffset={4} collisionPadding={8}>
+                <Dropdown.RadioGroup value={String(pageSize)} onValueChange={value => {
+                  const size = Number(value);
+                  if (PAGE_SIZES.some(option => option === size)) { setPageSize(size); setPage(1); }
+                }}>
+                  {PAGE_SIZES.map(size => <Dropdown.RadioItem className="key-action-item key-page-option" value={String(size)} key={size}>
+                    {size} items <Dropdown.ItemIndicator><Check aria-hidden="true" size={14}/></Dropdown.ItemIndicator>
+                  </Dropdown.RadioItem>)}
+                </Dropdown.RadioGroup>
+              </Dropdown.Content>
+            </Dropdown.Portal>
+          </Dropdown.Root>
+          {pageCount > 1 && <>
+            <button type="button" className="icon-button key-action-trigger" aria-label="Previous page" disabled={currentPage === 1}
+              onClick={() => setPage(currentPage - 1)}><ChevronLeft aria-hidden="true" size={16}/></button>
+            <button type="button" className="icon-button key-action-trigger" aria-label="Next page" disabled={currentPage === pageCount}
+              onClick={() => setPage(currentPage + 1)}><ChevronRight aria-hidden="true" size={16}/></button>
+          </>}
+        </nav></>}
       {!action && <KeyFeedback {...{ feedback, error }}/>}
     </section>
 
