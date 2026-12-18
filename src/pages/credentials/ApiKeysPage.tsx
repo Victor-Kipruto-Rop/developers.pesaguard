@@ -1,4 +1,6 @@
 import { ActionFeedback, useToast } from "../../components/ui/ToastProvider";
+import { ProductionAccessPanel, useProductionAccess } from "./ProductionAccessPanel";
+import { canIssueProductionKey, selectProductionRequest, type ProductionRequest } from "./productionAccess";
 import { ValidatedForm } from "../../components/forms/ValidatedForm";
 import { getUserMessage } from "../../lib/errors";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
@@ -39,6 +41,7 @@ interface Project {
   id: string;
   name: string;
   status: string;
+  description?: string;
 }
 
 interface Environment {
@@ -105,9 +108,9 @@ function statusClass(status: string) {
   return "credential-status--other";
 }
 
-export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyId?: string) => void }) {
+export function ApiKeysPage({ onNavigate, productionEnabled = true }: { onNavigate: (page: PageId, apiKeyId?: string) => void; productionEnabled?: boolean }) {
   const { showToast } = useToast();
-  const { isAuthenticated, hasPermission } = useAuth();
+  const { isAuthenticated, hasPermission, organization, permissionsLoaded } = useAuth();
   const canRead = hasPermission("credential:read");
   const canCreate = hasPermission("credential:create");
   const canRotate = hasPermission("credential:rotate");
@@ -117,7 +120,7 @@ export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyI
   const [projects, setProjects] = useState<Project[]>([]);
   const [environments, setEnvironments] = useState<Environment[]>([]);
   const [scopes, setScopes] = useState<ApiScope[]>([]);
-  const [keys, setKeys] = useState<ApiKey[]>([]);
+  const [loadedKeys, setKeys] = useState<ApiKey[]>([]);
   const [projectId, setProjectId] = useState("");
   const [environmentId, setEnvironmentId] = useState("");
   const [loading, setLoading] = useState(false);
@@ -127,6 +130,7 @@ export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyI
   const [name, setName] = useState("");
   const [expiresIn, setExpiresIn] = useState("PT2160H");
   const [selectedScopes, setSelectedScopes] = useState<string[]>([]);
+  const [createdScope, setCreatedScope] = useState("");
   const [selectedKey, setSelectedKey] = useState<ApiKey | null>(null);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [createIdempotencyKey, setCreateIdempotencyKey] = useState("");
@@ -153,13 +157,37 @@ export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyI
     [environments, projectId],
   );
   const selectedEnvironment = projectEnvironments.find((environment) => environment.id === environmentId);
+  const selectedProject = projects.find((project) => project.id === projectId);
+  const isProduction = selectedEnvironment?.type === "PRODUCTION";
+  const canRequestProduction = hasPermission("production_access:request");
+  const canViewProduction = productionEnabled && isAuthenticated && permissionsLoaded && (canRequestProduction || hasPermission("production_access:review"));
+  const access = useProductionAccess(projectId, environmentId, organization?.id ?? "", isProduction && canViewProduction);
+  const assignableScopes = scopes.filter((scope) => scope.apiKeyAssignable && !scope.deprecated && !scope.restricted);
+  const grantedNames = access.request?.requestedScopes?.split(",").map((scope) => scope.trim()) ?? [];
+  const keyScopes = isProduction ? assignableScopes.filter((scope) => grantedNames.includes(scope.name)) : assignableScopes;
+  const scopeIdentity = JSON.stringify([organization?.id, projectId, environmentId]);
+  const canStartCreation = canCreate && !loading && selectedProject?.status === "ACTIVE"
+    && selectedEnvironment?.status === "ACTIVE" && keyScopes.length > 0 && (!isProduction || access.canIssue);
+  const openCreate = () => {
+    if (!canStartCreation) return;
+    setError("");
+    setNotice("");
+    setCreatedScope(scopeIdentity);
+    setSelectedScopes([]);
+    setName("");
+    setExpiresIn("PT2160H");
+    setCreateIdempotencyKey("");
+    setCreateRequestFingerprint("");
+    setCreateDialogOpen(true);
+  };
+  const keys = loadedKeys.filter((key) => key.projectId === projectId && key.environmentId === environmentId);
   const activeKeys = keys.filter((key) => key.status === "ACTIVE" || key.status === "EXPIRING").length;
   const expiringKeys = keys.filter((key) => key.status === "EXPIRING").length;
   const totalRequests = keys.reduce((sum, key) => sum + key.requestCount, 0);
 
   useEffect(() => {
     let current = true;
-    if (!isAuthenticated || (!canRead && !canCreate)) {
+    if (!isAuthenticated || (!canRead && !canCreate && !canViewProduction)) {
       setProjects([]);
       setEnvironments([]);
       setScopes([]);
@@ -200,7 +228,7 @@ export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyI
       });
 
     return () => { current = false; };
-  }, [isAuthenticated, canRead, canCreate]);
+  }, [isAuthenticated, canRead, canCreate, canViewProduction, organization?.id]);
 
   useEffect(() => {
     if (!projectEnvironments.some((environment) => environment.id === environmentId)) {
@@ -269,11 +297,11 @@ export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyI
   }, [canRead, environmentId, isAuthenticated, projectId]);
 
   useEffect(() => {
-    if (selectedScopes.length > 0 || scopes.length === 0) return;
-    const firstUsableScope = scopes.find((scope) =>
-      scope.apiKeyAssignable && !scope.deprecated && !scope.restricted);
-    if (firstUsableScope) setSelectedScopes([firstUsableScope.name]);
-  }, [scopes, selectedScopes.length]);
+    if (createDialogOpen && createdScope !== scopeIdentity) {
+      setSelectedScopes([]);
+      setCreateDialogOpen(false);
+    }
+  }, [createDialogOpen, createdScope, scopeIdentity]);
 
   useEffect(() => {
     if (!createDialogOpen) return;
@@ -314,6 +342,11 @@ export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyI
 
   async function createKey(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving || !canStartCreation || createdScope !== scopeIdentity) return;
+    if (isProduction && !canIssueProductionKey(access.request)) {
+      setError("This environment does not have confirmed active production access. Refresh your access status.");
+      return;
+    }
     if (!projectId || !environmentId || !name.trim()) {
       setError("Choose a project and environment, and enter a key name.");
       return;
@@ -322,7 +355,7 @@ export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyI
       setError("API keys can only be issued for an active environment.");
       return;
     }
-    if (selectedScopes.length === 0) {
+    if (selectedScopes.length === 0 || selectedScopes.some((name) => !keyScopes.some((scope) => scope.name === name))) {
       setError("Select at least one API scope for this key.");
       return;
     }
@@ -330,6 +363,19 @@ export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyI
     setError("");
     setNotice("");
     try {
+      if (isProduction) {
+        // Reconfirm the exact grant before issuing; the key endpoint still enforces its own policy.
+        const requests = await apiData<ProductionRequest[]>("/api/v1/production-access/requests");
+        if (!Array.isArray(requests)) throw new Error("Production access could not be checked.");
+        const currentRequest = selectProductionRequest(requests, projectId, environmentId);
+        const currentScopes = currentRequest?.requestedScopes?.split(",").map((scope) => scope.trim()) ?? [];
+        if (!canIssueProductionKey(currentRequest) || selectedScopes.some((scope) => !currentScopes.includes(scope))) {
+          setError("Production access or its scopes have changed. Check the refreshed status before creating a key.");
+          setCreateDialogOpen(false);
+          access.refresh();
+          return;
+        }
+      }
       const body = {
         name: name.trim(),
         scopes: [...selectedScopes].sort(),
@@ -555,12 +601,13 @@ export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyI
         title="API credentials"
         description="Issue environment-bound keys, constrain access, and respond to credential risk."
         action={<div className="credential-header-actions">
-          {canCreate && <button
+          {canCreate && !isProduction && <button
+            disabled={!canStartCreation}
             className="button button--primary"
             type="button"
             aria-haspopup="dialog"
             aria-expanded={createDialogOpen}
-            onClick={() => { setError(""); setNotice(""); setCreateDialogOpen(true); }}
+            onClick={openCreate}
           ><Plus size={15} />Create API key</button>}
           <a className="button button--secondary" href={`${externalLinks.docs}/security/`} target="_blank" rel="noreferrer">Key security guide <ArrowUpRight size={14} /></a>
         </div>}
@@ -569,6 +616,33 @@ export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyI
       <div className="credential-page">
       <ActionFeedback kind={error ? "error" : "success"} message={error || notice} />
 
+      <div className="credential-environment-flow">
+        {projects.length > 0 && <div className="credential-selectors">
+                <label><span>Project</span><select className="field-control" value={projectId} onChange={(event) => selectProject(event.target.value)} disabled={saving || loading || projects.length === 0}>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>
+                <label><span>Environment</span><select className="field-control" value={environmentId} onChange={(event) => selectEnvironment(event.target.value)} disabled={saving || loading || projectEnvironments.length === 0}>{projectEnvironments.map((environment) => <option key={environment.id} value={environment.id}>{environment.name} · {environment.type}</option>)}</select></label>
+              </div>}
+      {selectedProject && projectEnvironments.length > 0 && <div className="production-access-actions" aria-label="API key environment">
+        {["SANDBOX", "PRODUCTION"].map((type) => {
+          const matching = projectEnvironments.filter((item) => item.type === type);
+          if (!matching.length) return null;
+          return <button key={type} type="button" className={`button button--${selectedEnvironment?.type === type ? "primary" : "secondary"}`}
+            aria-pressed={selectedEnvironment?.type === type} disabled={saving} onClick={() => {
+              if (selectedEnvironment?.type === type) return;
+              selectEnvironment((matching.find((item) => item.status === "ACTIVE") ?? matching[0]).id);
+            }}>{type === "PRODUCTION" ? "Production" : "Sandbox"}</button>;
+        })}
+      </div>}
+      {selectedProject && !projectEnvironments.some((item) => item.type === "PRODUCTION") && productionEnabled && canViewProduction && !loading &&
+        <div className="production-access-actions"><p className="field-help">No Production environment is configured for this project.</p><button type="button" className="button button--secondary" onClick={() => onNavigate("environments")}>Manage environments</button></div>}
+      {isProduction && !productionEnabled && <section className="panel production-access-panel"><h2>Production access is temporarily unavailable</h2><p>Production key creation is paused. You can still use Sandbox.</p></section>}
+      {isProduction && productionEnabled && selectedProject && selectedEnvironment && <ProductionAccessPanel key={scopeIdentity}
+        access={access} project={selectedProject} environment={selectedEnvironment} organizationName={organization?.name ?? ""}
+        scopes={assignableScopes} canRequest={canRequestProduction} canView={canViewProduction}
+        onCreate={canStartCreation ? openCreate : undefined}
+        onGoLive={() => onNavigate("go-live")} showReadiness={hasPermission("production:view")}
+      />}
+      {isProduction && access.canIssue && canCreate && keyScopes.length === 0 && <p className="field-help">No assignable API scopes match this grant. Ask Developer Support to review the approved scope list.</p>}
+      </div>
       <section className="credential-summary credential-hero panel">
         <div className="credential-icon"><ShieldCheck size={20} /></div>
         <div className="credential-hero-copy">
@@ -612,10 +686,6 @@ export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyI
           {canRead ? <div className="credential-main">
             <section className="panel credential-filter-panel">
               <div className="panel-heading"><div><h2>Environment key inventory</h2><p>Key lists are scoped to one project and one environment.</p></div><span className="table-tag">{selectedEnvironment?.type ?? "NO ENVIRONMENT"}</span></div>
-              <div className="credential-selectors">
-                <label><span>Project</span><select className="field-control" value={projectId} onChange={(event) => selectProject(event.target.value)} disabled={loading || projects.length === 0}>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>
-                <label><span>Environment</span><select className="field-control" value={environmentId} onChange={(event) => selectEnvironment(event.target.value)} disabled={loading || projectEnvironments.length === 0}>{projectEnvironments.map((environment) => <option key={environment.id} value={environment.id}>{environment.name} · {environment.type}</option>)}</select></label>
-              </div>
               <div className="table-scroll credential-desktop-inventory">
                 <table className="data-table credential-table">
                   <thead><tr><th>KEY</th><th>BOUND ENVIRONMENT</th><th>SCOPES</th><th>LAST USED</th><th>REQUESTS</th><th>STATE</th><th><span className="visually-hidden">Actions</span></th></tr></thead>
@@ -678,31 +748,17 @@ export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyI
             setRenameTarget(null);
           }
         }}>
-          {createDialogOpen && canCreate ? (
+          {createDialogOpen && canCreate && createdScope === scopeIdentity ? (
             <section className="credential-modal credential-create-modal credential-create panel" role="dialog" aria-modal="true" aria-labelledby="credential-create-title">
               <div className="panel-heading">
                 <div className="credential-create-heading">
                   <span className="credential-modal-icon"><KeyRound size={18} /></span>
-                  <div><span className="section-eyebrow">ONE-TIME SECRET</span><h2 id="credential-create-title">Create API key</h2><p>Choose an environment and grant only the access this key needs.</p></div>
+                  <div><span className="section-eyebrow">ONE-TIME SECRET</span><h2 id="credential-create-title">{isProduction ? "Create production key" : "Create API key"}</h2><p>{selectedProject?.name} · {selectedEnvironment?.name}. Select only the access this key needs.</p></div>
                 </div>
                 <button className="credential-modal-close" type="button" aria-label="Close create API key dialog" disabled={saving} onClick={() => { setCreateDialogOpen(false); setError(""); }}><X size={18} /></button>
               </div>
               <ValidatedForm onSubmit={(event) => void createKey(event)}>
                 <div className="credential-create-fields">
-                  <div>
-                    <label className="field-label" htmlFor="credential-project">Project</label>
-                    <select id="credential-project" className="field-control" value={projectId} onChange={(event) => selectProject(event.target.value)} disabled={loading || projects.length === 0}>
-                      <option value="">Select project</option>
-                      {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="field-label" htmlFor="credential-environment">Environment binding</label>
-                    <select id="credential-environment" className="field-control" value={environmentId} onChange={(event) => selectEnvironment(event.target.value)} disabled={loading || projectEnvironments.length === 0}>
-                      <option value="">Select environment</option>
-                      {projectEnvironments.map((environment) => <option key={environment.id} value={environment.id}>{environment.name} · {environment.type} · {environment.status}</option>)}
-                    </select>
-                  </div>
                   <div>
                     <label className="field-label" htmlFor="credential-name">Key name</label>
                     <input id="credential-name" className="field-control" value={name} onChange={(event) => setName(event.target.value)} minLength={2} maxLength={120} placeholder="e.g. Payments system" required />
@@ -717,9 +773,9 @@ export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyI
                 <fieldset className="credential-scope-fieldset">
                   <legend>Allowed API scopes</legend>
                   <p className="field-help">Only the selected scopes will be attached to this credential.</p>
-                  {scopes.length === 0
+                  {keyScopes.length === 0
                     ? <p className="credential-empty-scopes">{loading ? "Loading scope catalog…" : "No scopes are available to assign."}</p>
-                    : <div className="credential-scope-list">{scopes.map((scope) => {
+                    : <div className="credential-scope-list">{keyScopes.map((scope) => {
                       const disabled = !scope.apiKeyAssignable || scope.deprecated || scope.restricted;
                       const unavailableNote = !scope.apiKeyAssignable ? " · Not implemented for API keys" : "";
                       return (
@@ -740,7 +796,7 @@ export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyI
                 {selectedEnvironment && selectedEnvironment.status !== "ACTIVE" && <p className="field-help">This environment is not active, so key issuance is disabled.</p>}
                 <div className="credential-modal-actions">
                   <button className="button button--secondary" type="button" disabled={saving} onClick={() => { setCreateDialogOpen(false); setError(""); }}>Cancel</button>
-                  <button className="button button--primary" type="submit" disabled={saving || loading || !isAuthenticated || !selectedEnvironment || selectedEnvironment.status !== "ACTIVE" || scopes.length === 0}>
+                  <button className="button button--primary" type="submit" disabled={saving || !canStartCreation || createdScope !== scopeIdentity || selectedScopes.length === 0}>
                     <Plus size={15} />{saving ? "Creating…" : "Create API key"}
                   </button>
                 </div>

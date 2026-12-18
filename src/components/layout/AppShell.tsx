@@ -1,6 +1,7 @@
+import "./DeveloperWorkspace.css";
 import { DeveloperBrandMark } from "../brand/DeveloperBrandMark";
 import { getUserMessage } from "../../lib/errors";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { createContext, useContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   Activity,
   ArrowRight,
@@ -14,9 +15,9 @@ import {
   FolderKanban,
   KeyRound,
   LogOut,
-  Moon,
   ExternalLink,
   Globe,
+  Gauge,
   LayoutDashboard,
   LifeBuoy,
   Menu,
@@ -60,6 +61,26 @@ type NotificationItem = {
 type NotificationInbox = { items: NotificationItem[]; unreadCount: number };
 type HeaderProject = { id: string; name: string };
 type HeaderEnvironment = { id: string; projectId: string; name: string; type: string; status: string; baseUrl: string };
+type DeveloperWorkspaceContext = {
+  project: HeaderProject | undefined;
+  environment: HeaderEnvironment | undefined;
+  loading: boolean;
+  error: string;
+  featureEnabled: (page: PageId) => boolean;
+};
+
+const DeveloperWorkspace = createContext<DeveloperWorkspaceContext>({
+  project: undefined,
+  environment: undefined,
+  loading: true,
+  error: "",
+  featureEnabled: () => false,
+});
+
+export function useDeveloperWorkspace() {
+  return useContext(DeveloperWorkspace);
+}
+
 type HeaderProjectList = { items: HeaderProject[] };
 type WorkspaceSearchResult = { id: string; type: "PROJECT" | "ENVIRONMENT" | "API_KEY" | "WEBHOOK" | "LOG"; label: string; detail: string; projectId: string | null };
 type ChangelogEntry = {
@@ -119,6 +140,29 @@ function readPageUsage(storageKey: string): PageUsage[] {
   }
 }
 
+const workspaceNavigationParents: Partial<Record<PageId, PageId>> = {
+  "project-overview": "projects",
+  "project-settings": "projects",
+  "project-activity": "projects",
+  environments: "projects",
+  "environment-detail": "projects",
+  "environment-settings": "projects",
+  "oauth-applications": "api-keys",
+  "service-accounts": "api-keys",
+  "api-catalog": "api-explorer",
+  "api-details": "api-explorer",
+  "api-versions": "api-explorer",
+  "api-endpoint": "api-explorer",
+  activity: "logs",
+  debugging: "logs",
+  "audit-logs": "logs",
+  "audit-details": "logs",
+  production: "go-live",
+  "production-access": "go-live",
+  "production-requirements": "go-live",
+  verification: "go-live",
+};
+
 function readSidebarCollapsed(storageKey: string): boolean {
   try {
     return window.localStorage.getItem(storageKey) === "true";
@@ -169,6 +213,7 @@ const commandEntries: CommandEntry[] = [
   { id: "report-issue", label: "Contact PesaGuard Support", detail: "Search help articles or submit a support ticket from the Support Center.", keywords: ["bug", "feedback", "support", "problem", "ticket"], group: "Commands", icon: FileText, action: { kind: "navigate", page: "support-hub" } },
   { id: "search-dashboard", label: "Dashboard", detail: "Open the workspace command overview.", keywords: ["home", "overview", "dashboard"], group: "Pages", icon: LayoutDashboard, action: { kind: "navigate", page: "overview" } },
   { id: "search-apis", label: "APIs", detail: "Browse API products and versions.", keywords: ["api", "products", "catalog"], group: "Pages", icon: Network, action: { kind: "navigate", page: "api-catalog" } },
+  { id: "search-load-testing", label: "Load testing", detail: "Open sandbox load testing.", keywords: ["load", "sandbox", "performance"], group: "Pages", icon: Gauge, action: { kind: "navigate", page: "load-testing" } },
   { id: "search-api-lifecycle", label: "API lifecycle", detail: "Follow an integration from discovery to production operations.", keywords: ["api lifecycle", "integration", "onboarding", "production", "deploy"], group: "Pages", icon: Activity, action: { kind: "navigate", page: "api-lifecycle" } },
   { id: "search-projects", label: "Projects", detail: "Search and manage projects.", keywords: ["project", "workspace"], group: "Pages", icon: FolderKanban, action: { kind: "navigate", page: "projects" } },
   { id: "search-environments", label: "Environments", detail: "Browse project environments.", keywords: ["environment", "sandbox", "staging", "production"], group: "Pages", icon: Globe, action: { kind: "navigate", page: "environments" } },
@@ -200,6 +245,10 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
   const activeNavigationLabel = navigationItems.find((item) => item.target.kind === "page" && item.target.page === activePage)?.label
     ?? activePage.replace(/-/g, " ");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [mobileSidebar, setMobileSidebar] = useState(() => window.matchMedia("(max-width: 850px)").matches);
+  const sidebarWasOpen = useRef(false);
+  const openSidebarRef = useRef<HTMLButtonElement>(null);
+  const closeSidebarRef = useRef<HTMLButtonElement>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => readSidebarCollapsed(sidebarStorageKey));
   const [selectorProjects, setSelectorProjects] = useState<HeaderProject[]>([]);
   const [selectorEnvironments, setSelectorEnvironments] = useState<HeaderEnvironment[]>([]);
@@ -207,7 +256,8 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
   const [selectedEnvironmentId, setSelectedEnvironmentId] = useState(
     () => readActiveEnvironmentContext().environmentId,
   );
-  const [selectorLoading, setSelectorLoading] = useState(false);
+  const [selectorLoading, setSelectorLoading] = useState(true);
+  const [workspaceReadyFor, setWorkspaceReadyFor] = useState<string | undefined>(undefined);
   const [selectorError, setSelectorError] = useState("");
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
@@ -301,11 +351,18 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
   useEffect(() => {
     const desktopQuery = window.matchMedia("(min-width: 851px)");
     function closeMobileNavigation(event: MediaQueryListEvent) {
+      setMobileSidebar(!event.matches);
       if (event.matches) setSidebarOpen(false);
     }
     desktopQuery.addEventListener("change", closeMobileNavigation);
     return () => desktopQuery.removeEventListener("change", closeMobileNavigation);
   }, []);
+
+  useEffect(() => {
+    if (mobileSidebar && sidebarOpen) closeSidebarRef.current?.focus();
+    else if (mobileSidebar && sidebarWasOpen.current) openSidebarRef.current?.focus();
+    sidebarWasOpen.current = sidebarOpen;
+  }, [mobileSidebar, sidebarOpen]);
 
   useEffect(() => {
     function closeProfileMenu(event: KeyboardEvent) {
@@ -410,6 +467,7 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
       .then((result) => {
         if (!Array.isArray(result.items)) throw new Error("The projects API returned an invalid list.");
         if (controller.signal.aborted) return;
+        setWorkspaceReadyFor(organization?.id ?? "personal");
         setSelectorProjects(result.items);
         const savedProjectId = readActiveProjectId();
         const project = result.items.find((item) => item.id === savedProjectId)
@@ -425,6 +483,7 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
       })
       .catch((cause: unknown) => {
         if (!controller.signal.aborted) {
+          setWorkspaceReadyFor(organization?.id ?? "personal");
           setSelectorError(getUserMessage(cause, "Projects could not be loaded."));
           setSelectorProjects([]);
         }
@@ -930,21 +989,24 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
   }
 
   return (
-    <div className={`app-shell${sidebarCollapsed ? " app-shell--sidebar-collapsed" : ""}`}>
+    <div className={`app-shell developer-workspace-shell${sidebarCollapsed ? " app-shell--sidebar-collapsed" : ""}`}>
       {sidebarOpen && (
         <button
           type="button"
           className="mobile-scrim"
-          aria-label="Close navigation"
+          tabIndex={-1}
+          aria-hidden="true"
           onClick={() => setSidebarOpen(false)}
         />
       )}
-      <aside id="developer-sidebar" className={`sidebar${sidebarOpen ? " sidebar--open" : ""}`} aria-label="Developer navigation">
+      <aside id="developer-sidebar" className={`sidebar${sidebarOpen ? " sidebar--open" : ""}`} aria-label="Developer navigation" inert={mobileSidebar && !sidebarOpen}>
         <div className="sidebar-brand-row">
           <button className="brand-lockup" type="button" onClick={() => navigate("overview")} aria-label="Open workspace overview">
             <DeveloperBrandMark width="30" height="32" />
             <span className="brand-name">Pesa<span>Guard</span></span>
           </button>
+          {mobileSidebar && <button type="button" className="icon-button workspace-close-nav" aria-label="Close navigation"
+            ref={closeSidebarRef} onClick={() => setSidebarOpen(false)}><X size={18} aria-hidden="true" /></button>}
           <button
             className="sidebar-collapse-button"
             type="button"
@@ -958,22 +1020,27 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
         </div>
 
         <div className="workspace-switcher-wrap">
-          <div className="workspace-switcher" aria-label="Personal account" title={sidebarCollapsed ? profileName : undefined}>
-            <span className="workspace-avatar">{profileName.slice(0, 1).toUpperCase()}</span>
+          <div className="workspace-switcher" aria-label="Current workspace" title={sidebarCollapsed ? organization?.name || profileName : undefined}>
+            <span className="workspace-avatar">{(organization?.name || profileName).slice(0, 1).toUpperCase()}</span>
             <span className="workspace-copy">
-              <span className="workspace-label">Personal account</span>
-              <strong>{profileName}</strong>
+              <span className="workspace-label">Developer workspace</span>
+              <strong>{organization?.name || profileName}</strong>
             </span>
           </div>
         </div>
 
         <nav className="side-nav" ref={sideNavRef} aria-label="Main navigation">
           {navigationIndicator && <span className="side-nav-active-indicator" style={navigationIndicator} aria-hidden="true" />}
-          {(["Overview", "Build", "Monitor", "Resources"] as const).map((group) => (
+          {(["Overview", "Build", "Monitor", "Launch", "Resources"] as const).map((group) => (
             <section className="nav-section" key={group} aria-label={group}>
-              <p className="nav-section-title">{group}</p>
+              {(group === "Build" || group === "Monitor") && <p className="nav-section-title">{group}</p>}
               {navigationItems
                 .filter((item) => item.group === group)
+                .map((item) => item.id === "logs" && connected && permissionsLoaded
+                  && (!hasPermission("usage:read") || !isFeatureEnabled(features, featureForPage("logs")))
+                  && hasPermission("audit:read")
+                  ? { ...item, target: { kind: "page", page: "activity" } as const }
+                  : item)
                 .filter((item) => item.target.kind !== "page" || isFeatureEnabled(features, featureForPage(item.target.page)))
                 .filter((item) => {
                   if (!connected || !permissionsLoaded || item.target.kind !== "page") return true;
@@ -982,16 +1049,17 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
                       : page === "environments" ? "environment:read"
                         : page === "api-keys" ? "credential:read"
                           : page === "webhooks" ? "webhook:read"
-                            : page === "usage" ? "usage:read"
+                            : (page === "usage" || page === "logs") ? "usage:read"
                               : page === "activity" ? "audit:read"
                                 : page === "security-center" ? "security:read" : null;
                   if (!required) return true;
-                  if (page === "api-keys") return hasPermission(required) || hasPermission("credential:create");
+                  if (page === "api-keys") return hasPermission(required) || hasPermission("credential:create") || (isFeatureEnabled(features, "productionAccess") && (hasPermission("production_access:request") || hasPermission("production_access:review")));
                   if (page === "webhooks") return hasPermission(required) || hasPermission("webhook:create");
                   return hasPermission(required);
                 })
                 .map(({ id, label, icon: Icon, target }) => {
                   const selected = target.kind === "page" && activePage === target.page;
+                  const selectedGroup = target.kind === "page" && workspaceNavigationParents[activePage] === target.page;
                   return target.kind === "external" ? (
                     <a className="nav-item" key={id} href={target.href} target="_blank" rel="noreferrer" aria-label={label} title={sidebarCollapsed ? label : undefined}>
                       <Icon size={17} strokeWidth={1.8} aria-hidden="true" />
@@ -1000,7 +1068,7 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
                     </a>
                   ) : (
                     <button
-                      className={`nav-item${selected || (target.kind === "drawer" && navigationDrawer === target.drawer) ? " nav-item--active" : ""}`}
+                      className={`nav-item${selected || selectedGroup || (target.kind === "drawer" && navigationDrawer === target.drawer) ? " nav-item--active" : ""}`}
                       key={id}
                       onClick={() => openNavigationTarget(target)}
                       aria-current={selected ? "page" : undefined}
@@ -1020,15 +1088,15 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
         <div className="sidebar-bottom">
           <div className="sidebar-status">
             <span className={`status-dot ${connected ? "status-dot--ok" : "status-dot--muted"}`} />
-            <span>API service</span>
-            <strong>{connected ? "Connected" : "Not connected"}</strong>
+            <span>Workspace session</span>
+            <strong>{connected ? "Signed in" : "Not signed in"}</strong>
           </div>
           <div className="profile-menu-wrap" ref={profileMenuRef}>
             <button className="profile-chip" type="button" aria-haspopup="menu" aria-expanded={profileMenuOpen} aria-label={`Developer profile: ${profileName}`} title={sidebarCollapsed ? profileName : undefined} onClick={() => setProfileMenuOpen((open) => !open)}>
               <span className="profile-avatar">{profileName.slice(0, 2).toUpperCase()}</span>
               <span className="profile-copy">
                 <strong>{profileName}</strong>
-                <small>{connected ? "Authenticated" : "Developer preview"}</small>
+                <small>{user?.email || (connected ? "Developer account" : "Developer preview")}</small>
               </span>
               <ChevronDown size={14} aria-hidden="true" />
             </button>
@@ -1039,18 +1107,17 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
               </div>
               <button type="button" role="menuitem" onClick={() => { setProfileMenuOpen(false); onNavigate("account-settings"); }}><UserRound size={15} />Account settings</button>
               <button type="button" role="menuitem" onClick={() => { setProfileMenuOpen(false); setShortcutHelpOpen(true); }}><CircleHelp size={15} />Keyboard shortcuts</button>
-              <button type="button" role="menuitem" disabled aria-disabled="true">
-                <Moon size={15} /><span>Dark theme · Always on</span>
-              </button>
+              <button type="button" role="menuitem" onClick={() => { setProfileMenuOpen(false); setNavigationDrawer("changelog"); }}><FileText size={15} />Changelog</button>
               <button type="button" role="menuitem" className="profile-menu-logout" disabled={!connected} onClick={() => { setProfileMenuOpen(false); void logout(); }}><LogOut size={15} />Log out</button>
             </div>}
           </div>
         </div>
       </aside>
 
-      <div className="shell-main">
+      <div className="shell-main" inert={mobileSidebar && sidebarOpen}>
         <header className="topbar">
           <button
+            ref={openSidebarRef}
             className="icon-button mobile-menu-button"
             aria-label="Open navigation"
             aria-expanded={sidebarOpen}
@@ -1084,13 +1151,13 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
               <label className="visually-hidden" htmlFor="active-environment">Active environment</label>
               <select
                 id="active-environment"
-                aria-label={`Active environment${selectorEnvironments.find((environment) => environment.id === selectedEnvironmentId)?.type === "PRODUCTION" ? " — live production" : ""}`}
+                aria-label={`Active environment${selectorEnvironments.find((environment) => environment.id === selectedEnvironmentId)?.type === "PRODUCTION" ? ", production selected" : ""}`}
                 value={selectedEnvironmentId}
                 disabled={!connected || selectorLoading || selectorEnvironments.length === 0}
                 onChange={(event) => changeActiveEnvironment(event.target.value)}
               >
                 {selectorEnvironments.length === 0 && <option value="">Select environment</option>}
-                {selectorEnvironments.map((environment) => <option key={environment.id} value={environment.id} disabled={environment.status !== "ACTIVE"}>{environment.name}{environment.type === "PRODUCTION" ? " · LIVE" : ""}</option>)}
+                {selectorEnvironments.map((environment) => <option key={environment.id} value={environment.id} disabled={environment.status !== "ACTIVE"}>{environment.name}{environment.type === "PRODUCTION" && !/production/i.test(environment.name) ? " · Production" : environment.type === "SANDBOX" && !/sandbox/i.test(environment.name) ? " · Sandbox" : ""}</option>)}
               </select>
               {selectorError && <span className="visually-hidden" role="status">{selectorError}</span>}
             </div>
@@ -1169,7 +1236,33 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
         </header>
 
         <main className="main-content" id="main-content">
-          {children}
+          {(workspaceNavigationParents[activePage] === "projects" || activePage === "projects")
+            && permissionsLoaded && hasPermission("project:read") && hasPermission("environment:read") && (
+              <nav className="workspace-section-nav" aria-label="Project views">
+                <button type="button" aria-current={activePage === "projects" ? "page" : undefined} onClick={() => navigate("projects")}>Projects</button>
+                <button type="button" aria-current={activePage === "environments" ? "page" : undefined} onClick={() => navigate("environments")}>Environments</button>
+              </nav>
+          )}
+          {(activePage === "logs" || activePage === "activity") && permissionsLoaded
+            && hasPermission("audit:read") && hasPermission("usage:read")
+            && isFeatureEnabled(features, featureForPage("activity")) && isFeatureEnabled(features, featureForPage("logs")) && (
+              <nav className="workspace-section-nav" aria-label="Log views">
+                <button type="button" aria-current={activePage === "logs" ? "page" : undefined} onClick={() => navigate("logs")}>Request logs</button>
+                <button type="button" aria-current={activePage === "activity" ? "page" : undefined} onClick={() => navigate("activity")}>Activity</button>
+              </nav>
+          )}
+          <DeveloperWorkspace.Provider value={{
+            project: workspaceReadyFor === (organization?.id ?? "personal")
+              ? selectorProjects.find((project) => project.id === selectedProjectId) : undefined,
+            environment: workspaceReadyFor === (organization?.id ?? "personal")
+              ? selectorEnvironments.find((environment) => environment.id === selectedEnvironmentId && environment.projectId === selectedProjectId && environment.status === "ACTIVE")
+              : undefined,
+            loading: selectorLoading || workspaceReadyFor !== (organization?.id ?? "personal"),
+            error: selectorError,
+            featureEnabled: (page) => isFeatureEnabled(features, featureForPage(page)),
+          }}>
+            {children}
+          </DeveloperWorkspace.Provider>
         </main>
       </div>
 

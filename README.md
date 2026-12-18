@@ -61,3 +61,21 @@ build before a bundle can route credentials to the wrong service. Build variable
 For an isolated browser fixture build only:
 `VITE_API_BASE_URL=http://127.0.0.1:4205 npm run build -- --mode fixture`.
 Do not deploy a fixture build.
+
+### Production API key workflow
+
+In the signed-in portal, choose a project, then **API Keys → Production**.
+The access card is scoped to that exact project and environment. First-time
+requesters confirm the prefilled workspace and application details, select real
+API scopes, and add their expected usage and security details. Review and
+activation remain backend decisions; approval alone does not unlock issuance.
+An active, unexpired grant allows authorized teammates to create additional keys
+with scopes listed on that grant without another application. The existing
+credential API still checks role and environment policy, and the secret is shown
+once. Verify and launch live traffic separately in **Go Live**.
+
+To run the browser fixture, build and preview in fixture mode with
+`VITE_API_BASE_URL=http://127.0.0.1:4397`, then run
+`node tests/developer-production.browser.mjs` with Playwright and Chromium
+available. The fixture intercepts all API calls; it does not request access or
+create credentials on a real server.
