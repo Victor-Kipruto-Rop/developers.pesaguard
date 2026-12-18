@@ -86,3 +86,11 @@ A production adapter needs server-authorized retention, redaction, grouping, dur
 The Resources sidebar links to the existing public Documentation, OpenAPI reference, Changelog and Status websites. The preview does not generate local copies of these pages. Sandbox and Live intentionally use the same official destinations; no workspace data or credentials travel with the links. Contextual documentation links use the same allowlisted configuration in `lib/resources.ts`. Sample playground, webhook tooling, and downloadable example files remain local to the preview.
 
 Run `TEST_ORIGIN=http://127.0.0.1:3001 node tests/resources.browser.mjs` to check desktop and mobile links, keyboard activation, and new-tab behavior. The browser test intercepts the public destination request locally; verify external availability separately with an ordinary HTTP GET.
+
+### Team
+
+Open `/team/` for the workspace members, invitations, access comparison, and audit views. The same workspace state is shown in Test and Live; environment grants are per member. Inviting, resending, revoking, accepting/declining, and changing membership all run against in-memory fixtures. Reloading resets the preview. The acceptance drawer uses an explicit simulated identity and email verification, not a real login or a shareable invitation link. No emails, invitation tokens, production role changes, or credential revocations are generated. Owner removal is blocked; production ownership transfer is intentionally unavailable in the preview.
+
+The existing Developer API has organization invitation routes, token preview/accept/decline routes, and built-in organization roles. The preview uses the corresponding role identifiers where available; its matrix is illustrative, not a replacement for server-side RBAC. A live adapter must reuse the existing identity, token delivery, email proof, MFA, permission, session revocation and audit contracts. No such backend is connected to this static preview.
+
+Run `node tests/team-model.mjs` and `TEST_ORIGIN=http://127.0.0.1:3001 node tests/team.browser.mjs` to verify the preview.

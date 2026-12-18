@@ -1,5 +1,6 @@
 "use client";
 
+import { TeamView } from "./team-view";
 import { ResourceLink } from "./resource-link";
 
 import { ErrorsView } from "./errors-view";
@@ -119,7 +120,7 @@ function Shell({page}:{page:string}) {
      {!context.data ? <State kind={context.isError?"error":"loading"} message="Couldn’t load this sample workspace." retry={context.isError?()=>void context.refetch():undefined}/> :
       lockReason(entry,context.data)?<Card title={entry.label}><State kind="empty" message={lockReason(entry,context.data)}/></Card> :
       !dashboard.data?<State kind={dashboard.isError?"error":"loading"} message="Couldn’t load sample dashboard data." retry={dashboard.isError?()=>void dashboard.refetch():undefined}/>:
-      <Page key={`${page}:${env}`} page={page} env={env} data={dashboard.data} workspace={context.data.workspace} project={context.data.project} manage={context.data.permissions.includes("manage")}/>}
+      <Page key={page==="team"?page:`${page}:${env}`} context={context.data} page={page} env={env} data={dashboard.data} workspace={context.data.workspace} project={context.data.project} manage={context.data.permissions.includes("manage")}/>}
     </main>
    </div>
  </div>
@@ -179,15 +180,17 @@ function useFormAction() {
  return {busy,run};
 }
 function Account({page,env,workspace}:{page:string;env:Environment;workspace:string}){
- const a=useFormAction();const [value,setValue]=useState(page==="settings"?workspace:"");const [role,setRole]=useState<"Developer"|"Support">("Developer");const q=useQuery({queryKey:["team",env],queryFn:()=>mockApi.team(),enabled:page==="team"});
- const onSubmit=(e:FormEvent)=>{e.preventDefault();void a.run(async()=>{if(page==="settings")await mockApi.saveWorkspace(env,value);else{await mockApi.invite(env,value,role);setValue("");}},page==="settings"?"Sample settings saved.":"Sample invitation added. No email was sent.");};
- return <><Title title={page==="team"?"Team members":page==="settings"?"Settings":"Billing"}/>
+ const a=useFormAction();const [value,setValue]=useState(page==="settings"?workspace:"");
+ const onSubmit=(e:FormEvent)=>{e.preventDefault();void a.run(()=>mockApi.saveWorkspace(env,value),"Sample settings saved.");};
+ return <><Title title={page==="settings"?"Settings":"Billing"}/>
  {page==="billing"?<Card title="Plan"><Pill>Prototype</Pill><State kind="empty" message="No billing provider or payment data is connected."/></Card>:
- <Card title={page==="team"?"Invite a member":"Workspace settings"}><form className="form" onSubmit={onSubmit}><label>{page==="team"?"Email address":"Workspace name"}<input type={page==="team"?"email":"text"} required value={value} onChange={e=>setValue(e.target.value)}/></label>
- {page==="team"&&<label>Role<select value={role} onChange={e=>setRole(e.target.value==="Support"?"Support":"Developer")}><option>Developer</option><option>Support</option></select></label>}
- <button type="submit" className="primary" disabled={a.busy||env!=="test"}>{page==="team"?"Invite":"Save changes"}</button></form></Card>}
- {page==="team"&&<Card title="Members">{q.isPending?<State kind="loading"/>:q.isError?<State kind="error" message="Couldn’t load team members." retry={()=>void q.refetch()}/>:
- <ul className="rows">{q.data.map(m=><li key={m.id}><span><strong>{m.name}</strong><small className="muted">{m.email}</small></span><span>{m.role} <Pill tone={m.status==="Active"?"good":"warn"}>{m.status}</Pill></span></li>)}</ul>}</Card>}</>;
+ <Card title="Workspace settings"><form className="form" onSubmit={onSubmit}><label>Workspace name<input type="text" required value={value} onChange={e=>setValue(e.target.value)}/></label>
+ <button type="submit" className="primary" disabled={a.busy||env!=="test"}>Save changes</button></form></Card>}</>;
+}
+function ScopedTeam({context,manage}:{context:Context;manage:boolean}){
+ const scope=useMemo(()=>({workspaceId:context.workspaceId,workspaceName:context.workspace,defaultProject:{id:context.projectId,name:context.project},
+  actorId:context.actorId,manage}),[context.workspaceId,context.workspace,context.projectId,context.project,context.actorId,manage]);
+ return <TeamView key={scope.workspaceId+":"+scope.actorId} scope={scope}/>;
 }
 function ScopedRequestLogs({workspace,project,env}:{workspace:string;project:string;env:Environment}){
  const scope=useMemo(()=>({workspace,project,env}),[workspace,project,env]);
@@ -205,7 +208,7 @@ function ScopedErrors({workspace,project,env,manage}:{workspace:string;project:s
  const scope=useMemo(()=>({workspace,project,env}),[workspace,project,env]);
  return <ErrorsView key={JSON.stringify([scope,manage])} scope={scope} manage={manage}/>;
 }
-function Page(props:Props & {page:string;workspace:string;project:string;manage:boolean}) {
+function Page(props:Props & {context:Context;page:string;workspace:string;project:string;manage:boolean}) {
  const {page,env,data}=props;
  switch(page){
  case "home":return <DeveloperOverview workspace={props.workspace} env={env} setup={data.setup}/>;
@@ -217,7 +220,8 @@ function Page(props:Props & {page:string;workspace:string;project:string;manage:
  case "events":return <ScopedEvents workspace={props.workspace} project={props.project} env={env} manage={props.manage}/>;
  case "errors":return <ScopedErrors workspace={props.workspace} project={props.project} env={env} manage={props.manage}/>;
  case "usage":return <ScopedUsage workspace={props.workspace} project={props.project} env={env} manage={props.manage}/>;
- case "team":case "billing":case "settings":return <Account {...props}/>;
+ case "team":return <ScopedTeam context={props.context} manage={props.manage}/>;
+ case "billing":case "settings":return <Account {...props}/>;
  case "sdks":return <SdkPage env={props.env}/>;
  default:return <State kind="empty" message="This page is not available." />;
  }

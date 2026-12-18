@@ -9,7 +9,6 @@ export type HookConfig = { name:string; url:string; description:string; types:st
 export type Hook = HookConfig & {id:string; status:"Active"|"Suspended"; created:string; fingerprint:string};
 export type HookDelivery = {id:string; endpointId:string; endpointName:string; event:string; status:"Delivered"|"Failed"; code:number; latency:number; attempt:number; created:string; replayOf?:string};
 export const hookDefaults = {timeout:10,maxAttempts:3};
-export type Member = { id:string; name:string; email:string; role:"Owner"|"Developer"|"Support"; status:"Active"|"Pending" };
 export const CHANGELOG = [{title:"New SDK version released",time:"2 days ago",body:"Sample release notes: refresh the example SDK to see the new code snippets."},{title:"Webhook retries now configurable",time:"1 week ago",body:"Sample release notes: retry controls are available in the prototype’s Webhooks view."}];
 const rows:RequestRow[] = [
   {id:"req_001",method:"POST",endpoint:"/v1/items",status:201,latency:142,time:"just now"},
@@ -30,7 +29,6 @@ const store = { test:{keys:[
   {id:"del_demo_success",endpointId:"hook_demo",endpointName:"Sample workspace endpoint",event:"item.created",status:"Delivered",code:204,latency:87,attempt:1,created:"2026-12-18T10:04:00Z"},
 ] as HookDelivery[],rows:[...rows],setup:3},
   live:{keys:[] as Key[],hooks:[] as Hook[],deliveries:[] as HookDelivery[],rows:[] as RequestRow[],setup:0} };
-let members:Member[] = [{id:"owner",name:"Developer",email:"developer@example.invalid",role:"Owner",status:"Active"}];
 let workspace = "Acme Inc";
 const clone = <T,>(value:T):T => structuredClone(value);
 const wait = () => new Promise<void>(resolve=>setTimeout(resolve,120));
@@ -70,7 +68,7 @@ function recordDelivery(env:Environment,hook:Hook,event:string,fail:boolean,prev
   return clone(row);
 }
 export const mockApi = {
-  async context(env:Environment): Promise<Context> { await wait(); return {workspace,project:"Default project",name:"Developer",role:"Owner",permissions:["read","manage","billing"],status:"active",environment:env}; },
+  async context(env:Environment): Promise<Context> { await wait(); return {workspace,workspaceId:"ws_preview_acme",actorId:"mem_owner",projectId:"prj_default",project:"Default project",name:"Developer",role:"Owner",permissions:["read","manage","billing"],status:"active",environment:env}; },
   async dashboard(env:Environment):Promise<Dashboard> { await wait(); const data=store[env]; return clone({setup:data.setup,requests:env==="test"?12480:0,success:env==="test"?99.4:0,p95:env==="test"?184:0,errors:env==="test"?74:0,openErrors:env==="test"?6:0,samples:data.rows,
     series:(env==="test"?[310,445,385,650,575,780,680,921,825,1020,940,1080]:[]).map((requests,index)=>({hour:`${String(index*2).padStart(2,"0")}:00`,requests})),
     health:[{name:"REST API",state:"Operational"},{name:"Webhooks",state:"Operational"},{name:"Dashboard",state:env==="test"?"Degraded":"Operational"}]}); },
@@ -144,9 +142,5 @@ export const mockApi = {
     if(!["/v1/items","/v1/items/it_123","/v1/events"].includes(endpoint))throw Error("Select a sample endpoint.");
     if(method==="POST")JSON.parse(raw); const result:RequestRow={id:opaque(),method,endpoint,status:method==="POST"?201:200,latency:114,time:"just now"};
     store[env].rows.unshift(result);store[env].setup=Math.max(store[env].hooks.some(h=>!["hook_demo","hook_paused"].includes(h.id))?4:3,store[env].setup);return { ...result, response:{id:"it_demo",mode:"test",sample:true} }; },
-  async team() { await wait(); return clone(members); },
-  async invite(env:Environment,email:string,role:"Developer"|"Support") { authorize(env); await wait();
-    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||members.some(m=>m.email.toLowerCase()===email.toLowerCase()))throw Error("Enter a new valid email address.");
-    members=[...members,{id:opaque(),name:email.split("@")[0],email,role,status:"Pending"}]; },
   async saveWorkspace(env:Environment,value:string) { authorize(env); await wait(); if(!value.trim())throw Error("Enter a workspace name.");workspace=value.trim(); },
 };

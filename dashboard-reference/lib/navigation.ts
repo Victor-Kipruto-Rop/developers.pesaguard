@@ -24,7 +24,7 @@ export const NAV = [
 ] as const;
 export const LOCAL_NAV = NAV.filter(entry=>!entry.resource);
 export const GROUPS: Section[] = ["", "Build", "Monitor", "Resources", "Account"];
-export type Context = { workspace:string; project:string; name:string; role:string; permissions:Permission[]; status:"active"|"inactive"; environment:Environment };
+export type Context = { workspaceId:string; actorId:string; projectId:string; workspace:string; project:string; name:string; role:string; permissions:Permission[]; status:"active"|"inactive"; environment:Environment };
 export const activeEntry = (pathname:string) => [...LOCAL_NAV].sort((a,b)=>b.href.length-a.href.length).find(e=>e.href==="/" ? pathname==="/" : (pathname+"/").startsWith(e.href));
 export function lockReason(e: Entry, context: Context) {
   if (!context.permissions.includes(e.permission)) return "Your role does not have access to this page.";
