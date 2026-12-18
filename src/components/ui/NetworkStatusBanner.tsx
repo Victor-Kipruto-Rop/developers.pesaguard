@@ -1,30 +1,22 @@
-import { useEffect, useRef, useState } from "react";
-import { Wifi, WifiOff } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { useNetworkStatus } from "../../context/NetworkStatusContext";
+import { useToast } from "./ToastProvider";
 
-/** A persistent reminder while browser connectivity is absent. */
+/** Report connectivity transitions through the same popup as other feedback. */
 export function NetworkStatusBanner() {
   const { online } = useNetworkStatus();
-  const previousOnline = useRef(online);
-  const [restored, setRestored] = useState(false);
+  const { showToast } = useToast();
+  const previous = useRef<boolean | undefined>(undefined);
 
   useEffect(() => {
-    if (!previousOnline.current && online) {
-      setRestored(true);
-      const timer = window.setTimeout(() => setRestored(false), 4000);
-      previousOnline.current = online;
-      return () => window.clearTimeout(timer);
+    const wasOnline = previous.current;
+    previous.current = online;
+    if (!online && wasOnline !== false) {
+      showToast({ kind: "warning", title: "You’re offline", message: "Some features may be unavailable until your connection returns." });
+    } else if (online && wasOnline === false) {
+      showToast({ kind: "success", title: "Connection restored" });
     }
-    if (!online) setRestored(false);
-    previousOnline.current = online;
-  }, [online]);
+  }, [online, showToast]);
 
-  if (online && !restored) return null;
-
-  return (
-    <div className={`network-status-banner${restored ? " network-status-banner--restored" : ""}`} role="status" aria-live="polite">
-      {restored ? <Wifi size={16} aria-hidden="true" /> : <WifiOff size={16} aria-hidden="true" />}
-      <span>{restored ? "Connection restored." : "You’re offline. Some features may be unavailable until your connection returns."}</span>
-    </div>
-  );
+  return null;
 }

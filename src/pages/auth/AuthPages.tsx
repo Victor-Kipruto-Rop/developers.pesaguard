@@ -1,3 +1,4 @@
+import { ActionFeedback, invalidFormToast, useToast } from "../../components/ui/ToastProvider";
 import { getUserMessage } from "../../lib/errors";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowRight, Check, Circle, Eye, EyeOff, KeyRound, LoaderCircle, ShieldCheck, UserRoundPlus, X } from "lucide-react";
@@ -222,6 +223,7 @@ function AuthFrame({
 }
 
 function AuthPage({ mode, initialView = mode }: AuthPageProps) {
+  const { showToast } = useToast();
   const {
     login,
     register,
@@ -375,7 +377,7 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
     setValidationAttempted(true);
     setError("");
     setAuthFailed(false);
-    if (!email.trim() || !password) return;
+    if (!email.trim() || !password) { showToast(invalidFormToast); return; }
     setBusy(true);
     try {
       await login(email.trim(), password);
@@ -426,9 +428,9 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
       || !passwordFeedback.requirements.minimumLength.met
       || !passwordFeedback.requirements.maximumBytes.met
       || !passwordFeedback.requirements.matches.met
-      || !acceptedTerms) return;
+      || !acceptedTerms) { showToast(invalidFormToast); return; }
     const parsedPhoneNumber = parsePhoneNumberFromString(phoneNumber, phoneCountry);
-    if (!parsedPhoneNumber?.isValid()) return;
+    if (!parsedPhoneNumber?.isValid()) { showToast(invalidFormToast); return; }
     setBusy(true);
     try {
       const displayName = `${firstName.trim()} ${lastName.trim()}`.trim();
@@ -469,7 +471,7 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
   async function submitVerification(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setValidationAttempted(true);
-    if (!isEmailValid || !/^\d{6}$/.test(code)) return;
+    if (!isEmailValid || !/^\d{6}$/.test(code)) { showToast(invalidFormToast); return; }
     setBusy(true);
     setError("");
     try {
@@ -490,7 +492,7 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
   async function submitEmailMfa(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setValidationAttempted(true);
-    if (!loginMfaChallenge || !/^\d{6}$/.test(code)) return;
+    if (!loginMfaChallenge || !/^\d{6}$/.test(code)) { showToast(invalidFormToast); return; }
     setBusy(true);
     setError("");
     try {
@@ -527,7 +529,7 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
   async function submitForgotPassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setValidationAttempted(true);
-    if (!isEmailValid) return;
+    if (!isEmailValid) { showToast(invalidFormToast); return; }
     setBusy(true);
     setError("");
     setMessage("");
@@ -552,7 +554,7 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
     }
     if (!passwordFeedback.requirements.minimumLength.met
       || !passwordFeedback.requirements.maximumBytes.met
-      || !passwordFeedback.requirements.matches.met) return;
+      || !passwordFeedback.requirements.matches.met) { showToast(invalidFormToast); return; }
     setBusy(true);
     setError("");
     setMessage("");
@@ -576,7 +578,7 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
       setError("Enter the six-digit code from your authenticator app.");
       return;
     }
-    if (!/^\d{6}$/.test(code)) return;
+    if (!/^\d{6}$/.test(code)) { showToast(invalidFormToast); return; }
     setBusy(true);
     setError("");
     try {
@@ -618,8 +620,7 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
 
   function alertContent() {
     return <>
-      {message && <p className="public-auth-notice" role="status">{message}</p>}
-      {error && <p className="public-auth-error" role="alert">{error}</p>}
+      <ActionFeedback kind={error ? "error" : "info"} message={error || message} />
     </>;
   }
 

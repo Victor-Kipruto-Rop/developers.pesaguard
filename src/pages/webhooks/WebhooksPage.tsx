@@ -1,3 +1,4 @@
+import { ActionFeedback } from "../../components/ui/ToastProvider";
 import { ValidatedForm } from "../../components/forms/ValidatedForm";
 import { getUserMessage } from "../../lib/errors";
 import { useEffect, useState, type FormEvent } from "react";
@@ -608,8 +609,8 @@ export function WebhooksPage() {
             )}
           </div>
 
-          {error && <p className="workflow-error" role="alert">{error}</p>}
-          {message && <p className="workflow-success" role="status">{message}</p>}
+          <ActionFeedback kind="error" message={error} />
+          <ActionFeedback kind="success" message={message} />
 
           {canRead && projectId && environmentId && (
             <>

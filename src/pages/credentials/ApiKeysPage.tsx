@@ -1,3 +1,4 @@
+import { ActionFeedback, useToast } from "../../components/ui/ToastProvider";
 import { ValidatedForm } from "../../components/forms/ValidatedForm";
 import { getUserMessage } from "../../lib/errors";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
@@ -105,6 +106,7 @@ function statusClass(status: string) {
 }
 
 export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyId?: string) => void }) {
+  const { showToast } = useToast();
   const { isAuthenticated, hasPermission } = useAuth();
   const canRead = hasPermission("credential:read");
   const canCreate = hasPermission("credential:create");
@@ -432,6 +434,7 @@ export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyI
   async function copySecret() {
     try {
       await copyTextToClipboard(revealedKey);
+      showToast({ kind: "success", title: "API key copied" });
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -442,6 +445,7 @@ export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyI
   async function copyBaseUrl(baseUrl: string) {
     try {
       await copyTextToClipboard(baseUrl);
+      showToast({ kind: "success", title: "Base URL copied" });
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -452,6 +456,7 @@ export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyI
   async function copyKeyReference(key: ApiKey) {
     try {
       await copyTextToClipboard(key.prefix);
+      showToast({ kind: "success", title: "Key reference copied" });
       setCopiedReferenceId(key.id);
       window.setTimeout(() => setCopiedReferenceId((current) => current === key.id ? "" : current), 1800);
     } catch {
@@ -496,7 +501,7 @@ export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyI
       <div className="credential-row-actions" aria-label={`Actions for ${key.name}`}>
         <span className="credential-copy-action">
           <button className="credential-icon-action" type="button" onClick={() => void copyKeyReference(key)} aria-label={`Copy visible key reference for ${key.name}`} title="Copy key reference"><Copy size={15} /></button>
-          {copiedReferenceId === key.id && <span className="credential-copy-feedback" role="status">Copied!</span>}
+          {copiedReferenceId === key.id && <span className="credential-copy-feedback" aria-hidden="true">Copied!</span>}
         </span>
         {canReadUsage && canRead && <>
           <button className="credential-icon-action" type="button" onClick={() => onNavigate("usage", key.id)} aria-label={`View usage for ${key.name}`} title="Usage"><Activity size={15} /></button>
@@ -562,8 +567,7 @@ export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyI
       />
 
       <div className="credential-page">
-      {error && !createDialogOpen && <p className="workflow-error" role="alert">{error}</p>}
-      {notice && <p className="workflow-success" role="status">{notice}</p>}
+      <ActionFeedback kind={error ? "error" : "success"} message={error || notice} />
 
       <section className="credential-summary credential-hero panel">
         <div className="credential-icon"><ShieldCheck size={20} /></div>
@@ -733,7 +737,6 @@ export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyI
                       );
                     })}</div>}
                 </fieldset>
-                {error && <p className="workflow-error" role="alert">{error}</p>}
                 {selectedEnvironment && selectedEnvironment.status !== "ACTIVE" && <p className="field-help">This environment is not active, so key issuance is disabled.</p>}
                 <div className="credential-modal-actions">
                   <button className="button button--secondary" type="button" disabled={saving} onClick={() => { setCreateDialogOpen(false); setError(""); }}>Cancel</button>
@@ -776,7 +779,6 @@ export function ApiKeysPage({ onNavigate }: { onNavigate: (page: PageId, apiKeyI
               <ValidatedForm onSubmit={(event) => void renameKey(event)}>
                 <label className="field-label" htmlFor="credential-rename-name">Key name</label>
                 <input id="credential-rename-name" className="field-control" value={renameValue} onChange={(event) => setRenameValue(event.target.value)} minLength={2} maxLength={120} required autoFocus />
-                {error && <p className="workflow-error" role="alert">{error}</p>}
                 <div className="credential-modal-actions"><button className="button button--secondary" type="button" disabled={renaming} onClick={() => setRenameTarget(null)}>Cancel</button><button className="button button--primary" type="submit" disabled={renaming || renameValue.trim().length < 2}>{renaming ? "Saving…" : "Save name"}</button></div>
               </ValidatedForm>
             </section>

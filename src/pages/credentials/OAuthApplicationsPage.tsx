@@ -1,3 +1,4 @@
+import { useToast } from "../../components/ui/ToastProvider";
 import { ValidatedForm } from "../../components/forms/ValidatedForm";
 import { getUserMessage } from "../../lib/errors";
 import { useEffect, useState, type FormEvent } from "react";
@@ -22,6 +23,7 @@ type OAuthApplication = {
 type CreatedApplication = { application: OAuthApplication; clientSecret: string };
 
 export function OAuthApplicationsPage() {
+  const { showToast } = useToast();
   const { isAuthenticated } = useAuth();
   const [applications, setApplications] = useState<OAuthApplication[]>([]);
   const [loading, setLoading] = useState(isAuthenticated);
@@ -75,6 +77,7 @@ export function OAuthApplicationsPage() {
       });
       if (!result?.application?.id || !result.clientSecret) throw new Error("The OAuth API did not return the newly created application and one-time secret.");
       setCreated(result);
+      showToast({ kind: "success", title: "OAuth application registered" });
       setName("");
       setDescription("");
       setRedirectUri("");
@@ -82,7 +85,7 @@ export function OAuthApplicationsPage() {
       setFormOpen(false);
       setRefreshKey((key) => key + 1);
     } catch (requestError) {
-      setError(getUserMessage(requestError, "The OAuth application could not be created."));
+      showToast({ kind: "error", title: "Could not register the application", message: getUserMessage(requestError, "Try again.") });
     } finally {
       setSaving(false);
     }

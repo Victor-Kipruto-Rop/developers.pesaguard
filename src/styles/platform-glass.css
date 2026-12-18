@@ -70,7 +70,7 @@
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 85%);
 }
 
-#root :is(.panel, .app-error-card, .onboarding-benefit-card, .global-toast,
+#root :is(.panel, .app-error-card, .onboarding-benefit-card,
   .shortcut-help-dialog, .session-timeout-dialog, .api-area-card, .benefit-card, .resource-card,
   .onboarding-steps, .workspace-switcher, .public-auth-success-dialog) {
   background: var(--developer-sheet);

@@ -1,3 +1,4 @@
+import { ActionFeedback, useToast } from "../../components/ui/ToastProvider";
 import { ValidatedForm } from "../../components/forms/ValidatedForm";
 import { getUserMessage } from "../../lib/errors";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
@@ -253,7 +254,7 @@ export function SupportPage() {
   const [authenticationMethod, setAuthenticationMethod] = useState("");
   const [errorCode, setErrorCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [formMessage, setFormMessage] = useState("");
+  const { showToast } = useToast();
   const [feedbackMessage, setFeedbackMessage] = useState("");
   const [feedbackSubmitting, setFeedbackSubmitting] = useState(false);
   const [ticketActionId, setTicketActionId] = useState("");
@@ -467,7 +468,6 @@ export function SupportPage() {
     setSelectedTicketId("");
     setFocusedTicket(null);
     setFormOpen(false);
-    setFormMessage("");
     const suffix = nextTab === "overview" ? "" : `/${nextTab === "help" ? "help" : nextTab === "tickets" ? "tickets" : nextTab}`;
     const nextPath = `/support${suffix}`;
     pushSupportPath(nextPath);
@@ -510,7 +510,6 @@ export function SupportPage() {
 
   function startTicketForm(nextCategory: TicketCategory = "OTHER") {
     setCategory(nextCategory);
-    setFormMessage("");
     setFormOpen(true);
     setTab("tickets");
     setSelectedTicketId("");
@@ -523,11 +522,10 @@ export function SupportPage() {
   async function submitTicket(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!isAuthenticated) {
-      setFormMessage("Sign in before submitting a support request.");
+      showToast({ kind: "warning", title: "Sign in before submitting a support request." });
       return;
     }
     setSubmitting(true);
-    setFormMessage("");
     const request = {
       category,
       subject: subject.trim(),
@@ -564,12 +562,12 @@ export function SupportPage() {
       setErrorCode("");
       setPriority("NORMAL");
       setFormOpen(false);
-      setFormMessage(`Support request ${created.id} submitted. Track its status below.`);
+      showToast({ kind: "success", title: "Support request submitted", message: "Track it in your support tickets." });
       window.history.replaceState(null, "", "/support/tickets");
       setRouteVersion((current) => current + 1);
     } catch (error) {
       console.warn("Unable to submit the support request.");
-      setFormMessage(getUserMessage(error, "We couldn't create your ticket. Your message has not been lost. Try again."));
+      showToast({ kind: "error", title: "Could not create the ticket", message: getUserMessage(error, "Your message has not been lost. Try again.") });
     } finally {
       setSubmitting(false);
     }
@@ -644,7 +642,6 @@ export function SupportPage() {
       </nav>
 
       {homeError && <div className="support-error" role="alert"><span>{homeError}</span><button type="button" onClick={() => window.location.reload()}>Retry</button></div>}
-      {formMessage && !formOpen && <p className="workflow-success support-feedback" role="status">{formMessage}</p>}
 
       {tab === "overview" && <>
         <section className="support-search-hero" aria-labelledby="support-search-title">
@@ -771,7 +768,7 @@ export function SupportPage() {
                   {ticket.eventType && <span>Event: {ticket.eventType}</span>}
                   {ticket.authenticationMethod && <span>Auth method: {ticket.authenticationMethod}</span>}
                   {ticket.errorCode && <span>Error code: {ticket.errorCode}</span>}
-                </div>}<span>Last updated {new Date(ticket.updatedAt).toLocaleString()}</span>{ticketActionError && <p className="support-form-message" role="alert">{ticketActionError}</p>}<div className="support-ticket-detail-actions"><button type="button" className="support-inline-link" disabled={ticketActionId === ticket.id} onClick={() => void updateTicketStatus(ticket)}>{ticketActionId === ticket.id ? "Updating…" : ticket.status === "CLOSED" ? "Reopen ticket" : "Close ticket"}</button></div></div>
+                </div>}<span>Last updated {new Date(ticket.updatedAt).toLocaleString()}</span><ActionFeedback kind="error" message={ticketActionError} /><div className="support-ticket-detail-actions"><button type="button" className="support-inline-link" disabled={ticketActionId === ticket.id} onClick={() => void updateTicketStatus(ticket)}>{ticketActionId === ticket.id ? "Updating…" : ticket.status === "CLOSED" ? "Reopen ticket" : "Close ticket"}</button></div></div>
               </details>
             ))}</div>}
         {ticketTotalPages > 1 && <div className="support-pagination"><span>Page {ticketPage + 1} of {ticketTotalPages} · {ticketTotal} tickets</span><div><button className="button button--secondary" type="button" disabled={ticketPage === 0 || ticketsLoading} onClick={() => setTicketPage((current) => Math.max(0, current - 1))}>Previous</button><button className="button button--secondary" type="button" disabled={ticketPage + 1 >= ticketTotalPages || ticketsLoading} onClick={() => setTicketPage((current) => Math.min(ticketTotalPages - 1, current + 1))}>Next</button></div></div>}
@@ -825,7 +822,6 @@ export function SupportPage() {
             <label className="support-ticket-form-wide">What do you need help with?<textarea required minLength={10} maxLength={8000} rows={6} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Describe what happened, what you expected, and any non-sensitive request IDs that could help us investigate." /></label>
           </div>
           <p className="support-sensitive-reminder">Never include passwords, API keys, tokens, authorization headers, customer payment data, or webhook secrets.</p>
-          {formMessage && <p className="support-form-message" role="alert">{formMessage}</p>}
           <div className="support-form-footer"><span>{isAuthenticated ? "Your request is scoped to your account." : "Sign in is required to submit this ticket."}</span><button className="button button--primary" type="submit" disabled={submitting || !isAuthenticated}>{submitting ? <><RefreshCw size={14} className="spin" />Submitting…</> : <><FilePlus2 size={14} />Submit ticket</>}</button></div>
         </ValidatedForm>
       </section>}

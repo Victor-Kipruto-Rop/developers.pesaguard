@@ -1,3 +1,4 @@
+import { ActionFeedback } from "../../components/ui/ToastProvider";
 import { ValidatedForm } from "../../components/forms/ValidatedForm";
 import { getUserMessage } from "../../lib/errors";
 import { useEffect, useState } from "react";
@@ -165,7 +166,7 @@ export function LogsPage({ apiKeyId, logId, onOpenLog, onBack }: LogsPageProps) 
       <PageHeader eyebrow="OBSERVABILITY · REQUEST TELEMETRY" title={logId ? "Request details" : apiKeyId ? "API key request logs" : "Request logs"} description="Investigate persisted API request metadata without exposing request bodies, credentials, or response payloads." action={logId ? <button className="button button--secondary" type="button" onClick={onBack}>Back to logs</button> : <div className="usage-header-actions"><button className="button button--secondary" type="button" disabled={loading} onClick={() => setRefreshKey((key) => key + 1)}><RefreshCw size={14} />Refresh</button><button className="button button--primary" type="button" disabled={exporting} onClick={() => void exportLogs()}><Download size={14} />{exporting ? "Preparing CSV…" : "Export filtered CSV"}</button></div>} />
       {apiKeyId && <div className="api-key-scope-banner"><Activity size={16} /><span>Logs are filtered to this API key</span><code>{apiKeyId}</code></div>}
       {error && <p className="workflow-error" role="alert">{error}</p>}
-      {exportError && <p className="workflow-error" role="alert">Unable to export request logs: {exportError}</p>}
+      <ActionFeedback kind="error" message={`${exportError ? "Unable to export request logs: " + exportError : ""}`} />
       {exportTruncated && !logId && <p className="workflow-hint" role="status">The export reached the 5,000-row limit. Narrow the date or request filters and export again.</p>}
       {logId ? (
         <section className="panel">

@@ -1,3 +1,4 @@
+import { ActionFeedback } from "../../components/ui/ToastProvider";
 import { ValidatedForm } from "../../components/forms/ValidatedForm";
 import { getUserMessage } from "../../lib/errors";
 import { useEffect, useState, type FormEvent } from "react";
@@ -224,8 +225,8 @@ export function EventsPage() {
     <>
       <PageHeader eyebrow="EVENTS" title="Event delivery" description="Inspect the registered event contract and real events committed to the platform outbox." action={<button className="button button--secondary" type="button" disabled={loading} onClick={() => setRefreshKey((key) => key + 1)}><RefreshCw size={14} />Refresh</button>} />
       {!isAuthenticated && <p className="workflow-error" role="alert">Sign in to inspect organization event data.</p>}
-      {error && <p className="workflow-error" role="alert">{error}</p>}
-      {message && <p className="workflow-success" role="status">{message}</p>}
+      <ActionFeedback kind="error" message={error} />
+      <ActionFeedback kind="success" message={message} />
       <section className="panel table-panel">
         <div className="panel-heading"><div><h2>Event catalog</h2><p>Active and deprecated event contracts available for subscriptions.</p></div><span className="table-tag">{catalog.length} TYPES</span></div>
         {loading ? <p className="workflow-hint" role="status">Loading event catalog…</p> : catalog.length === 0 ? <div className="organization-live-empty"><Activity size={18} />No event types were returned by the API.</div> :

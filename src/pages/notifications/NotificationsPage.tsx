@@ -1,3 +1,4 @@
+import { useToast } from "../../components/ui/ToastProvider";
 import { getUserMessage } from "../../lib/errors";
 import { useEffect, useMemo, useState } from "react";
 import { Bell, Check, CheckCheck, Filter, Settings2, X } from "lucide-react";
@@ -40,6 +41,7 @@ function safeInternalPath(value: string | null) {
 }
 
 export function NotificationsPage() {
+  const { showToast } = useToast();
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [unreadTotal, setUnreadTotal] = useState(0);
   const [totalItems, setTotalItems] = useState(0);
@@ -112,8 +114,9 @@ export function NotificationsPage() {
       setTotalItems((count) => Math.max(0, count - 1));
       setSelectedNotification((current) => current?.id === updated.id ? null : current);
       window.dispatchEvent(new Event("pesaguard:notifications-updated"));
+      showToast({ kind: "success", title: "Notification marked as read" });
     } catch (requestError) {
-      setError(getUserMessage(requestError, "Could not mark the notification read."));
+      showToast({ kind: "error", title: "Could not mark the notification read", message: getUserMessage(requestError, "Try again.") });
     } finally {
       setBusy(false);
     }
@@ -130,8 +133,9 @@ export function NotificationsPage() {
       setTotalItems((count) => Math.max(0, count - result.deleted));
       setSelectedNotification(null);
       window.dispatchEvent(new Event("pesaguard:notifications-updated"));
+      showToast({ kind: "success", title: "Notifications marked as read" });
     } catch (requestError) {
-      setError(getUserMessage(requestError, "Could not mark notifications read."));
+      showToast({ kind: "error", title: "Could not mark notifications read", message: getUserMessage(requestError, "Try again.") });
     } finally {
       setBusy(false);
     }

@@ -1,3 +1,4 @@
+import { ActionFeedback } from "../../components/ui/ToastProvider";
 import { getUserMessage } from "../../lib/errors";
 import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
 import { Activity, AlertTriangle, Check, CheckCircle2, Clipboard, Code2, ExternalLink, KeyRound, LoaderCircle, Rocket, Settings2, ShieldCheck, Webhook, XCircle } from "lucide-react";
@@ -511,8 +512,8 @@ export function GoLivePage({ onNavigate, activeSection, onNavigateSection }: GoL
         }} disabled={loading || running || postLaunchLoading}><LoaderCircle size={15} className={loading || postLaunchLoading ? "usage-refresh-icon" : ""} />{loading || postLaunchLoading ? "Refreshing…" : "Refresh"}</button>}
       />
 
-      {error && <p className="notification-alert golive-feedback golive-feedback--error" role="alert">{error}</p>}
-      {notice && <p className="notification-success golive-feedback golive-feedback--success" role="status">{notice}</p>}
+      <ActionFeedback kind="error" message={error} />
+      <ActionFeedback kind="info" message={notice} />
       {isAuthenticated && <section className="golive-context" aria-label="Go-Live context">
         <div><span>Organization</span><strong>{organization?.name ?? "Unavailable"}</strong></div>
         <div><span>Project</span><strong>{context.projectName || "Select a project"}</strong></div>

@@ -1,3 +1,4 @@
+import { ActionFeedback, useToast } from "../../components/ui/ToastProvider";
 import { ValidatedForm } from "../../components/forms/ValidatedForm";
 import { getUserMessage } from "../../lib/errors";
 import { useEffect, useState, type FormEvent } from "react";
@@ -30,6 +31,7 @@ const endpointExample = `POST /api/v1/service-accounts/token
 }`;
 
 export function ServiceAccountsPage() {
+  const { showToast } = useToast();
   const [accounts, setAccounts] = useState<ServiceAccount[]>([]);
   const [availableScopes, setAvailableScopes] = useState<string[]>([]);
   const [name, setName] = useState("");
@@ -118,6 +120,7 @@ export function ServiceAccountsPage() {
     if (!oneTimeSecret) return;
     try {
       await copyTextToClipboard(oneTimeSecret.clientSecret);
+      showToast({ kind: "success", title: "Service account secret copied" });
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1500);
     } catch (cause) {
@@ -135,8 +138,8 @@ export function ServiceAccountsPage() {
         action={<button className="button button--secondary" type="button" disabled={loading} onClick={() => void load()}><RotateCw size={14} />Refresh</button>}
       />
 
-      {error && <p className="form-error" role="alert">{error}</p>}
-      {notice && <p className="form-success" role="status">{notice}</p>}
+      <ActionFeedback kind="error" message={error} />
+      <ActionFeedback kind="success" message={notice} />
 
       {oneTimeSecret && (
         <section className="panel service-account-secret" aria-labelledby="service-account-secret-title">

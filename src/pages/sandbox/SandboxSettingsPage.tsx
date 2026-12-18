@@ -1,3 +1,4 @@
+import { ActionFeedback } from "../../components/ui/ToastProvider";
 import { ValidatedForm } from "../../components/forms/ValidatedForm";
 import { getUserMessage } from "../../lib/errors";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -154,8 +155,8 @@ export function SandboxSettingsPage() {
         action={<button className="button button--secondary" type="button" disabled={loadingSandboxes || loadingLimits || saving} onClick={() => void refresh()}><RotateCw size={14} />Refresh</button>}
       />
 
-      {error && <p className="notification-alert" role="alert">{error}</p>}
-      {notice && <p className="security-feedback" role="status">{notice}</p>}
+      <ActionFeedback kind="error" message={error} />
+      <ActionFeedback kind="success" message={notice} />
 
       {loadingSandboxes
         ? <section className="panel"><p className="security-empty-state">Loading sandbox instances from the system…</p></section>

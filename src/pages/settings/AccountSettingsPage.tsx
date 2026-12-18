@@ -1,5 +1,6 @@
+import { ActionFeedback } from "../../components/ui/ToastProvider";
 import { getUserMessage } from "../../lib/errors";
-import { ShieldCheck, Sparkles, TimerReset, UserCircle2 } from "lucide-react";
+import { ShieldCheck, TimerReset, UserCircle2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import {
@@ -701,12 +702,7 @@ export function AccountSettingsPage() {
             <p className="text-muted">This screen does not change sign-in policy. Manage password changes in the Password section.</p>
           </div>
 
-          {saveState && (
-            <div role={profileError ? "alert" : "status"} style={{ display: "flex", alignItems: "center", gap: "8px", padding: "12px 14px", background: profileError ? "rgba(197, 44, 44, 0.08)" : "var(--lime-wash)", border: "1px solid var(--line)", borderRadius: profileError ? 0 : "9px", color: "var(--text-muted)", fontSize: "13px" }}>
-              {profileError ? <ShieldCheck size={15} color="var(--signal-red)" /> : <Sparkles size={15} color="var(--forest)" />}
-              <span>{saveState}</span>
-            </div>
-          )}
+          <ActionFeedback kind={profileError ? "error" : "success"} message={saveState} />
 
           <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end", alignItems: "center", flexWrap: "wrap" }}>
             <button className="button button--secondary" type="button" onClick={() => setForm((current) => ({

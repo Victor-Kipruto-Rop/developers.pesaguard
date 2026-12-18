@@ -1,3 +1,4 @@
+import { ActionFeedback } from "../../components/ui/ToastProvider";
 import { useEffect, useState, type FormEvent } from "react";
 import { AlertTriangle, Clock3, LoaderCircle, PauseCircle, Trash2 } from "lucide-react";
 import { getUserMessage } from "../../lib/errors";
@@ -187,8 +188,8 @@ export function DangerZonePage() {
         </>}
       </section>
 
-      {error && <p className="notification-alert" role="alert">{error}</p>}
-      {notice && <p className="notification-success" role="status">{notice}</p>}
+      <ActionFeedback kind="error" message={error} />
+      <ActionFeedback kind="success" message={notice} />
     </div>
   );
 }

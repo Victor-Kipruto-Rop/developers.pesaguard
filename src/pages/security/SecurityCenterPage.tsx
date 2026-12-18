@@ -1,3 +1,4 @@
+import { ActionFeedback } from "../../components/ui/ToastProvider";
 import { ValidatedForm } from "../../components/forms/ValidatedForm";
 import { getUserMessage } from "../../lib/errors";
 import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
@@ -500,7 +501,7 @@ export function SecurityCenterPage({ title = "Security center" }: { title?: stri
           <button className="button button--secondary" type="button" disabled={loading || revokingOthers || Boolean(revokingId)} onClick={() => void signOutEverywhere()}>{revokingOthers ? "Signing out…" : "Sign out all sessions"}</button>
         </div>}
       />
-      {notice && <p className="security-feedback" role="status">{notice}</p>}
+      <ActionFeedback kind="success" message={notice} />
 
       <div className="security-center">
       <section className="security-center-hero" aria-label="Security overview">
@@ -563,8 +564,8 @@ export function SecurityCenterPage({ title = "Security center" }: { title?: stri
             <span className="security-account-icon"><MailCheck size={16} /></span>
             <div><strong>Email verification</strong><p>{emailVerified === null ? emailError || "Checking verification status…" : emailVerified ? `Verified${user?.email ? ` · ${user.email}` : ""}` : `Not verified${user?.email ? ` · ${user.email}` : ""}`}</p></div>
             {!emailVerified && <button className="text-button" type="button" disabled={emailBusy || emailVerified === null} onClick={() => void sendVerificationEmail()}>{emailBusy ? "Sending…" : "Send verification email"}</button>}
-            {emailError && <span className="security-account-error" role="alert">{emailError}</span>}
-            {emailNotice && <span className="security-account-success" role="status">{emailNotice}</span>}
+            <ActionFeedback kind="error" message={emailError} />
+            <ActionFeedback kind="success" message={emailNotice} />
           </article>
           <article className="security-account-card">
             <span className="security-account-icon"><ShieldAlert size={16} /></span>
@@ -592,7 +593,7 @@ export function SecurityCenterPage({ title = "Security center" }: { title?: stri
       <section className="panel security-controls-panel" aria-labelledby="organization-mfa-policy-heading">
         <div className="panel-heading"><div><h2 id="organization-mfa-policy-heading">MFA enforcement</h2><p>Choose whether members or administrators must enroll an authenticator. Enforcement starts at their next sign-in.</p></div><ShieldCheck size={17} className="heading-icon" /></div>
         {organizationPolicyError && <p className="notification-alert" role="alert">{organizationPolicyError}</p>}
-        {organizationPolicyNotice && <p className="security-feedback" role="status">{organizationPolicyNotice}</p>}
+        <ActionFeedback kind="success" message={organizationPolicyNotice} />
         {organizationSettings
           ? <ValidatedForm className="security-account-grid" onSubmit={(event) => void saveOrganizationMfaPolicy(event)}>
           <label className="security-account-card">
