@@ -1154,6 +1154,12 @@ select.field-control { cursor: pointer; }
 .webhooks-edit-form, .webhooks-create-form { display: grid; gap: 12px; padding-top: 15px; }
 .webhooks-edit-form > label, .webhooks-create-form > label { display: grid; min-width: 0; gap: 6px; color: var(--text-muted); font-size: 12px; }
 .webhooks-create-form small { color: var(--text-faint); font-size: 12px; line-height: 1.5; }
+.webhooks-event-choices { display:grid; gap:9px; min-width:0; padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--paper-raised); }
+.webhooks-event-choices legend { padding:0 5px; font-weight:700; }
+.webhooks-event-choices label { display:flex; align-items:flex-start; gap:9px; cursor:pointer; }
+.webhooks-create-form .webhooks-event-choices input[type="radio"], .webhooks-create-form .webhooks-event-choices input[type="checkbox"] { width:16px; min-height:16px; height:16px; margin-top:3px; padding:0; flex:none; accent-color:var(--forest-soft); }
+.webhooks-event-list { display:grid; gap:9px; max-height:220px; overflow:auto; padding:8px 10px; border:1px solid var(--line); border-radius:9px; }
+.webhooks-event-list label span { display:grid; gap:2px; min-width:0; overflow-wrap:anywhere; }
 .webhooks-subscriptions-panel, .webhooks-deliveries-panel { margin-top: 11px; }
 .webhooks-subscribe-form { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(170px, 1.2fr) auto; align-items: end; gap: 9px; margin: 0 0 12px; padding: 12px; background: var(--paper-sunken); border: 1px solid var(--line-soft); border-radius: 9px; }
 .webhooks-subscribe-form .button { min-height: 38px; padding: 0 11px; font-size: 12px; white-space: nowrap; }

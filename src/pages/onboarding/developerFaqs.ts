@@ -105,26 +105,26 @@ export const developerFaqGroups: DeveloperFaqGroup[] = [
   {
     id: "onboarding-workspace",
     title: "Onboarding and workspace",
-    description: "What to expect after verification and how your first sandbox is provisioned.",
+    description: "What to expect after verification and how your API integration is set up.",
     faqs: [
       {
         question: "What happens after I successfully verify my email?",
         answer: [
           "When you verified as part of a sign-in challenge and the sign-in requirements are satisfied, the application continues authentication and takes you into developer onboarding. If you verified through a standalone link or without the active sign-in credentials, return to the sign-in page to establish a session.",
-          "After signing in, open API Keys to check whether your workspace can create a Test key. You do not need to set up a project or environment first.",
+          "After signing in, open API Keys to create a key with the permissions you need. You do not need to set up a project or environment first.",
         ],
       },
       {
-        question: "Do I need to set up a sandbox before creating a key?",
+        question: "Do I need to set up a project or environment before creating a key?",
         answer: [
-          "No. PesaGuard provisions the Test context in the background when you create your first Test key.",
+          "No. PesaGuard provisions the production integration context when you create your first API key.",
           "Sign in, open API Keys, name the key, and choose the permissions it needs. Existing keys keep their original access and can still be managed by authorized users.",
         ],
       },
       {
         question: "What kind of API key is created during first-time setup?",
         answer: [
-          "The workspace create flow issues a Test credential with the permissions you selected. It is not a Live credential and cannot be promoted into one.",
+          "The workspace create flow issues a production credential with the permissions you selected. Requests to supported endpoints can take effect immediately.",
           "Copy and store the secret when it’s shown once. You can see the masked key and its permissions later, but if you lose the secret you’ll need to rotate the key.",
         ],
       },

@@ -1362,9 +1362,9 @@ export function DeveloperOnboardingPage({
               <span className="onboarding-stage-icon"><ShieldCheck size={24} /></span>
               <span className="onboarding-step-label">WELCOME · PRODUCT INTRODUCTION</span>
               <h2 id="onboarding-title">Welcome to PesaGuard Developers</h2>
-              <p>Build and test your integration safely with a Test key. You can issue a key straight from your workspace after signing in.</p>
+              <p>Create an API key with the permissions your integration needs. Production requests can take effect immediately.</p>
               <ul className="onboarding-checklist">
-                <li><Check size={15} /> Test against sandbox data before production</li>
+                <li><Check size={15} /> Review the available API operations before using a production key</li>
                 <li><Check size={15} /> Create narrowly scoped API credentials</li>
                 <li><Check size={15} /> Save progress and return whenever you are ready</li>
               </ul>
@@ -1408,7 +1408,7 @@ export function DeveloperOnboardingPage({
             <span className="onboarding-stage-icon is-success"><CheckCircle2 size={24} /></span>
             <span className="onboarding-step-label">NEXT STEP</span>
             <h2 id="onboarding-title">Open your developer workspace</h2>
-            <p>Go to API Keys to create a Test key when your workspace permissions allow it. The API handles Test setup automatically.</p>
+            <p>Go to API Keys to create a production key when your workspace permissions allow it. The API sets up its integration context automatically.</p>
             <a className="onboarding-primary" href="/?page=api-keys">Open API Keys <ArrowRight size={17} /></a>
 
           </div>}

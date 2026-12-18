@@ -29,9 +29,9 @@ type RequestLog = {
 type RequestPage = { content: RequestLog[]; totalElements: number; number: number; size: number };
 
 export function LogsPage({ apiKeyId, logId, onOpenLog, onBack }: LogsPageProps) {
-  const { testContext } = useDeveloperWorkspace();
-  const projectId = testContext?.projectId ?? "";
-  const environmentId = testContext?.environmentId ?? "";
+  const { productionContext } = useDeveloperWorkspace();
+  const projectId = productionContext?.projectId ?? "";
+  const environmentId = productionContext?.environmentId ?? "";
   const [logs, setLogs] = useState<RequestLog[]>([]);
   const [selected, setSelected] = useState<RequestLog | null>(null);
   const [requestIdFilter, setRequestIdFilter] = useState("");
@@ -95,7 +95,7 @@ export function LogsPage({ apiKeyId, logId, onOpenLog, onBack }: LogsPageProps) 
       setSelected(null);
       setLogs([]);
       setTotal(0);
-      setError("Test access is not available.");
+      setError("Production integration access is not available.");
       return;
     }
     if (logId) {

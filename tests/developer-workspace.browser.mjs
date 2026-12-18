@@ -47,8 +47,8 @@ try {
       if (url.pathname === "/api/v1/auth/login") return route.fulfill({ headers, json: { data: session } });
       if (url.pathname === "/api/v1/auth/session") return route.fulfill({ headers, json: { data: { user, organizationId: organization.id, sessionId: "synthetic-only", authorities } } });
       if (url.pathname === "/api/v1/platform/status") return route.fulfill({ headers, json: { data: { maintenanceMode: false, features: {} } } });
-      if (url.pathname === "/api/v1/api-keys/issuance") return route.fulfill({ headers, json: { data: {
-        projectId: project.id, environmentId: environments[0].id, environmentType: "SANDBOX", canIssue: true,
+      if (url.pathname === "/api/v1/api-keys/context") return route.fulfill({ headers, json: { data: {
+        projectId: project.id, environmentId: environments[1].id, environmentType: "PRODUCTION", canIssue: true,
         reason: null, allowedScopes: ["usage:read"], defaultExpiresIn: "PT2160H",
       } } });
       if (url.pathname === "/api/v1/usage") {
@@ -93,7 +93,7 @@ try {
     }
     await page.getByLabel("Usage time range").selectOption("7d");
     await page.waitForFunction(() => [...document.querySelectorAll(".workspace-metric p")].some((p) => p.textContent === "Last 7 days"));
-    assert(requests.some((request) => request.path === "/api/v1/usage" && request.parameters.environmentId === "fixture-sandbox"
+    assert(requests.some((request) => request.path === "/api/v1/usage" && request.parameters.environmentId === "fixture-production"
       && Date.parse(request.parameters.to) - Date.parse(request.parameters.from) === 604_800_000));
     assert.equal(await page.getByLabel("Active environment").count(), 0);
     unavailable = true;
@@ -102,9 +102,9 @@ try {
     assert.equal(await page.locator(".workspace-metric").filter({ hasText: "API requests" }).locator("strong").textContent(), "—");
     assert.equal(await page.getByText("9 successful · 3 failed").count(), 0);
     await page.getByText("Could not load data", { exact: true }).first().waitFor();
-    assert(requests.filter((request) => request.path === "/api/v1/usage").every((request) => request.parameters.projectId === project.id && request.parameters.environmentId === environments[0].id));
+    assert(requests.filter((request) => request.path === "/api/v1/usage").every((request) => request.parameters.projectId === project.id && request.parameters.environmentId === environments[1].id));
     assert(requests.every((request) => request.method === "GET" || request.path === "/api/v1/auth/login"), "Unexpected write request");
-    console.log(`PASS ${width}px: scoped metrics, navigation, time range, managed Test scope, no fabricated metrics`);
+    console.log(`PASS ${width}px: scoped production metrics, navigation, time range, no fabricated metrics`);
     await context.close();
   }
 } finally {

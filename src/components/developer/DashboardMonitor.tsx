@@ -41,7 +41,7 @@ function MetricPanel<T>({ source, value, detail, label, icon: Icon, destination,
     loading: "Loading…",
     unavailable: "Could not load data",
     restricted: "Not available for your access",
-    "no-context": "Test setup is not available yet",
+    "no-context": "Create an API key to connect your integration",
   };
   return (
     <article className="workspace-metric">
@@ -128,7 +128,7 @@ export function DashboardMonitor({ onNavigate, projectId, environmentId, environ
   return (
     <section className="workspace-activity" aria-labelledby="workspace-activity-title">
       <header className="workspace-activity-heading">
-        <div><h2 id="workspace-activity-title">Integration activity</h2><p>{environmentName ? `Showing ${environmentName} only` : "Test activity appears after the API sets up your first Test key."}</p></div>
+        <div><h2 id="workspace-activity-title">Integration activity</h2><p>{environmentName ? `Showing ${environmentName} only` : "Activity appears after you create your first API key."}</p></div>
         <div className="workspace-range-controls">
           <label className="visually-hidden" htmlFor="workspace-usage-range">Usage time range</label>
           <select id="workspace-usage-range" value={range} onChange={(event) => setRange(event.target.value as UsageRange)} disabled={!canReadUsage}>
@@ -143,7 +143,7 @@ export function DashboardMonitor({ onNavigate, projectId, environmentId, environ
           <MetricPanel label="Error rate" icon={Gauge} source={usageSource} value={({ summary }) => summary.totalRequests > 0 && nonnegative(summary.errorRate) && summary.errorRate <= 1 ? formatPercent.format(summary.errorRate) : "—"} detail={ranges[range].label} destination="logs" onNavigate={onNavigate} />
           <MetricPanel label="p95 latency" icon={Timer} source={usageSource} value={({ summary }) => summary.totalRequests > 0 && nonnegative(summary.p95LatencyMs) ? `${formatNumber.format(summary.p95LatencyMs)} ms` : "—"} detail={ranges[range].label} destination="usage" onNavigate={onNavigate} />
         </>}
-        {webhooksEnabled && <MetricPanel label="Webhook delivery attempts" icon={Webhook} source={deliverySource} value={(result) => formatNumber.format(result.totalElements)} detail="Test attempts · all time" destination="webhooks" onNavigate={onNavigate} />}
+        {webhooksEnabled && <MetricPanel label="Webhook delivery attempts" icon={Webhook} source={deliverySource} value={(result) => formatNumber.format(result.totalElements)} detail="Production attempts · all time" destination="webhooks" onNavigate={onNavigate} />}
       </div>
       <div className="workspace-activity-details">
         {usageEnabled && <article className="workspace-activity-panel">
@@ -164,7 +164,7 @@ export function DashboardMonitor({ onNavigate, projectId, environmentId, environ
                 </div>}
         </article>}
         {webhooksEnabled && <article className="workspace-activity-panel">
-          <h3>Recent webhook outcomes</h3><p>Latest 12 delivery attempts returned for Test, independent of the usage range.</p>
+          <h3>Recent webhook outcomes</h3><p>Latest 12 production delivery attempts, independent of the usage range.</p>
           {deliverySource.state !== "ready"
             ? <p className="workspace-activity-empty">{deliverySource.state === "loading" ? "Loading webhook activity…" : "Webhook activity is not available for this selection."}</p>
             : !observed.length

@@ -53,6 +53,10 @@ type NotificationInbox = { items: NotificationItem[]; unreadCount: number };
 type DeveloperWorkspaceContext = {
   policy: TestKeyIssuance | undefined;
   testContext: { projectId: string; environmentId: string } | undefined;
+  productionContext: { projectId: string; environmentId: string } | undefined;
+  productionLoading: boolean;
+  productionError: string;
+  refreshProductionContext: () => void;
   refreshPolicy: () => void;
   loading: boolean;
   error: string;
@@ -62,6 +66,10 @@ type DeveloperWorkspaceContext = {
 const DeveloperWorkspace = createContext<DeveloperWorkspaceContext>({
   policy: undefined,
   testContext: undefined,
+  productionContext: undefined,
+  productionLoading: true,
+  productionError: "",
+  refreshProductionContext: () => undefined,
   refreshPolicy: () => undefined,
   loading: true,
   error: "",
@@ -231,6 +239,14 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
   const closeSidebarRef = useRef<HTMLButtonElement>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => readSidebarCollapsed(sidebarStorageKey));
   const [policyRevision, setPolicyRevision] = useState(0);
+  const [productionRevision, setProductionRevision] = useState(0);
+  const productionIdentity = JSON.stringify([organization?.id, user?.id, productionRevision]);
+  const [productionResult, setProductionResult] = useState<{ identity: string; context?: { projectId: string | null; environmentId: string | null; environmentType: string }; error?: string }>();
+  const currentProduction = productionResult?.identity === productionIdentity ? productionResult : undefined;
+  const productionContext = currentProduction?.context?.environmentType === "PRODUCTION"
+    && currentProduction.context.projectId && currentProduction.context.environmentId
+    ? { projectId: currentProduction.context.projectId, environmentId: currentProduction.context.environmentId } : undefined;
+  const refreshProductionContext = () => setProductionRevision((value) => value + 1);
   const policyIdentity = JSON.stringify([organization?.id, user?.id, policyRevision]);
   const [policyResult, setPolicyResult] = useState<{ identity: string; policy?: TestKeyIssuance; error?: string }>();
   const currentPolicy = policyResult?.identity === policyIdentity ? policyResult : undefined;
@@ -239,8 +255,9 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
     && !["PROJECT_INACTIVE", "ENVIRONMENT_INACTIVE", "TEST_CONTEXT_UNAVAILABLE"].includes(policy.reason || "");
   const testContext = hasTestContext && policy?.projectId && policy.environmentId
     ? { projectId: policy.projectId, environmentId: policy.environmentId } : undefined;
-  const scopedPages: PageId[] = ["usage", "logs", "debugging", "webhooks", "events", "sandbox", "sandbox-activity", "sandbox-settings", "load-testing"];
+  const scopedPages: PageId[] = ["debugging", "events", "sandbox", "sandbox-activity", "sandbox-settings", "load-testing"];
   const needsTestContext = scopedPages.includes(activePage);
+  const needsProductionContext = (["usage", "logs", "webhooks"] as PageId[]).includes(activePage);
   const canAccessKeys = hasPermission("credential:read") || hasPermission("credential:create");
   const refreshPolicy = () => setPolicyRevision((value) => value + 1);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -449,6 +466,21 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
       });
     return () => controller.abort();
   }, [connected, permissionsLoaded, policyIdentity]);
+
+  useEffect(() => {
+    if (!connected || !permissionsLoaded) return;
+    const controller = new AbortController();
+    void apiData<{ projectId: string | null; environmentId: string | null; environmentType: string }>(
+      "/api/v1/api-keys/context", { signal: controller.signal })
+      .then((value) => {
+        if (value?.environmentType !== "PRODUCTION" || (value.projectId === null) !== (value.environmentId === null)) {
+          throw new Error("Invalid production context");
+        }
+        if (!controller.signal.aborted) setProductionResult({ identity: productionIdentity, context: value });
+      })
+      .catch(() => { if (!controller.signal.aborted) setProductionResult({ identity: productionIdentity, error: "Production access could not be checked." }); });
+    return () => controller.abort();
+  }, [connected, permissionsLoaded, productionIdentity]);
 
   const testProjectId = testContext?.projectId;
 
@@ -1102,12 +1134,24 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
           <DeveloperWorkspace.Provider value={{
             policy,
             testContext,
+            productionContext,
+            productionLoading: !currentProduction,
+            productionError: currentProduction?.error || "",
+            refreshProductionContext,
             refreshPolicy,
             loading: !currentPolicy,
             error: currentPolicy?.error || "",
             featureEnabled: (page) => isFeatureEnabled(features, featureForPage(page)),
           }}>
-            {needsTestContext && !testContext && permissionsLoaded ? <section className="panel backend-capability-state" aria-live="polite">
+            {needsProductionContext && !productionContext && permissionsLoaded ? <section className="panel backend-capability-state" aria-live="polite">
+              <h2>{!currentProduction ? "Checking API access…" : currentProduction.error ? "API access unavailable" : "Create your first API key"}</h2>
+              <p>{!currentProduction ? "Checking your production integration context." : currentProduction.error
+                ? "The API could not confirm your integration context."
+                : "Create an API key to activate your integration tools."}</p>
+              {currentProduction?.error
+                ? <button className="button button--secondary" type="button" onClick={refreshProductionContext}>Retry access check</button>
+                : currentProduction && canAccessKeys && <button className="button button--primary" type="button" onClick={() => navigate("api-keys")}>Open API Keys</button>}
+            </section> : needsTestContext && !testContext && permissionsLoaded ? <section className="panel backend-capability-state" aria-live="polite">
               <h2>{!currentPolicy ? "Checking Test access…" : currentPolicy.error ? "Test tools unavailable" : "Test workspace not available yet"}</h2>
               <p>{!currentPolicy ? "Checking the API for your managed Test workspace." : currentPolicy.error
                 ? "The API did not confirm Test access. No requests were sent to a different workspace."

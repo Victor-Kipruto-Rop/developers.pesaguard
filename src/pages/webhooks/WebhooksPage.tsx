@@ -94,9 +94,9 @@ export function WebhooksPage() {
   const canUpdate = hasPermission("webhook:update");
   const canDelete = hasPermission("webhook:delete");
 
-  const { testContext } = useDeveloperWorkspace();
-  const projectId = testContext?.projectId ?? "";
-  const environmentId = testContext?.environmentId ?? "";
+  const { productionContext } = useDeveloperWorkspace();
+  const projectId = productionContext?.projectId ?? "";
+  const environmentId = productionContext?.environmentId ?? "";
   const [endpoints, setEndpoints] = useState<Endpoint[]>([]);
   const [selectedEndpointId, setSelectedEndpointId] = useState("");
   const [catalog, setCatalog] = useState<EventType[]>([]);
@@ -111,6 +111,8 @@ export function WebhooksPage() {
   const [created, setCreated] = useState<CreatedEndpoint | null>(null);
   const [endpointName, setEndpointName] = useState("");
   const [url, setUrl] = useState("");
+  const [eventSelection, setEventSelection] = useState<"ALL" | "SELECTED">("ALL");
+  const [selectedEventTypes, setSelectedEventTypes] = useState<string[]>([]);
   const [copied, setCopied] = useState(false);
 
   const [editingEndpointId, setEditingEndpointId] = useState("");
@@ -254,6 +256,10 @@ export function WebhooksPage() {
 
   async function createEndpoint(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (eventSelection === "SELECTED" && selectedEventTypes.length === 0) {
+      setError("Select at least one event type.");
+      return;
+    }
     setSaving(true);
     setError("");
     setMessage("");
@@ -261,13 +267,14 @@ export function WebhooksPage() {
     try {
       const result = await apiData<CreatedEndpoint>("/api/v1/webhooks/endpoints", {
         method: "POST",
-        body: JSON.stringify({ projectId, environmentId, name: endpointName.trim(), url: url.trim() }),
+        body: JSON.stringify({ projectId, environmentId, name: endpointName.trim(), url: url.trim(),
+          eventSelection, eventTypes: eventSelection === "SELECTED" ? selectedEventTypes : [] }),
       });
       if (!result?.endpoint?.id || !result.signingSecret) {
         throw new Error("The webhook API did not return the one-time signing secret.");
       }
       setCreated(result);
-      setMessage(`Endpoint ${result.endpoint.name} has been registered.`);
+      setMessage(`Endpoint ${result.endpoint.name} has been registered with its event subscriptions.`);
       setEndpointName("");
       setUrl("");
       setDialogMode("secret");
@@ -463,7 +470,7 @@ export function WebhooksPage() {
       />
 
       {!isAuthenticated && <p className="workflow-error" role="alert">Sign in to manage webhook endpoints.</p>}
-      {deliveryExportTruncated && <p className="workflow-hint" role="status">The export reached the 5,000-row limit. Only the first 5,000 Test delivery records were exported.</p>}
+      {deliveryExportTruncated && <p className="workflow-hint" role="status">The export reached the 5,000-row limit. Only the first 5,000 production delivery records were exported.</p>}
       {isAuthenticated && !canRead && !canCreate && (
         <p className="workflow-error" role="alert">You do not have permission to manage webhook endpoints.</p>
       )}
@@ -471,7 +478,7 @@ export function WebhooksPage() {
       {isAuthenticated && (canRead || canCreate) && (
         <>
           <div className="webhooks-toolbar">
-            <p className="field-help">Endpoints and delivery history shown here belong to Test.</p>
+            <p className="field-help">Endpoints and delivery history shown here belong to your production integration.</p>
             {canCreate && (
               <button
                 className="button button--primary"
@@ -481,6 +488,8 @@ export function WebhooksPage() {
                   setError("");
                   setEndpointName("");
                   setUrl("");
+                  setEventSelection("ALL");
+                  setSelectedEventTypes([]);
                   setDialogMode("create");
                 }}
               >
@@ -819,10 +828,27 @@ export function WebhooksPage() {
                   <input type="url" required maxLength={2048} value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://example.com/webhooks/pesaguard" disabled={saving} />
                   <small>Public HTTPS targets only. Redirects are not followed during delivery.</small>
                 </label>
+                <fieldset className="webhooks-event-choices">
+                  <legend>Event types to receive</legend>
+                  <label><input type="radio" name="webhook-event-selection" checked={eventSelection === "ALL"}
+                    onChange={() => setEventSelection("ALL")} disabled={saving} /> All current event types</label>
+                  <label><input type="radio" name="webhook-event-selection" checked={eventSelection === "SELECTED"}
+                    onChange={() => setEventSelection("SELECTED")} disabled={saving} /> Select individually</label>
+                  {eventSelection === "SELECTED" && <div className="webhooks-event-list">
+                    {catalog.filter((type) => type.lifecycle === "ACTIVE").map((type) => <label key={type.name}>
+                      <input type="checkbox" checked={selectedEventTypes.includes(type.name)} disabled={saving}
+                        onChange={(event) => setSelectedEventTypes((current) => event.target.checked
+                          ? [...current, type.name] : current.filter((name) => name !== type.name))} />
+                      <span><strong>{type.name}</strong><small>{type.description}</small></span>
+                    </label>)}
+                  </div>}
+                  <small>All current types means the event types available now. New types can be added later.</small>
+                </fieldset>
                 <div className="webhooks-dialog-security"><ShieldCheck size={16} /><span>Requests include a signature header. Keep your signing secret private.</span></div>
                 <div className="webhooks-dialog-actions">
                   <button className="button button--secondary" type="button" disabled={saving} onClick={closeDialog}>Cancel</button>
-                  <button className="button button--primary" type="submit" disabled={saving || !projectId}>{saving ? "Registering…" : "Register endpoint"}</button>
+                  <button className="button button--primary" type="submit" disabled={saving || !projectId || catalog.every((type) => type.lifecycle !== "ACTIVE")
+                    || (eventSelection === "SELECTED" && selectedEventTypes.length === 0)}>{saving ? "Registering…" : "Register endpoint"}</button>
                 </div>
               </ValidatedForm>
             ) : (
