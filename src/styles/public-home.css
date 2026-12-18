@@ -717,7 +717,7 @@
   padding: 7px 11px;
   color: var(--home-forest);
   background: #e6f8ea;
-  border: 1px solid #d0ecd7;
+  border: 0;
   border-radius: 999px;
   font-size: 10px;
   letter-spacing: .1em;
@@ -777,13 +777,12 @@
   min-height: 248px;
   padding: 23px 22px;
   background: #fff;
-  border: 1px solid var(--home-line);
+  border: 0;
   border-radius: 15px;
   transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
 }
 
 .benefit-card:hover {
-  border-color: #a9d8b4;
   box-shadow: 0 16px 35px rgba(18, 70, 37, .08);
   transform: translateY(-3px);
 }
@@ -869,13 +868,12 @@
   flex-direction: column;
   padding: 20px 18px 17px;
   background: rgba(255, 255, 255, .91);
-  border: 1px solid #dceae0;
+  border: 0;
   border-radius: 14px;
   transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
 }
 
 .api-area-card:hover {
-  border-color: #a6d7b0;
   box-shadow: 0 15px 32px rgba(22, 79, 39, .09);
   transform: translateY(-3px);
 }

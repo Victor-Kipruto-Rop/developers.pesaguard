@@ -629,17 +629,17 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
     const identifierIsReady = Boolean(email.trim() && password);
     const identifierInvalid = ((loginAttempted || identifierTouched) && !email.trim()) || authFailed;
     const passwordInvalid = ((loginAttempted || passwordTouched) && !password) || authFailed;
-    form = <form className={`public-auth-form public-auth-login-form${authFailed ? " is-auth-failed" : ""}`} onSubmit={(event) => void submitLogin(event)} aria-busy={busy} noValidate>
+    form = <form className={`public-auth-form public-auth-request-fields public-auth-login-form${authFailed ? " is-auth-failed" : ""}`} onSubmit={(event) => void submitLogin(event)} aria-busy={busy} noValidate>
       {alertContent()}
       <div className="public-auth-login-label">
-        <FloatingField id="public-login-identifier" label="Enter your email address or username" className={`public-auth-input-wrap public-auth-identifier-wrap${identifierIsReady ? " is-ready" : ""}${identifierInvalid ? " is-invalid" : ""}`} suffix={email && <button className="public-auth-input-action" type="button" aria-label="Clear email or username" onClick={() => { setEmail(""); setAuthFailed(false); setError(""); }}><X size={17} aria-hidden="true" /></button>}>
-          <input id="public-login-identifier" autoComplete="username" type="text" name="email" placeholder="" value={email} onBlur={() => setIdentifierTouched(true)} onChange={(event) => { setEmail(event.target.value); setAuthFailed(false); setError(""); }} aria-invalid={identifierInvalid || undefined} aria-describedby={identifierInvalid && !authFailed ? "public-login-identifier-error" : undefined} />
+        <FloatingField id="public-login-identifier" searchIcon={false} label="Enter your email address or username" className={`public-auth-input-wrap public-auth-identifier-wrap${identifierIsReady ? " is-ready" : ""}${identifierInvalid ? " is-invalid" : ""}`} suffix={email && <button className="public-auth-input-action" type="button" aria-label="Clear email or username" onClick={() => { setEmail(""); setAuthFailed(false); setError(""); }}><X size={17} aria-hidden="true" /></button>}>
+          <input id="public-login-identifier" autoComplete="username" type="text" name="email" placeholder="name@example.com or username" value={email} onBlur={() => setIdentifierTouched(true)} onChange={(event) => { setEmail(event.target.value); setAuthFailed(false); setError(""); }} aria-invalid={identifierInvalid || undefined} aria-describedby={identifierInvalid && !authFailed ? "public-login-identifier-error" : undefined} />
         </FloatingField>
         {identifierInvalid && !authFailed && <small className="public-auth-field-error" id="public-login-identifier-error" role="alert">Please enter your email or username</small>}
       </div>
       <div className="public-auth-login-label">
         <FloatingField id="public-login-password" label="Enter your password" className={`public-auth-input-wrap floating-group--no-search${passwordInvalid ? " is-invalid" : ""}`} searchIcon={false} suffix={<button className="public-auth-input-action public-auth-password-toggle" type="button" aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} onClick={() => setShowPassword((shown) => !shown)}>{showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}</button>}>
-          <input id="public-login-password" autoComplete="current-password" type={showPassword ? "text" : "password"} name="password" placeholder="" value={password} onBlur={() => setPasswordTouched(true)} onChange={(event) => { setPassword(event.target.value); setAuthFailed(false); setError(""); }} aria-invalid={passwordInvalid || undefined} aria-describedby={passwordInvalid && !authFailed ? "public-login-password-error" : undefined} />
+          <input id="public-login-password" autoComplete="current-password" type={showPassword ? "text" : "password"} name="password" placeholder="Enter your password" value={password} onBlur={() => setPasswordTouched(true)} onChange={(event) => { setPassword(event.target.value); setAuthFailed(false); setError(""); }} aria-invalid={passwordInvalid || undefined} aria-describedby={passwordInvalid && !authFailed ? "public-login-password-error" : undefined} />
         </FloatingField>
         {passwordInvalid && !authFailed && <small className="public-auth-field-error" id="public-login-password-error" role="alert">Please enter your password</small>}
       </div>
@@ -650,31 +650,31 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
       <p className="public-auth-switch">Don't have an account yet? <a href="/register">Sign up</a></p>
     </form>;
   } else if (view === "register") {
-    form = <form className={`public-auth-form public-auth-register-form${registrationFormInvalid ? " is-validation-failed" : ""}`} onSubmit={(event) => void submitRegistration(event)} aria-busy={busy} noValidate>
+    form = <form className={`public-auth-form public-auth-request-fields public-auth-register-form${registrationFormInvalid ? " is-validation-failed" : ""}`} onSubmit={(event) => void submitRegistration(event)} aria-busy={busy} noValidate>
       {alertContent()}
       <div className="public-auth-register-grid">
         <div className="public-auth-register-field">
-          <FloatingField id="register-first-name" label="Enter your first name" className="public-auth-register-input-wrap" suffix={firstName && <button type="button" aria-label="Clear first name" onClick={() => setFirstName("")}><X size={16} aria-hidden="true" /></button>}>
-            <input id="register-first-name" autoComplete="given-name" name="given-name" required value={firstName} onChange={(event) => setFirstName(event.target.value)} placeholder="" aria-invalid={registrationAttempted && !firstName.trim() || undefined} />
+          <FloatingField id="register-first-name" searchIcon={false} label="First name" className="public-auth-register-input-wrap" suffix={firstName && <button type="button" aria-label="Clear first name" onClick={() => setFirstName("")}><X size={16} aria-hidden="true" /></button>}>
+            <input id="register-first-name" autoComplete="given-name" name="given-name" required value={firstName} onChange={(event) => setFirstName(event.target.value)} placeholder="e.g. Amina" aria-invalid={registrationAttempted && !firstName.trim() || undefined} />
           </FloatingField>
           {registrationAttempted && !firstName.trim() && <small className="public-auth-field-error" role="alert">Please enter your first name.</small>}
         </div>
         <div className="public-auth-register-field">
-          <FloatingField id="register-last-name" label="Enter your last name" className="public-auth-register-input-wrap" suffix={lastName && <button type="button" aria-label="Clear last name" onClick={() => setLastName("")}><X size={16} aria-hidden="true" /></button>}>
-            <input id="register-last-name" autoComplete="family-name" name="family-name" required value={lastName} onChange={(event) => setLastName(event.target.value)} placeholder="" aria-invalid={registrationAttempted && !lastName.trim() || undefined} />
+          <FloatingField id="register-last-name" searchIcon={false} label="Last name" className="public-auth-register-input-wrap" suffix={lastName && <button type="button" aria-label="Clear last name" onClick={() => setLastName("")}><X size={16} aria-hidden="true" /></button>}>
+            <input id="register-last-name" autoComplete="family-name" name="family-name" required value={lastName} onChange={(event) => setLastName(event.target.value)} placeholder="e.g. Otieno" aria-invalid={registrationAttempted && !lastName.trim() || undefined} />
           </FloatingField>
           {registrationAttempted && !lastName.trim() && <small className="public-auth-field-error" role="alert">Please enter your last name.</small>}
         </div>
         <div className="public-auth-register-field">
-          <FloatingField id="register-email" label="Enter your email address" className="public-auth-register-input-wrap" suffix={email && <button type="button" aria-label="Clear email address" onClick={() => setEmail("")}><X size={16} aria-hidden="true" /></button>}>
-            <input id="register-email" autoComplete="email" type="email" name="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="" aria-invalid={registrationAttempted && !isEmailValid || undefined} />
+          <FloatingField id="register-email" searchIcon={false} label="Enter your email address" className="public-auth-register-input-wrap" suffix={email && <button type="button" aria-label="Clear email address" onClick={() => setEmail("")}><X size={16} aria-hidden="true" /></button>}>
+            <input id="register-email" autoComplete="email" type="email" name="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@example.com" aria-invalid={registrationAttempted && !isEmailValid || undefined} />
           </FloatingField>
           {registrationAttempted && !email.trim() && <small className="public-auth-field-error" role="alert">Please enter your email address.</small>}
           {registrationAttempted && email.trim() && !isEmailValid && <small className="public-auth-field-error" role="alert">Enter a valid email address.</small>}
         </div>
         <div className="public-auth-register-phone-group">
           <div className="public-auth-register-field public-auth-register-country-field">
-            <FloatingField id="register-phone-country" label="Choose your country" className="public-auth-register-select-wrap">
+            <FloatingField id="register-phone-country" searchIcon={false} label="Country code" className="public-auth-register-select-wrap">
               <select id="register-phone-country" name="phone-country" value={phoneCountry} onChange={(event) => {
               const selectedCountry = phoneCountries.find(({ country }) => country === event.target.value)?.country;
               if (selectedCountry) setPhoneCountry(selectedCountry);
@@ -685,15 +685,15 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
             </FloatingField>
           </div>
           <div className="public-auth-register-field">
-            <FloatingField id="register-phone" label="Enter your phone number" className="public-auth-register-input-wrap" suffix={phoneNumber && <button type="button" aria-label="Clear phone number" onClick={() => setPhoneNumber("")}><X size={16} aria-hidden="true" /></button>}>
-              <input id="register-phone" autoComplete="tel-national" type="tel" name="phone" required value={phoneNumber} onChange={(event) => setPhoneNumber(event.target.value)} placeholder="" aria-invalid={registrationAttempted && !phoneIsValid || undefined} />
+            <FloatingField id="register-phone" searchIcon={false} label="Phone number" className="public-auth-register-input-wrap" suffix={phoneNumber && <button type="button" aria-label="Clear phone number" onClick={() => setPhoneNumber("")}><X size={16} aria-hidden="true" /></button>}>
+              <input id="register-phone" autoComplete="tel-national" type="tel" name="phone" required value={phoneNumber} onChange={(event) => setPhoneNumber(event.target.value)} placeholder={phoneCountry === "KE" ? "712 345 678" : "National number"} aria-invalid={registrationAttempted && !phoneIsValid || undefined} aria-describedby={registrationAttempted && !phoneIsValid ? "register-phone-error" : undefined} />
             </FloatingField>
-            {registrationAttempted && !phoneIsValid && <small className="public-auth-field-error" role="alert">{phoneNumber ? "Enter a valid phone number for the selected country." : "Please enter your phone number."}</small>}
+            {registrationAttempted && !phoneIsValid && <small id="register-phone-error" className="public-auth-field-error" role="alert">{phoneNumber ? "Enter a valid phone number for the selected country." : "Please enter your phone number."}</small>}
           </div>
         </div>
         <div className="public-auth-register-field">
           <FloatingField id="register-password" label="Enter your password" className="public-auth-register-input-wrap floating-group--no-search" searchIcon={false} suffix={<button className="public-auth-password-toggle" type="button" aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} onClick={() => setShowPassword((shown) => !shown)}>{showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}</button>}>
-            <input id="register-password" autoComplete="new-password" type={showPassword ? "text" : "password"} name="new-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="" aria-invalid={registrationAttempted && (!passwordFeedback.requirements.minimumLength.met || !passwordFeedback.requirements.maximumBytes.met) || undefined} />
+            <input id="register-password" autoComplete="new-password" type={showPassword ? "text" : "password"} name="new-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 12 characters" aria-invalid={registrationAttempted && (!passwordFeedback.requirements.minimumLength.met || !passwordFeedback.requirements.maximumBytes.met) || undefined} />
           </FloatingField>
           {registrationAttempted && !password && <small className="public-auth-field-error" role="alert">Please enter a password.</small>}
           {registrationAttempted && password && !passwordFeedback.requirements.minimumLength.met && <small className="public-auth-field-error" role="alert">Use at least 12 characters.</small>}
@@ -701,7 +701,7 @@ function AuthPage({ mode, initialView = mode }: AuthPageProps) {
         </div>
         <div className="public-auth-register-field">
           <FloatingField id="register-confirm-password" label="Confirm your password" className="public-auth-register-input-wrap floating-group--no-search" searchIcon={false} suffix={<button className="public-auth-password-toggle" type="button" aria-label={showConfirmPassword ? "Hide password" : "Show password"} aria-pressed={showConfirmPassword} onClick={() => setShowConfirmPassword((shown) => !shown)}>{showConfirmPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}</button>}>
-            <input id="register-confirm-password" autoComplete="new-password" type={showConfirmPassword ? "text" : "password"} name="confirm-password" required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="" aria-invalid={registrationAttempted && (!confirmPassword || password !== confirmPassword) || undefined} />
+            <input id="register-confirm-password" autoComplete="new-password" type={showConfirmPassword ? "text" : "password"} name="confirm-password" required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Re-enter your password" aria-invalid={registrationAttempted && (!confirmPassword || password !== confirmPassword) || undefined} />
           </FloatingField>
           {registrationAttempted && !confirmPassword && <small className="public-auth-field-error" role="alert">Please confirm your password.</small>}
           {registrationAttempted && confirmPassword && password !== confirmPassword && <small className="public-auth-field-error" role="alert">Passwords do not match.</small>}
