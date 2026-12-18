@@ -1,0 +1,334 @@
+/*
+ * Presentation only. Auth references App's auth-public-glass.css;
+ * forms use Public Request Access surfaces and field states.
+ * Existing routes, forms, validation and permissions stay in their owners.
+ */
+#root {
+  --developer-canvas: #fbfdf8;
+  --developer-glow:
+    radial-gradient(ellipse at 13% 12%, rgb(245 255 219 / 94%), transparent 44%),
+    radial-gradient(ellipse at 88% 82%, rgb(227 250 232 / 78%), transparent 54%),
+    linear-gradient(135deg, #fcfef9, #f7fbf5 52%, #f8fcf5);
+  --developer-dots: radial-gradient(rgb(53 115 69 / 15%) .7px, transparent .7px);
+  --developer-sheet: #f4faf1;
+  --developer-glass: linear-gradient(135deg, rgb(255 255 255 / 76%), rgb(238 249 239 / 57%));
+  --developer-card: linear-gradient(135deg, rgb(255 255 255 / 85%), rgb(240 250 242 / 67%));
+  --developer-stroke: rgb(111 153 121 / 34%);
+  --developer-field-edge: #6a977c;
+  --developer-field: rgb(255 255 255 / 78%);
+  --developer-ink: #173a2a;
+  --developer-muted: #40594d;
+  --developer-green: #2cb34a;
+  --developer-green-hover: #31bf53;
+  --developer-green-ink: #15392d;
+  --developer-focus: #16835b;
+  --developer-shadow: 0 14px 40px rgb(28 76 44 / 10%), inset 0 1px 0 rgb(255 255 255 / 85%);
+  --developer-auth-shadow: 0 24px 72px rgb(28 76 44 / 12%), 0 2px 8px rgb(28 76 44 / 4%),
+    inset 0 1px 0 rgb(255 255 255 / 90%);
+  min-height: 100vh;
+  background-color: var(--developer-canvas);
+  background-image: var(--developer-dots), var(--developer-glow);
+  background-size: 23px 23px, auto, auto, auto;
+  background-repeat: repeat, no-repeat, no-repeat, no-repeat;
+  background-attachment: fixed;
+}
+
+#root :is(.public-home, .public-auth, .onboarding-page, .app-shell, .app-error-screen, .developer-legal-page) {
+  background: transparent;
+}
+
+#root .public-home {
+  --home-paper: rgb(255 255 255 / 66%);
+  --home-wash: rgb(231 246 234 / 53%);
+  --home-line: #dce8e0;
+  --home-ink: var(--developer-ink);
+  --home-muted: var(--developer-muted);
+  --home-forest: #17643a;
+}
+
+#root .public-home::before,
+#root .public-home::after,
+#root .public-auth::before,
+#root .public-auth::after {
+  content: none;
+}
+
+#root .app-shell {
+  --paper-raised: rgb(253 255 251 / 87%);
+  --paper-sunken: rgb(238 248 239 / 71%);
+  --paper-deep: rgb(222 241 227 / 81%);
+  --line: #dce8e0;
+  --text: var(--developer-ink);
+  --text-muted: var(--developer-muted);
+  --text-faint: #52665d;
+}
+
+#root :is(.sidebar, .topbar, .public-home-header, .public-home-mobile-nav, .public-home-footer,
+  .public-auth-header, .onboarding-topbar, .developer-legal-header) {
+  background: var(--developer-sheet);
+  border-color: var(--developer-stroke);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 85%);
+}
+
+#root :is(.panel, .app-error-card, .onboarding-benefit-card, .global-toast,
+  .shortcut-help-dialog, .session-timeout-dialog, .api-area-card, .benefit-card, .resource-card,
+  .onboarding-steps, .workspace-switcher, .public-auth-success-dialog) {
+  background: var(--developer-sheet);
+  background-image: var(--developer-card);
+  box-shadow: var(--developer-shadow);
+}
+
+#root :is(.onboarding-card, .public-auth-panel, .public-auth-panel--login) {
+  border: 1px solid var(--developer-stroke);
+  border-radius: 24px;
+  background: var(--developer-sheet);
+  background-image: var(--developer-glass);
+  box-shadow: var(--developer-auth-shadow);
+  color: var(--developer-ink);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  #root :is(.sidebar, .topbar, .public-home-header, .public-home-mobile-nav, .public-home-footer,
+    .public-auth-header, .onboarding-topbar, .public-auth-panel, .onboarding-card) {
+    background: var(--developer-glass);
+    -webkit-backdrop-filter: blur(24px) saturate(1.5);
+    backdrop-filter: blur(24px) saturate(1.5);
+  }
+}
+
+#root .public-auth-panel-heading h2,
+#root .public-auth-panel-heading h2 > span {
+  color: var(--developer-ink);
+  font-weight: 740;
+  font-size: clamp(1.7rem, 1.45rem + 1vw, 2.25rem);
+  line-height: 1.15;
+  letter-spacing: -.04em;
+}
+
+#root .public-auth-panel-heading > p {
+  color: var(--developer-muted);
+  line-height: 1.6;
+}
+
+#root .public-auth :is(.public-auth-panel-icon, .public-auth-success-icon) {
+  color: #17643a;
+  background: var(--developer-card);
+  border: 1px solid var(--developer-stroke);
+  border-radius: 16px;
+  box-shadow: var(--developer-shadow);
+}
+
+#root .public-auth .public-auth-panel-icon.is-auth-failed {
+  color: var(--signal-red);
+}
+
+#root .public-auth :is(.public-auth-bottom, .public-auth-bottom--login, .public-auth-bottom--flow) {
+  background: transparent;
+  color: var(--developer-muted);
+}
+
+#root :is(.button--primary, .public-auth-submit, .public-auth-success-action, .onboarding-primary,
+  .public-home-button.button-primary) {
+  border: 1px solid #268b43;
+  border-radius: 999px;
+  background: var(--developer-green);
+  box-shadow: 0 7px 16px rgb(44 179 74 / 16%);
+  color: var(--developer-green-ink);
+}
+
+#root :is(.button--primary, .public-auth-submit, .public-auth-success-action, .onboarding-primary,
+  .public-home-button.button-primary):hover:not(:disabled) {
+  background: var(--developer-green-hover);
+  color: var(--developer-green-ink);
+}
+
+#root :is(.button--secondary, .public-auth-secondary, .onboarding-secondary, .public-home-button.button-outline, .public-home-button.button-light,
+  .onboarding-faq-button) {
+  border: 1px solid var(--developer-stroke);
+  border-radius: 999px;
+  background: var(--developer-card);
+  color: var(--developer-ink);
+}
+
+#root :is(.button--primary, .public-auth-submit, .onboarding-primary):disabled {
+  border-color: var(--developer-stroke);
+  background: var(--developer-sheet);
+  box-shadow: none;
+  color: var(--developer-muted);
+}
+
+#root :is(form, .public-auth, .onboarding-page) :is(
+  input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"]),
+  select, textarea
+),
+#root .app-shell :is(.field-control, .request-url) {
+  max-width: 100%;
+  border-color: var(--developer-field-edge);
+  border-radius: 10px;
+  background-color: var(--developer-field);
+  color: var(--developer-ink);
+  box-shadow: 0 3px 12px rgb(33 76 44 / 4%), inset 0 1px 0 rgb(255 255 255 / 76%);
+}
+
+#root :is(form, .public-auth, .onboarding-page) :is(input, textarea)::placeholder {
+  color: #52665d;
+}
+
+#root :is(form, .public-auth, .onboarding-page) :is(
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]),
+  select, textarea
+):focus:not([aria-invalid="true"]) {
+  border-color: var(--developer-focus);
+  background-color: rgb(255 255 255 / 94%);
+  box-shadow: 0 0 0 1px var(--developer-focus);
+}
+
+#root :is(a, button, summary, input, select, textarea, [role="tab"]):focus-visible {
+  outline: 2px solid var(--developer-focus);
+  outline-offset: 3px;
+}
+
+#root form :is(input, select, textarea)[aria-invalid="true"]:focus-visible {
+  outline-color: var(--signal-red);
+}
+
+#root :is(form, .onboarding-page, .public-auth) :is(input[type="checkbox"], input[type="radio"]) {
+  accent-color: #17643a;
+}
+
+/* Public Request Access keeps its labels above the controls. Do the same
+ * visually for the existing Auth FloatingField markup, without moving its
+ * DOM or touching label association, keyboard behavior or input actions. */
+#root .public-auth-form .floating-group {
+  --developer-field-min: 46px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(var(--developer-field-min), auto);
+  gap: 4px;
+}
+
+#root .public-auth-form .floating-group > label {
+  position: static;
+  grid-area: 1 / 1;
+  max-width: none;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+  color: var(--developer-ink);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.45;
+  white-space: normal;
+  transform: none;
+}
+
+#root .public-auth-form .floating-group > :is(input, select, textarea) {
+  grid-area: 2 / 1;
+  min-height: var(--developer-field-min);
+  padding-block: 8px;
+}
+
+#root .public-auth-form .floating-group > :is(.floating-group__search-icon, button) {
+  position: absolute;
+  inset-block: auto;
+  bottom: calc(var(--developer-field-min) / 2);
+  transform: translateY(50%);
+}
+
+#root .public-auth-form .floating-group--textarea > .floating-group__search-icon {
+  bottom: auto;
+  top: 35px;
+  transform: none;
+}
+
+#root .public-auth-form .floating-group.is-invalid > label,
+#root .public-auth-form .floating-group:has(> [aria-invalid="true"]) > label {
+  color: var(--signal-red);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #root { background-attachment: scroll; }
+  #root :is(.public-auth, .public-home, .onboarding-page) * {
+    scroll-behavior: auto;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  #root { background-image: none; }
+  #root :is(.sidebar, .topbar, .public-auth-panel, .public-auth-header, .onboarding-card,
+    .onboarding-topbar, .public-home-header, .public-home-mobile-nav, .public-home-footer, .panel) {
+    background: var(--developer-sheet);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* The old footer/closing band used white type on a dark fill. Retint both
+ * the glass and its foreground together to keep every link readable. */
+#root .public-home :is(.footer-main, .footer-bottom, .footer-about p, .footer-column a,
+  .footer-bottom a, .closing-cta p) {
+  color: var(--developer-muted);
+}
+
+#root .public-home :is(.footer-about .public-home-brand-wordmark > span:first-child,
+  .footer-column strong, .closing-cta h2) {
+  color: var(--developer-ink);
+}
+
+#root .public-home :is(.footer-about .public-home-brand-wordmark > span:last-child,
+  .footer-column a:hover, .footer-bottom a:hover, .footer-bottom svg, .closing-cta .section-eyebrow) {
+  color: #17643a;
+}
+
+#root .public-home .footer-doc-link { color: #17643a !important; }
+#root .public-home .footer-bottom { border-top-color: var(--developer-stroke); }
+
+#root :is(.closing-cta, .onboarding-faq-group, .onboarding-faq-topic-nav > a,
+  .developer-legal-signin, .onboarding-faq-search) {
+  background: var(--developer-sheet);
+  background-image: var(--developer-card);
+  border-color: var(--developer-stroke);
+  box-shadow: var(--developer-shadow);
+}
+
+#root .public-auth :is(.public-auth-login-forgot a, .public-auth-switch a,
+  .public-auth-header-link a, .public-auth-otp-link, .public-auth-reset-back a) {
+  color: #17643a;
+  text-underline-offset: .2em;
+}
+
+#root .public-auth :is(.public-auth-login-forgot a, .public-auth-switch a,
+  .public-auth-header-link a, .public-auth-reset-back a):hover {
+  text-decoration: underline;
+}
+
+#root .public-home .closing-cta-icon {
+  color: #17643a;
+  background: var(--developer-card);
+  border-color: var(--developer-stroke);
+}
+
+/* The wide legacy onboarding glow overflowed the account card on phones.
+ * The shared glass already supplies depth; don't clip the form or its focus. */
+#root .onboarding-card--account::before,
+#root .onboarding-card--account::after {
+  content: none;
+}
+
+/* The legacy marketing stylesheet gave primary anchors white text with
+ * !important. The brighter Public mint fill needs dark lettering. */
+#root .public-home .public-home-button.button-primary {
+  color: var(--developer-green-ink) !important;
+}
+
+#root .public-home .public-home-announcement {
+  background: var(--developer-card);
+  color: var(--developer-ink);
+  border-bottom: 1px solid var(--developer-stroke);
+}
+
+#root .public-home .public-home-announcement a { color: #17643a; }
+
+@media (prefers-reduced-motion: reduce) {
+  #root .public-home .hero-visual { animation: none; }
+}
