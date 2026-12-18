@@ -1,0 +1,11 @@
+.webhook-catalog-nav{display:flex;gap:.6rem;flex-wrap:wrap;margin:1rem 0}
+.webhook-catalog-search{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;margin:1rem 0}
+.webhook-catalog-search input{flex:1;min-width:min(220px,100%);padding:.6rem}
+.webhook-catalog-group{margin:.6rem 0;padding:.7rem 1rem;border:1px solid var(--border,#d6d9de);border-radius:.6rem}
+.webhook-catalog-group summary{cursor:pointer;font-weight:600}
+.webhook-catalog-group ul{list-style:none;margin:0;padding:0}
+.webhook-catalog-group li{border-top:1px solid var(--border,#d6d9de);padding:.65rem 0}
+.webhook-catalog-group code,.webhook-catalog-dialog code{overflow-wrap:anywhere}
+.webhook-catalog-dialog{color:inherit;width:min(570px,calc(100vw - 24px));max-height:90dvh;overflow:auto;margin:auto}
+.webhook-catalog-dialog::backdrop{background:#10182780}
+.webhook-catalog-dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:.65rem;border:1px solid var(--border,#d6d9de);border-radius:.5rem}

@@ -1,3 +1,5 @@
+import { WebhookCatalog, isCatalogResponse, type EventType } from "./WebhookCatalog";
+import "./webhook-catalog.css";
 import { ActionFeedback } from "../../components/ui/ToastProvider";
 import { ValidatedForm } from "../../components/forms/ValidatedForm";
 import { getUserMessage } from "../../lib/errors";
@@ -38,13 +40,6 @@ type Endpoint = {
   createdAt: string;
 };
 type CreatedEndpoint = { endpoint: Endpoint; signingSecret: string };
-type EventType = {
-  name: string;
-  description: string;
-  category: string;
-  version: number;
-  lifecycle: string;
-};
 type Subscription = {
   id: string;
   projectId: string;
@@ -100,6 +95,8 @@ export function WebhooksPage() {
   const [endpoints, setEndpoints] = useState<Endpoint[]>([]);
   const [selectedEndpointId, setSelectedEndpointId] = useState("");
   const [catalog, setCatalog] = useState<EventType[]>([]);
+  const [catalogUnavailable, setCatalogUnavailable] = useState(false);
+  const [tab, setTab] = useState<"endpoints"|"catalog"|"deliveries">("endpoints");
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
   const [deliveryTotal, setDeliveryTotal] = useState(0);
@@ -151,6 +148,8 @@ export function WebhooksPage() {
     }
     const controller = new AbortController();
     setEndpoints([]);
+    setCatalog([]);
+    setCatalogUnavailable(false);
     setSubscriptions([]);
     setDeliveries([]);
     setDeliveryTotal(0);
@@ -200,13 +199,14 @@ export function WebhooksPage() {
           : "The events API returned an invalid delivery response.");
       }
 
-      if (catalogResult.status === "fulfilled" && Array.isArray(catalogResult.value)) {
+      if (catalogResult.status === "fulfilled" && isCatalogResponse(catalogResult.value)) {
         setCatalog(catalogResult.value);
         setEventType((current) =>
           current && catalogResult.value.some((type) => type.name === current && type.lifecycle === "ACTIVE")
             ? current
             : catalogResult.value.find((type) => type.lifecycle === "ACTIVE")?.name ?? "");
       } else {
+        setCatalogUnavailable(true);
         failures.push(catalogResult.status === "rejected"
           ? getUserMessage(catalogResult.reason, "Event types could not be loaded.")
           : "The events API returned an invalid catalog response.");
@@ -513,6 +513,14 @@ export function WebhooksPage() {
                 </article>
               </section>
 
+              <div className="webhook-catalog-nav" role="group" aria-label="Webhook views">
+                {([["endpoints","Endpoints"],["catalog","Event catalog"],["deliveries","Delivery logs"]] as const).map(([id,title])=>
+                  <button key={id} type="button" className={`button button--${tab===id?"primary":"secondary"}`}
+                    aria-pressed={tab===id} onClick={()=>setTab(id)}>{title}</button>)}
+              </div>
+              {tab==="catalog" && <WebhookCatalog events={catalog} loading={loading} unavailable={catalogUnavailable}
+                retry={()=>setRefreshKey(key=>key+1)}/>}
+              {tab==="endpoints" && <>
               <div className="webhooks-workspace">
                 <section className="panel webhooks-panel webhooks-endpoint-panel">
                   <div className="webhooks-section-heading">
@@ -704,6 +712,8 @@ export function WebhooksPage() {
                 )}
               </section>
 
+              </>}
+              {tab==="deliveries" &&
               <section className="panel webhooks-panel webhooks-deliveries-panel">
                 <div className="webhooks-section-heading webhooks-deliveries-heading">
                   <div><span className="webhooks-eyebrow">OBSERVABILITY</span><h2>Delivery attempts</h2><p>System-recorded outcomes. Failed attempts can be replayed when the endpoint and subscription are active.</p></div>
@@ -782,7 +792,7 @@ export function WebhooksPage() {
                     <button className="button button--secondary" type="button" disabled={loading || (deliveryPage + 1) * 50 >= deliveryTotal} onClick={() => setDeliveryPage((page) => page + 1)}>Next</button>
                   </div>
                 </div>
-              </section>
+              </section>}
             </>
           )}
         </>
