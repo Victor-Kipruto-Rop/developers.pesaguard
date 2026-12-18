@@ -1938,7 +1938,7 @@
   justify-content: center;
   margin-top: auto;
   padding: 9px 16px;
-  color: #fff !important;
+  color: #fff;
   background: #2fa943;
   border: 0;
   border-radius: 8px;
@@ -1952,7 +1952,7 @@
 }
 
 .public-auth-success-action:hover {
-  color: #fff !important;
+  color: #fff;
   background: #278b38;
   transform: translateY(-1px);
 }
