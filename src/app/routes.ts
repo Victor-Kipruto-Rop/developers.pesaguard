@@ -142,6 +142,7 @@ export const navigationItems: NavigationItem[] = [
   { id: "api-explorer", label: "API Explorer", icon: Code2, group: "Build", target: { kind: "page", page: "api-explorer" } },
   { id: "usage", label: "Usage", icon: ChartNoAxesCombined, group: "Monitor", target: { kind: "page", page: "usage" } },
   { id: "logs", label: "Logs", icon: FileText, group: "Monitor", target: { kind: "page", page: "logs" } },
+  { id: "events", label: "Lineage & delivery", icon: FileText, group: "Monitor", target: { kind: "page", page: "events" } },
   { id: "documentation", label: "Docs", icon: BookOpenText, group: "Resources", target: { kind: "external", href: "https://docs.pesaguard.co.ke" } },
   { id: "support", label: "Support", icon: LifeBuoy, group: "Resources", target: { kind: "page", page: "support-hub" } },
   { id: "team", label: "Team", icon: Users, group: "Resources", target: { kind: "page", page: "team" } },

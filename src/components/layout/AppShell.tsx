@@ -242,7 +242,8 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
   const testContext = hasTestContext && policy?.projectId && policy.environmentId
     ? { projectId: policy.projectId, environmentId: policy.environmentId } : undefined;
   const scopedPages: PageId[] = ["usage", "logs", "debugging", "webhooks", "events", "sandbox", "sandbox-activity", "sandbox-settings", "load-testing"];
-  const needsTestContext = scopedPages.includes(activePage);
+  const readOnlyLineage = activePage === "events" && hasPermission("lineage:read") && !hasPermission("webhook:read");
+  const needsTestContext = scopedPages.includes(activePage) && !readOnlyLineage;
   const canAccessKeys = hasPermission("credential:read") || hasPermission("credential:create");
   const refreshPolicy = () => setPolicyRevision((value) => value + 1);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -931,6 +932,7 @@ export function AppShell({ activePage, onNavigate, features, children }: AppShel
                   if (item.target.kind === "page" && item.target.page === "team") return canViewTeam;
                   if (!connected || !permissionsLoaded || item.target.kind !== "page") return true;
                   const page = item.target.page;
+                  if (page === "events") return hasPermission("lineage:read");
                   const required = page === "api-keys" ? "credential:read"
                           : page === "webhooks" ? "webhook:read"
                             : (page === "usage" || page === "logs") ? "usage:read"

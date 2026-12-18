@@ -31,6 +31,7 @@ import { TeamPage } from "../pages/team/TeamPage";
 import { AccountSettingsPage } from "../pages/settings/AccountSettingsPage";
 import { WebhooksPage } from "../pages/webhooks/WebhooksPage";
 import { LoadTestingPage } from "../pages/load-testing/LoadTestingPage";
+import { ReadOnlyLineagePage } from "../pages/events/ReadOnlyLineagePage";
 import { EventsPage } from "../pages/events/EventsPage";
 import { DeveloperOnboardingPage } from "../pages/onboarding/DeveloperOnboardingPage";
 import { LoginPage, RegisterPage } from "../pages/auth/AuthPages";
@@ -271,7 +272,7 @@ export default function App() {
       "oauth-applications": "oauth_application:read",
       "service-accounts": "credential:read",
       webhooks: "webhook:read",
-      events: "webhook:read",
+      events: "lineage:read",
       usage: "usage:read",
       logs: "usage:read",
       debugging: "usage:read",
@@ -330,7 +331,7 @@ export default function App() {
       case "load-testing":
         return <LoadTestingPage />;
       case "events":
-        return <EventsPage />;
+        return hasPermission("webhook:read") ? <EventsPage /> : <ReadOnlyLineagePage key={organization?.id} />;
       case "usage":
         return <UsagePage apiKeyId={apiKeyId} />;
       case "logs":
