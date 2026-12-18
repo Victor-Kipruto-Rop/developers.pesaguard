@@ -10,7 +10,7 @@ export const NAV = [
   row("home","Home","home","", "read", false),
   row("getting-started","Getting started","rocket","", "read", false, "setup"),
   row("api-keys","API keys","key","Build","manage"), row("webhooks","Webhooks","webhook","Build","manage"),
-  row("playground","API playground","terminal","Build","manage",true,undefined,["test"]),
+  row("playground","API playground","terminal","Build","manage"),
   row("sdks","SDKs & libraries","box","Build","read",false),
   row("logs","Request logs","list","Monitor"), row("events","Events","pulse","Monitor"),
   row("usage","Usage","chart","Monitor"), row("errors","Errors","error","Monitor","read",true,"errors"),

@@ -1,12 +1,13 @@
 "use client";
 import { NotificationBell, NotificationSlot, useNotification } from "./notifications";
+import { Playground } from "./playground";
 import { Webhooks } from "./webhooks";
 import { ApiKeys } from "./api-keys";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Tabs from "@radix-ui/react-tabs";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, ArrowUpRight, BarChart3, BookOpen, Box, Check, ChevronsUpDown, CircleAlert,
+import { Activity, ArrowUpRight, BarChart3, BookOpen, Box, Check, ChevronDown, ChevronsUpDown, CircleAlert, CircleHelp,
   Code, CreditCard, House, KeyRound, List, Menu, Radio, Rocket, Search, Settings, Sparkles, Terminal,
   Users, Webhook, X } from "lucide-react";
 import Link from "next/link";
@@ -46,8 +47,9 @@ function NavLink({entry,context,progress,onNavigate}:{entry:(typeof NAV)[number]
  return reason?<Tooltip.Root><Tooltip.Trigger asChild><button type="button" aria-disabled="true" className="nav-item locked">{label}</button></Tooltip.Trigger><Tooltip.Portal><Tooltip.Content className="tooltip">{reason}<Tooltip.Arrow/></Tooltip.Content></Tooltip.Portal></Tooltip.Root>:
  <Link className={`nav-item ${selected?"selected":""}`} href={entry.href} aria-current={selected?"page":undefined} onClick={onNavigate}>{label}</Link>;
 }
-function Sidebar({context,progress,setEnv,close,chooseWorkspace}:{context:Context;progress?:Dashboard;setEnv:(e:Environment)=>void;close:()=>void;chooseWorkspace:()=>void}) {
+function Sidebar({context,progress,setEnv,close,chooseWorkspace,playground=false}:{playground?:boolean;context:Context;progress?:Dashboard;setEnv:(e:Environment)=>void;close:()=>void;chooseWorkspace:()=>void}) {
  return <div className="sidebar-layout">
+   {playground&&<Link className="pg-sidebar-brand" href="/" onClick={close}><img src="/favicon.ico" alt="" width={35} height={35}/><span><strong>PesaGuard Dev</strong><small>Developer Platform</small></span></Link>}
    <button type="button" className="workspace" onClick={chooseWorkspace} aria-label={`Select workspace. Current workspace: ${context.workspace}, ${context.project}`} title="One sample workspace is available">
      <span className="workspace-logo">{context.workspace[0]}</span>
      <span className="workspace-text"><strong>{context.workspace}</strong><small>{context.project}</small></span>
@@ -63,6 +65,7 @@ function Sidebar({context,progress,setEnv,close,chooseWorkspace}:{context:Contex
 }
 function Shell({page}:{page:string}) {
  const [env,setEnvState]=useState<Environment>("test"); const [nav,setNav]=useState(false);const [palette,setPalette]=useState(false);
+ const [profile,setProfile]=useState(false);
  const [workspaceMenu,setWorkspaceMenu]=useState(false);const [query,setQuery]=useState("");const [ready,setReady]=useState(false);const [goLive,setGoLive]=useState(false);
  const notify=useNotification();
  const router=useRouter();const search=useRef<HTMLInputElement>(null);
@@ -84,19 +87,23 @@ function Shell({page}:{page:string}) {
  const pick=(href:string)=>{setPalette(false);setQuery("");router.push(href);};
  return <Tooltip.Provider delayDuration={250}>
  <a href="#main" className="skip">Skip to content</a>
- <div className="shell">
-   <aside className="sidebar">{context.data?<Sidebar {...{context:context.data,progress:dashboard.data,setEnv,close:()=>setNav(false),chooseWorkspace}}/>:<State kind={context.isError?"error":"loading"} message="The workspace could not load." retry={context.isError?()=>void context.refetch():undefined}/>}</aside>
+ <div className={`shell ${page==="playground"?"pg-shell":""}`}>
+   <aside className="sidebar">{context.data?<Sidebar playground={page==="playground"} {...{context:context.data,progress:dashboard.data,setEnv,close:()=>setNav(false),chooseWorkspace}}/>:<State kind={context.isError?"error":"loading"} message="The workspace could not load." retry={context.isError?()=>void context.refetch():undefined}/>}</aside>
    <Dialog.Root open={nav} onOpenChange={setNav}><Dialog.Portal><Dialog.Overlay className="overlay"/><Dialog.Content className="mobile-drawer">
       <Dialog.Title className="sr-only">Workspace navigation</Dialog.Title><Dialog.Description className="sr-only">Switch environment or navigate to a page.</Dialog.Description>
       <Dialog.Close className="mobile-close icon-button" aria-label="Close navigation"><X size={19}/></Dialog.Close>
-      {context.data&&<Sidebar {...{context:context.data,progress:dashboard.data,setEnv,close:()=>setNav(false),chooseWorkspace}}/>}
+      {context.data&&<Sidebar playground={page==="playground"} {...{context:context.data,progress:dashboard.data,setEnv,close:()=>setNav(false),chooseWorkspace}}/>}
    </Dialog.Content></Dialog.Portal></Dialog.Root>
    <div className="main-column">
     <header className="topbar">
      <button type="button" className="menu icon-button" aria-label="Open navigation" onClick={()=>setNav(true)}><Menu size={22}/></button>
-     <label className="search-bar"><Search size={16} aria-hidden="true"/><input ref={search} placeholder="Search docs, logs, keys…" aria-label="Search docs, logs, keys" onChange={e=>{setQuery(e.target.value);setPalette(true);e.currentTarget.value="";}} onKeyDown={e=>{if(e.key==="Enter")setPalette(true);}}/><kbd>/</kbd></label>
+     <label className="search-bar"><Search size={16} aria-hidden="true"/><input ref={search} placeholder={page==="playground"?"Search docs, APIs, guides…":"Search docs, logs, keys…"} aria-label="Search docs, logs, keys" onChange={e=>{setQuery(e.target.value);setPalette(true);e.currentTarget.value="";}} onKeyDown={e=>{if(e.key==="Enter")setPalette(true);}}/><kbd>{page==="playground"?"Ctrl K":"/"}</kbd></label>
      <button type="button" className="search-mobile icon-button" aria-label="Search" onClick={()=>setPalette(true)}><Search size={20}/></button>
-     <div className="top-actions"><Pill tone="warn">Sample data</Pill><NotificationBell/><Link className="docs-link" href="/docs/">Docs <ArrowUpRight size={13}/></Link><button type="button" className="primary" onClick={()=>setGoLive(true)}>Go live</button></div>
+     <div className="top-actions"><Pill tone="warn">Sample data</Pill>{page==="playground" ?
+      <><Link className="icon-button pg-icon pg-top-help" href="/docs/" aria-label="Help" title="Help"><CircleHelp size={19}/></Link>
+        <NotificationBell/><button type="button" className="pg-profile" aria-label="Profile" onClick={()=>setProfile(true)}><span className="avatar">VK</span><ChevronDown size={14}/></button></>:
+      <><NotificationBell/><Link className="docs-link" href="/docs/">Docs <ArrowUpRight size={13}/></Link><button type="button" className="primary" onClick={()=>setGoLive(true)}>Go live</button></>}
+     </div>
     </header>
     <main id="main" className="content">
      {!context.data ? <State kind={context.isError?"error":"loading"} message="Couldn’t load this sample workspace." retry={context.isError?()=>void context.refetch():undefined}/> :
@@ -112,6 +119,9 @@ function Shell({page}:{page:string}) {
     {keyResults.map(key=><button type="button" key={key.id} onClick={()=>pick("/api-keys/")}>{key.name}<small>Sample API key</small></button>)}
     {logResults.map(row=><button type="button" key={row.id} onClick={()=>pick("/logs/")}><code>{row.method} {row.endpoint}</code><small>Request {row.status}</small></button>)}</div>
  </Modal>
+ {page==="playground"&&<Modal open={profile} onChange={setProfile} title="Preview profile" description="PesaGuard Developer workspace">
+ <Link href="/settings/" className="secondary" onClick={()=>setProfile(false)}>Open workspace settings</Link>
+ </Modal>}
  <Modal open={workspaceMenu} onChange={setWorkspaceMenu} title="Switch workspace" description="This isolated frontend has one sample workspace.">
    <button type="button" className="secondary" onClick={()=>setWorkspaceMenu(false)}><Check size={15}/>{context.data?.workspace??"Sample workspace"}</button>
  </Modal>
@@ -169,15 +179,6 @@ function useFormAction() {
  }
  return {busy,run};
 }
-function Playground({env}:Props){
- const [method,setMethod]=useState<RequestRow["method"]>("POST");const [endpoint,setEndpoint]=useState("/v1/items");const [raw,setRaw]=useState('{ "name": "Hello" }');const [output,setOutput]=useState<Awaited<ReturnType<typeof mockApi.run>>|null>(null);const a=useFormAction();
- return <><Title title="API playground" subtitle="Build a request and inspect a simulated response. Nothing is sent over the network."/>
- <div className="pair"><Card title="Request builder"><form className="form" onSubmit={e=>{e.preventDefault();void a.run(async()=>setOutput(await mockApi.run(env,method,endpoint,raw)),"Sample response received.");}}>
- <label>Method<select value={method} onChange={e=>setMethod(e.target.value==="GET"?"GET":"POST")}><option>POST</option><option>GET</option></select></label><label>Endpoint<select value={endpoint} onChange={e=>setEndpoint(e.target.value)}><option>/v1/items</option><option>/v1/items/it_123</option><option>/v1/events</option></select></label>
- {method==="POST"&&<label>JSON body<textarea rows={5} value={raw} onChange={e=>setRaw(e.target.value)} spellCheck={false}/></label>}
- <button type="submit" className="primary" disabled={a.busy}>Send test request</button></form></Card>
- <Card title="Response">{output?<><Pill tone={statusTone(output.status)}>{output.status}</Pill><pre className="secret">{JSON.stringify(output.response,null,2)}</pre></>:<State kind="empty" message="Send a sample request to see a response."/>}</Card></div></>;
-}
 function Logs({data,kind}:{data:Dashboard;kind:string}){
  const [filter,setFilter]=useState("");const [status,setStatus]=useState("all");const [selected,setSelected]=useState<RequestRow|null>(null);
  const rows=data.samples.filter(r=>(kind!=="events"||r.endpoint.includes("events"))&&(kind!=="errors"||r.status>=400)&&
@@ -208,7 +209,7 @@ function Page(props:Props & {page:string;workspace:string}) {
  case "getting-started":return <><Title title="Getting started" subtitle="Make a test request and register a sample webhook."/><div className="pair"><ProgressCard {...props}/><Quickstart env={env}/></div><div className="inline"><Link className="primary" href="/playground/">Open API playground</Link><Link className="secondary" href="/webhooks/">Manage webhooks</Link></div></>;
  case "api-keys":return <ApiKeys {...props}/>;
  case "webhooks":return <Webhooks {...props}/>;
- case "playground":return <Playground {...props}/>;
+ case "playground":return <Playground initialLive={props.env==="live"}/>;
  case "logs":case "events":case "errors":return <Logs data={data} kind={page}/>;
  case "usage":return <><Title title="Usage" subtitle="Sample request and latency trends."/><Metrics data={data}/><UsageChart data={data}/><Card title="Request breakdown"><Recent rows={data.samples}/></Card></>;
  case "status":return <><Title title="API status" subtitle="Simulated health, not live service status."/><Health data={data}/></>;
