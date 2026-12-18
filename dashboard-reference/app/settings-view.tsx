@@ -1,6 +1,7 @@
 "use client";
 import "./settings.css";
 import { AccountLifecycle } from "./account-lifecycle";
+import { PreviewSignInProviders, type SignInProvider } from "./preview-sign-in-providers";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowRight, ArrowUpRight, Bell, Building2, Check, ChevronDown, ClipboardList, Code2, Copy, CreditCard, Database, FolderKanban, ImagePlus, Info, Layers, LockKeyhole, MonitorSmartphone, Search, ShieldCheck, SlidersHorizontal, TriangleAlert, UserRound, Users, X } from "lucide-react";
 import Link from "next/link";
@@ -36,7 +37,7 @@ const sections=[
 type Section=typeof sections[number][0];
 type FormKey=keyof Editable;
 type Modal={kind:"leave";label:string;go:()=>void}|{kind:"project";project?:Project}|{kind:"archive"|"restore";project:Project}
- |{kind:"session";session:Session}|{kind:"revoke";id:string}|{kind:"audit";row:Audit}|{kind:"export"}|{kind:"blocked";title:string;detail:string};
+ |{kind:"provider";provider:SignInProvider;connect:boolean}|{kind:"session";session:Session}|{kind:"revoke";id:string}|{kind:"audit";row:Audit}|{kind:"export"}|{kind:"blocked";title:string;detail:string};
 const readSection=(query:string):Section=>{
  const s=new URLSearchParams(query).get("section");return sections.some(i=>i[0]===s&&s!=="team"&&s!=="billing")?s as Section:"profile";
 };
@@ -101,6 +102,7 @@ export function SettingsView({context,setEnvironment,openGoLive}:{context:Contex
  [context.workspaceId,context.actorId,context.permissions,stored.general.name]);
  const scope:Scope={workspace:context.workspaceId,actor:context.actorId,write:context.permissions.includes("manage")&&context.role==="Owner",env:context.environment};
  const [section,setSection]=useState<Section>("profile"),[search,setSearch]=useState(""),[draft,setDraft]=useState<Editable>(stored),[base,setBase]=useState(stored),[modal,setModal]=useState<Modal|null>(null),[errors,setErrors]=useState<Record<string,string>>({});
+ const [sampleProviders,setSampleProviders]=useState<SignInProvider[]>([]);
  const [busy,setBusy]=useState(false),submitting=useRef(false),trigger=useRef<HTMLElement|null>(null),heading=useRef<HTMLHeadingElement>(null),stableUrl=useRef("");
  const [inventory,setInventory]=useState<{keys:number;hooks:number;active:number;failed:number}[]|null>(null),[inventoryError,setInventoryError]=useState(false);
  const editable:Partial<Record<Section,FormKey>>={profile:"profile",preferences:"prefs",notifications:"notices",general:"general",privacy:"privacy"};
@@ -184,8 +186,10 @@ export function SettingsView({context,setEnvironment,openGoLive}:{context:Contex
  <Panel id="st-mfa" title="Two-factor authentication and recovery" description="Set up an authenticator in the Developer Portal. MFA status and recovery codes are never shown in this preview.">
  <a className="primary" href={developerAccountLinks.authenticator} {...resourceAnchorProps}>Set up or manage MFA <ArrowUpRight size={15}/></a>
  <p className="st-help">After signing in, open Sign-in &amp; recovery in Security Center. Confirm setup with a six-digit code and keep your recovery codes somewhere private.</p></Panel>
- <Panel id="st-providers" title="Connected sign-in providers" description="GitHub account sign-in and linking are not available in the Developer Portal.">
- <p className="st-help">Developer OAuth applications grant access to integrations. They do not sign you in to your PesaGuard account.</p></Panel>
+ <Panel id="st-providers" title="Connected sign-in providers" description="Try linking Google or GitHub with sample data. Real linking requires the Developer Portal’s OAuth rollout.">
+ <PreviewSignInProviders connected={sampleProviders} onChange={(provider,connect)=>open({kind:"provider",provider,connect})}/>
+ <div className="st-actions"><a className="secondary" href={developerAccountLinks.connectedSignIn} {...resourceAnchorProps}>Open Developer Portal account settings <ArrowUpRight size={15}/></a></div>
+ <p className="st-help">After rollout, sign in and open Connected sign-in. Linking a real provider requires your current password and authenticator code. It does not replace MFA or connect a repository.</p></Panel>
  <Panel title="Essential security alerts" description="Security alerts remain required. Optional notifications are managed separately."><button className="secondary" onClick={()=>select("notifications")}>Open notification preferences</button></Panel></>;break;
  case "notifications":body=<>{Object.entries(topics).map(([group,rows])=><Panel key={group} title={group} description={group==="Security"?"Required security notifications cannot be disabled.":undefined}>
  <Table headers={["Notification","Email","In-app"]} label={group+" preferences"}>{rows.map(n=><tr key={n}><th scope="row">{n}{mandatory.has(n)&&<small className="st-required">Required</small>}</th>{(["email","app"] as const).map(k=><td key={k}><input type="checkbox" role="switch" aria-label={n+(k==="email"?" email":" in-app")} checked={mandatory.has(n)||!!draft.notices[n]?.[k]} disabled={mandatory.has(n)} onChange={e=>field("notices",n,{...draft.notices[n],[k]:e.target.checked})}/></td>)}</tr>)}</Table></Panel>)}</>;break;
@@ -227,6 +231,14 @@ export function SettingsView({context,setEnvironment,openGoLive}:{context:Contex
  }
  let dialog:{title:string;description:string;body:ReactNode}|undefined;
  if(modal?.kind==="leave")dialog={title:"Discard unsaved changes?",description:"Your edits have not been saved.",body:<div className="st-actions"><button className="primary" onClick={close}>Keep editing</button><button className="secondary st-danger-text" onClick={()=>{reset();close();modal.go();}}>Discard and continue<span className="sr-only"> to {modal.label}</span></button></div>};
+ if(modal?.kind==="provider"){
+  const {provider,connect}=modal;
+  dialog={title:`${connect?"Connect":"Disconnect"} sample ${provider}?`,
+   description:"This changes only the preview. It does not contact the provider, collect credentials, or change how you sign in.",
+   body:<div className="st-actions"><button className="secondary" onClick={close}>Cancel</button>
+    <button className="primary" onClick={()=>{setSampleProviders(list=>connect?[...new Set([...list,provider])]:list.filter(x=>x!==provider));close();
+     notify("success",`Sample ${provider} ${connect?"connected":"disconnected"}.`);}}>{connect?"Connect sample account":"Disconnect sample account"}</button></div>};
+ }
  if(modal?.kind==="blocked")dialog={title:modal.title,description:modal.detail,body:<button className="secondary" onClick={close}>Close</button>};
  if(modal?.kind==="project"){
   const x=modal.project;dialog={title:x?.name??"Create project",description:"Sample project identifiers stay the same when names change.",body:<ProjectForm key={x?.id??"new"} project={x} manage={scope.write&&scope.env==="test"} selected={stored.selected} defaultId={stored.defaultId}

@@ -3,6 +3,7 @@
 const portal = "https://developers.pesaguard.co.ke";
 export const developerAccountLinks = {
  changePassword: portal + "/?page=account-settings",
+ connectedSignIn: portal + "/?page=account-settings",
  resetPassword: portal + "/forgot-password",
  authenticator: portal + "/?page=security-center",
 } as const;

@@ -7,6 +7,7 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||u
 const portal="https://developers.pesaguard.co.ke";
 const destinations={
  "Change password":portal+"/?page=account-settings",
+ "Open Developer Portal account settings":portal+"/?page=account-settings",
  "Reset password":portal+"/forgot-password",
  "Set up or manage MFA":portal+"/?page=security-center",
 };
@@ -36,6 +37,23 @@ try{
    const [tab]=await Promise.all([ctx.waitForEvent("page"),p.keyboard.press("Enter")]);
    await tab.getByRole("heading",{name:"Verified link destination (intercepted)"}).waitFor();
    assert.equal(tab.url(),url);assert.equal(await tab.evaluate(()=>window.opener),null);await tab.close();
+  }
+  const dialog=p.getByRole("dialog");
+  const button=(name,scope=p)=>scope.getByRole("button",{name,exact:true});
+  for(const provider of ["Google","GitHub"]){
+   const row=p.getByRole("list",{name:"Sample sign-in providers"}).getByRole("listitem").filter({hasText:provider});
+   await button("Connect sample "+provider,row).press("Enter");
+   await dialog.getByRole("heading",{name:"Connect sample "+provider+"?"}).waitFor();
+   await p.keyboard.press("Escape");
+   await dialog.waitFor({state:"hidden"});
+   await button("Connect sample "+provider,row).click();
+   await button("Connect sample account",dialog).click();
+   await dialog.waitFor({state:"hidden"});
+   await row.getByText("Connected (sample only)",{exact:true}).waitFor();
+   await button("Disconnect sample "+provider,row).click();
+   await button("Disconnect sample account",dialog).click();
+   await dialog.waitFor({state:"hidden"});
+   await row.getByText("Not connected in preview",{exact:true}).waitFor();
   }
   assert.deepEqual(opened,Object.values(destinations));assert.deepEqual(errors,[]);
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width);
