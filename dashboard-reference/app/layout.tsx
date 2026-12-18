@@ -6,6 +6,7 @@ import "@fontsource/inter/600.css";
 import "@fontsource/jetbrains-mono/400.css";
 import "@fontsource/jetbrains-mono/500.css";
 import "./styles.css";
+import "./request-logs.css";
 export const metadata: Metadata = {
  title:"PesaGuard Developer | Frontend prototype",
  description:"Reference dashboard with sample data only.",

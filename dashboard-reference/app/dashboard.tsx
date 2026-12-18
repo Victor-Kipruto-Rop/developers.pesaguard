@@ -1,5 +1,6 @@
 "use client";
 
+import { RequestLogs } from "./request-logs";
 import { DeveloperOverview } from "./overview";
 import { NotificationBell, NotificationSlot, useNotification } from "./notifications";
 import { SdkPage } from "./sdk-page";
@@ -15,7 +16,7 @@ import { Activity, ArrowUpRight, BarChart3, BookOpen, Box, Check, ChevronDown, C
   Users, Webhook, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip as GraphTooltip } from "recharts";
 import { activeEntry, GROUPS, lockReason, NAV, type Context, type Environment, type IconName } from "../lib/navigation";
 import { CHANGELOG, mockApi, type Dashboard, type RequestRow } from "../lib/mock-api";
@@ -112,7 +113,7 @@ function Shell({page}:{page:string}) {
      {!context.data ? <State kind={context.isError?"error":"loading"} message="Couldn’t load this sample workspace." retry={context.isError?()=>void context.refetch():undefined}/> :
       lockReason(entry,context.data)?<Card title={entry.label}><State kind="empty" message={lockReason(entry,context.data)}/></Card> :
       !dashboard.data?<State kind={dashboard.isError?"error":"loading"} message="Couldn’t load sample dashboard data." retry={dashboard.isError?()=>void dashboard.refetch():undefined}/>:
-      <Page key={`${page}:${env}`} page={page} env={env} data={dashboard.data} workspace={context.data.workspace}/>}
+      <Page key={`${page}:${env}`} page={page} env={env} data={dashboard.data} workspace={context.data.workspace} project={context.data.project}/>}
     </main>
    </div>
  </div>
@@ -204,7 +205,11 @@ function Account({page,env,workspace}:{page:string;env:Environment;workspace:str
  {page==="team"&&<Card title="Members">{q.isPending?<State kind="loading"/>:q.isError?<State kind="error" message="Couldn’t load team members." retry={()=>void q.refetch()}/>:
  <ul className="rows">{q.data.map(m=><li key={m.id}><span><strong>{m.name}</strong><small className="muted">{m.email}</small></span><span>{m.role} <Pill tone={m.status==="Active"?"good":"warn"}>{m.status}</Pill></span></li>)}</ul>}</Card>}</>;
 }
-function Page(props:Props & {page:string;workspace:string}) {
+function ScopedRequestLogs({workspace,project,env}:{workspace:string;project:string;env:Environment}){
+ const scope=useMemo(()=>({workspace,project,env}),[workspace,project,env]);
+ return <RequestLogs key={JSON.stringify(scope)} scope={scope}/>;
+}
+function Page(props:Props & {page:string;workspace:string;project:string}) {
  const {page,env,data}=props;
  switch(page){
  case "home":return <DeveloperOverview workspace={props.workspace} env={env} setup={data.setup}/>;
@@ -212,7 +217,8 @@ function Page(props:Props & {page:string;workspace:string}) {
  case "api-keys":return <ApiKeys {...props}/>;
  case "webhooks":return <Webhooks {...props}/>;
  case "playground":return <Playground initialLive={props.env==="live"}/>;
- case "logs":case "events":case "errors":return <Logs data={data} kind={page}/>;
+ case "logs":return <ScopedRequestLogs workspace={props.workspace} project={props.project} env={env}/>;
+ case "events":case "errors":return <Logs data={data} kind={page}/>;
  case "usage":return <><Title title="Usage" subtitle="Sample request and latency trends."/><Metrics data={data}/><UsageChart data={data}/><Card title="Request breakdown"><Recent rows={data.samples}/></Card></>;
  case "status":return <><Title title="API status" subtitle="Simulated health, not live service status."/><Health data={data}/></>;
  case "changelog":return <><Title title="Changelog" subtitle="Sample product updates."/><News full/></>;

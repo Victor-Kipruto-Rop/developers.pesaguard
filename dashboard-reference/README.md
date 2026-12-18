@@ -48,3 +48,11 @@ The SDKs & libraries route uses illustrative packages and release records. Only 
 4. Update `tailwind.config.cjs` and the CSS custom properties in `app/styles.css` together when changing design tokens.
 
 Browser smoke checks use a local static server and Playwright installed in the test environment. Set `TEST_ORIGIN`, `PLAYWRIGHT_MODULE` (optional absolute module path), and `CHROMIUM_PATH` (optional executable), then run `npm run test:browser`.
+
+### Request logs
+
+Open `/logs/` in the preview. The dated snapshot contains independent sample records for Test and Live. Filters, metrics, chart, and exports use the same scoped log source. Live tail simulates a new record every six seconds, stops when you leave the page or change scope, and never contacts an API. The Playground handoff copies only the sample method, route and allowed query parameters; it never executes a request automatically.
+
+This static preview does not implement production tracing, RBAC, retention, or export authorization. Any live adapter must enforce these server-side, including workspace/project/environment isolation and redaction before returning data. Exports in the preview allowlist metadata and omit headers, cookies, and bodies.
+
+Browser check: `TEST_ORIGIN=http://127.0.0.1:3001 node tests/request-logs.browser.mjs` (use the same Playwright/Chromium overrides as the dashboard tests if needed).

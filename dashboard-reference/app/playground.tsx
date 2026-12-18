@@ -18,6 +18,9 @@ export function Playground({initialLive=false}:{initialLive?:boolean}) {
   const [response,setResponse]=useState<ResponseData>(initialResponse);
   const [tab,setTab]=useState("request");
   const [busy,setBusy]=useState(false);
+  const [fromLog,setFromLog]=useState(false);
+  const [hasImportedResponse,setHasImportedResponse]=useState(false);
+  const [confirmWrite,setConfirmWrite]=useState(false);
   const [loaded,setLoaded]=useState(false);
   const [history,setHistory]=useState<HistoryItem[]>(()=>[{id:"sample-initial",request:structuredClone(DEFAULT),response:initialResponse}]);
   const [collections,setCollections]=useState<Collection[]>(sampleCollections);
@@ -40,6 +43,16 @@ export function Playground({initialLive=false}:{initialLive?:boolean}) {
         if(Array.isArray(value.collections))setCollections(value.collections.slice(0,25));
       }
     }catch{/* Preview still works when storage is blocked or unreadable. */}
+    const pick=new URLSearchParams(location.search);
+    const method=METHODS.find(method=>method===pick.get("method")),path=pick.get("path");
+    if(pick.get("log")==="1"&&method&&path&&/^\/api\/v1\/(?:transactions(?:\/txn_1024)?|expected-payments|reconciliation|webhooks(?:\/wh_102)?|auth\/session|health)$/.test(path)){
+      const params=["limit","page","status"].flatMap(key=>{
+        const value=pick.get(key);
+        return value&&(/^(?:[1-9]\d{0,2}|reconciled)$/.test(value))?[{id:key,key,value,description:"Copied sample parameter",enabled:true}]:[];
+      });
+      setDraft({...structuredClone(DEFAULT),method,path,params,bodyMode:"none",body:"",environment:initialLive?"Production":"Sandbox"});
+      setFromLog(true);
+    }
     setLoaded(true);
   },[]);
   useEffect(()=>{
@@ -60,6 +73,7 @@ export function Playground({initialLive=false}:{initialLive?:boolean}) {
     try{
       const result=await executeMock(request);
       setResponse(result);
+      setHasImportedResponse(true);
       setHistory(current=>[{id:crypto.randomUUID(),request:savedDraft(request),response:result},...current].slice(0,50));
       if(result.status>=400)notify(result.status===429?"warning":"error",problem||`Simulated ${result.status} ${statuses[result.status]}.`);
       else notify("success",`Simulated ${result.status} ${statuses[result.status]}. No request was sent.`);
@@ -116,7 +130,7 @@ export function Playground({initialLive=false}:{initialLive?:boolean}) {
     setModal(null);
   }
   function openRequest(request:RequestDraft,result?:ResponseData){
-    setDraft(structuredClone(request));if(result)setResponse(result);setTab("request");
+    setDraft(structuredClone(request));if(result){setResponse(result);setHasImportedResponse(true);}setTab("request");
   }
   function duplicate(collectionId:string,requestId:string) {
     const col=collections.find(row=>row.id===collectionId),request=col?.requests.find(row=>row.id===requestId);
@@ -129,6 +143,9 @@ export function Playground({initialLive=false}:{initialLive?:boolean}) {
     `${item.request.path} ${item.request.environment}`.toLowerCase().includes(search.trim().toLowerCase()));
   const modalTitle=modal?{save:"Save request",new:"Create collection",clear:"Clear request history",
     "rename-collection":"Rename collection","delete-collection":"Delete collection","rename-request":"Rename saved request","delete-request":"Delete saved request"}[modal.kind]:"Playground";
+  const responseView=fromLog&&!hasImportedResponse?<section className="panel pg-response" aria-label="Response"><h2>Response</h2>
+    <p className="state" role="status">{busy?"Simulating response…":"No response yet. Run the sample request to see a simulated result."}</p></section>:
+    <ResponsePanel {...{response,busy,copy,download}}/>;
   const destructive=modal?.kind==="clear"||modal?.kind.startsWith("delete");
 
   return <>
@@ -145,6 +162,14 @@ export function Playground({initialLive=false}:{initialLive?:boolean}) {
         <button type="button" className="secondary" onClick={()=>open({kind:"save"})}><Bookmark size={16}/> Save request</button>
       </div>
     </header>
+    {fromLog&&<p className="state">Loaded from a sample log. Only the method, route, and safe parameters were copied. Nothing is sent to a live API.</p>}
+    <Dialog.Root open={confirmWrite} onOpenChange={setConfirmWrite}><Dialog.Portal><Dialog.Overlay className="overlay"/>
+      <Dialog.Content className="dialog rl-confirm"><Dialog.Title>Simulate a write request?</Dialog.Title>
+        <Dialog.Description className="muted">This method would modify data in a real integration. The playground only simulates it and sends nothing to a live API.</Dialog.Description>
+        <div className="inline"><Dialog.Close className="secondary">Cancel</Dialog.Close>
+          <button className="primary" type="button" onClick={()=>{setConfirmWrite(false);void send(draft);}}>Run simulation</button></div>
+        <NotificationSlot/>
+      </Dialog.Content></Dialog.Portal></Dialog.Root>
     <div className="pg-layout">
       <Tabs.Root value={tab} onValueChange={setTab} className="pg-workspace">
         <Tabs.List className="pg-tab-list pg-main-tabs" aria-label="Playground views">
@@ -154,10 +179,10 @@ export function Playground({initialLive=false}:{initialLive?:boolean}) {
         <Tabs.Content value="request" className="pg-view">
           <RequestBuilder {...{draft,update,busy,format}} example={exampleBody}
             pick={value=>{const choice=draftForChoice(value,draft);if(choice)setDraft(choice);}}
-            run={event=>{event.preventDefault();void send(draft);}}/>
-          <ResponsePanel {...{response,busy,copy,download}}/>
+            run={event=>{event.preventDefault();if(fromLog&&["POST","PUT","PATCH","DELETE"].includes(draft.method))setConfirmWrite(true);else void send(draft);}}/>
+          {responseView}
         </Tabs.Content>
-        <Tabs.Content value="response" className="pg-view"><ResponsePanel {...{response,busy,copy,download}}/></Tabs.Content>
+        <Tabs.Content value="response" className="pg-view">{responseView}</Tabs.Content>
         <Tabs.Content value="history" className="pg-view">
           <section className="panel" aria-label="Request history">
             <div className="card-head"><h2>Request history</h2><button type="button" className="secondary" disabled={!history.length} onClick={()=>open({kind:"clear"})}>Clear history</button></div>
