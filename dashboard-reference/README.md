@@ -32,6 +32,10 @@ Free space within the affected quota or move the checkout to a filesystem with e
 - Action feedback appears in one top-right notification. Green means success, red means error, amber means warning, and indigo means information. Use the grip to drag it, or focus the grip and use the arrow keys (Home resets it). Use the close button to dismiss it. The top-bar bell keeps up to 20 notices during this preview session and clears its unread indicator when opened.
 - Request logs and events have filtering and details drawers. API keys expose new sample key values once. Webhooks has Endpoints, Event catalog, Delivery logs and Settings, with a Create drawer, grouped simulation subscriptions, edit, rotation, and test/replay simulation. Candidate event names are labeled unverified and cannot be subscribed to. No requests leave the preview. The API Playground uses a separate, network-free request simulator in Sandbox and Production demo modes. The builder, code examples, response inspection, history and collections work locally. History and collections persist in the browser; raw bodies and recognized credential fields are not retained. Billing has no payment provider.
 
+## SDK catalog
+
+The SDKs & libraries route uses illustrative packages and release records. Only the logos use genuine brand assets, stored in `public/sdk-logos` with pinned sources and attribution. There are no claimed or fabricated published SDK repositories.
+
 ## Extend the navigation or connect data
 
 1. Add an entry to `lib/navigation.ts` with its icon, section, permission, environments, activation requirement and optional badge. The dynamic route generates its static path from the manifest.

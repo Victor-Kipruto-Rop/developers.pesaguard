@@ -339,3 +339,52 @@ table code{font-size:12px}.wide-pair .panel:last-child{min-height:248px}
 .pg-profile:hover{background:var(--subtle)}
 .pg-shell .nav-item.selected{box-shadow:inset 2px 0 var(--primary)}
 @media(max-width:560px){.pg-top-help{display:none}}
+
+/* Local brand artwork is contained, never tinted or cropped. */
+.sdk-logo{display:block;flex:none;object-fit:contain;max-width:none}
+.sdk-header-actions{justify-content:flex-end}
+.sdk-panel .sdk-description{margin-top:4px}
+.sdk-toolbar{margin:13px 0;display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+.sdk-toolbar input,.sdk-toolbar select{padding:7px 9px;min-height:38px;border-radius:8px;border:1px solid var(--border);background:white;color:var(--text);font:inherit;min-width:0}
+.sdk-search,.sdk-language{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-size:13px;min-width:0}
+.sdk-search{position:relative;flex:1 1 160px}.sdk-search input{width:100%;padding-left:29px}
+.sdk-search svg{position:absolute;left:8px;pointer-events:none}
+.sdk-language{flex:none}
+.sdk-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+.sdk-card{display:grid;grid-template-rows:auto 1fr auto auto auto;gap:9px;padding:12px;border:1px solid var(--border);border-radius:10px;min-width:0;background:white}
+.sdk-card-header,.sdk-drawer-heading{display:flex;align-items:center;gap:9px;min-width:0}
+.sdk-card-header h3{margin:0 0 3px}
+.sdk-classification{background:var(--soft);color:var(--soft-text)}
+.sdk-card p{font-size:13px}
+.sdk-package{display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0}
+.sdk-package code{font-size:12px;min-width:0;overflow-wrap:anywhere}
+.sdk-install,.sdk-code{border:1px solid var(--border);border-radius:8px;background:var(--canvas,var(--bg));min-width:0}
+.sdk-install{display:flex;align-items:center;justify-content:space-between;gap:3px;padding-left:7px}
+.sdk-install pre{font:12px var(--mono);overflow:auto;white-space:pre;min-width:0;padding:3px 0}
+.sdk-copy{width:36px;min-height:36px;flex:none;background:transparent;border:0}
+.sdk-card-footer{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.sdk-card-footer .secondary{padding-inline:9px;min-height:36px;font-size:12px}
+.sdk-availability,.sdk-footnote{font-size:12px}
+.sdk-footnote{margin-top:8px}
+.sdk-quick-grid{display:grid;grid-template-columns:minmax(0,0.83fr) minmax(0,1.17fr);gap:15px;margin-top:11px}
+.sdk-quick-code{min-width:0}.sdk-language-tabs button{display:flex;align-items:center;gap:5px}
+.sdk-step{display:flex;align-items:flex-start;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)}
+.sdk-step small{display:block}
+.sdk-guides{margin-top:9px}
+.sdk-code{margin-top:6px}
+.sdk-code-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 6px 0 10px;border-bottom:1px solid var(--border);color:var(--muted);font-size:12px}
+.sdk-code pre{padding:9px 10px;overflow:auto;max-height:300px;font:12px/1.6 var(--mono);color:var(--text)}
+.sdk-code-line{display:flex;min-height:1.6em;white-space:pre}
+.sdk-line-number{width:20px;flex:none;user-select:none;margin-right:10px;text-align:right;color:var(--muted)}
+.sdk-code-string,.sdk-code-keyword{color:var(--soft-text)}
+.sdk-code-keyword{font-weight:700}
+.sdk-tool-list{list-style:none;margin:7px 0 0;padding:0}
+.sdk-tool-list li{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:10px 3px;border-bottom:1px solid var(--border)}
+.sdk-tool-list li:last-child{border:0}
+.sdk-tool-main{display:flex;align-items:center;gap:9px;min-width:0}
+.sdk-tool-main svg{flex:none}
+.sdk-drawer .hook-facts{margin:10px 0}
+@media(max-width:1100px){.sdk-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sdk-heading{align-items:flex-start}}
+@media(max-width:650px){.sdk-grid,.sdk-quick-grid{grid-template-columns:minmax(0,1fr)}.sdk-heading{align-items:flex-start}.sdk-header-actions{justify-content:flex-start}.sdk-tool-list li{align-items:flex-start;flex-wrap:wrap}.sdk-toolbar{align-items:flex-start}.sdk-language{flex-wrap:wrap}}
+.sdk-github-tile{display:grid;place-items:center;width:22px;height:22px;border-radius:5px;flex:none;background:white}
+.sdk-card-logos{display:flex;align-items:center;gap:3px;flex:none}

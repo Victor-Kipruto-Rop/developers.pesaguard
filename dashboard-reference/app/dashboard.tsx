@@ -1,5 +1,6 @@
 "use client";
 import { NotificationBell, NotificationSlot, useNotification } from "./notifications";
+import { SdkPage } from "./sdk-page";
 import { Playground } from "./playground";
 import { Webhooks } from "./webhooks";
 import { ApiKeys } from "./api-keys";
@@ -215,7 +216,8 @@ function Page(props:Props & {page:string;workspace:string}) {
  case "status":return <><Title title="API status" subtitle="Simulated health, not live service status."/><Health data={data}/></>;
  case "changelog":return <><Title title="Changelog" subtitle="Sample product updates."/><News full/></>;
  case "team":case "billing":case "settings":return <Account {...props}/>;
- case "reference":case "docs":case "sdks":return <><Title title={NAV.find(x=>x.id===page)!.label} subtitle="These endpoints and SDK examples are for this frontend prototype only."/><div className="pair"><Card title={page==="reference"?"Sample endpoints":"Make a sample API request"}>
+ case "sdks":return <SdkPage env={props.env}/>;
+ case "reference":case "docs":return <><Title title={NAV.find(x=>x.id===page)!.label} subtitle="These endpoints and SDK examples are for this frontend prototype only."/><div className="pair"><Card title={page==="reference"?"Sample endpoints":"Make a sample API request"}>
   <ul className="rows"><li><code>POST /v1/items</code><span>Create a sample item</span></li><li><code>GET /v1/items/it_123</code><span>Retrieve a sample item</span></li><li><code>GET /v1/events</code><span>List sample events</span></li></ul><Link className="text-link" href="/playground/">Open API playground →</Link></Card><Quickstart env={env}/></div></>;
  default:return <State kind="empty" message="This page is not available." />;
  }
