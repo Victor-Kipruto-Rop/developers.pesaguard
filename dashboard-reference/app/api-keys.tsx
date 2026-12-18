@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { KEY_SCOPES, mockApi, type Key, type KeyType } from "../lib/mock-api";
+import { NotificationSlot, useNotification } from "./notifications";
 import type { Environment } from "../lib/navigation";
 
 const PAGE_SIZES = [40, 80, 120] as const;
@@ -21,8 +22,7 @@ export function ApiKeys({ env }: { env: Environment }) {
   const [name, setName] = useState("");
   const [type, setType] = useState<KeyType>("Secret");
   const [scope, setScope] = useState<string>("items:write");
-  const [feedback, setFeedback] = useState("");
-  const [error, setError] = useState("");
+  const notify = useNotification();
   const [busy, setBusy] = useState(false);
   const writing = useRef(false);
   const create = useRef<HTMLButtonElement>(null);
@@ -36,7 +36,6 @@ export function ApiKeys({ env }: { env: Environment }) {
   function open(next: Action, trigger: HTMLButtonElement | null) {
     if (!isTest || writing.current) return;
     restore.current = trigger;
-    setError(""); setFeedback("");
     const key = "key" in next ? next.key : undefined;
     setName(key?.name ?? ""); setType(key?.type ?? "Secret"); setScope(key?.scope ?? "items:write");
     setAction(next);
@@ -45,34 +44,34 @@ export function ApiKeys({ env }: { env: Environment }) {
   async function copy(value: string, message: string) {
     try {
       await navigator.clipboard.writeText(value);
-      setError(""); setFeedback(message);
+      notify("success",message);
     } catch {
-      setFeedback(""); setError("Clipboard isn’t available. Select the displayed value and copy it manually.");
+      notify("warning","Clipboard isn’t available. Select the displayed value and copy it manually.");
     }
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!action || !isTest || writing.current || action.mode === "reveal") return;
-    writing.current = true; setBusy(true); setError(""); setFeedback("");
+    writing.current = true; setBusy(true);
     try {
       if (action.mode === "create") {
         const value = await mockApi.issue(env, name, scope, type);
         await client.invalidateQueries({ queryKey: ["keys", env] });
-        setPage(1); setAction({ mode: "reveal", value }); setFeedback("Sample key created.");
+        setPage(1); setAction({ mode: "reveal", value }); notify("success","Sample key created.");
       } else if (action.mode === "edit") {
         await mockApi.editKey(env, action.key.id, name, scope);
         await client.invalidateQueries({ queryKey: ["keys", env] });
-        setAction(null); setFeedback("Sample key updated.");
+        setAction(null); notify("success","Sample key updated.");
       } else if (action.mode === "delete") {
         await mockApi.deleteKey(env, action.key.id);
         restore.current = create.current;
         await client.invalidateQueries({ queryKey: ["keys", env] });
         setPage(Math.min(currentPage, Math.max(1, Math.ceil((keys.length - 1) / pageSize))));
-        setAction(null); setFeedback("Sample key deleted.");
+        setAction(null); notify("success","Sample key deleted.");
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not change the sample key.");
+      notify("error",err instanceof Error ? err.message : "Could not change the sample key.");
     } finally { writing.current = false; setBusy(false); }
   }
 
@@ -141,10 +140,9 @@ export function ApiKeys({ env }: { env: Environment }) {
               onClick={() => setPage(currentPage + 1)}><ChevronRight aria-hidden="true" size={16}/></button>
           </>}
         </nav></>}
-      {!action && <KeyFeedback {...{ feedback, error }}/>}
     </section>
 
-    <Dialog.Root open={!!action} onOpenChange={isOpen => { if (!isOpen && !writing.current) { setError(""); setAction(null); } }}>
+    <Dialog.Root open={!!action} onOpenChange={isOpen => { if (!isOpen && !writing.current) setAction(null); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="overlay"/>
         <Dialog.Content className="dialog key-dialog" onCloseAutoFocus={event => {
@@ -161,7 +159,6 @@ export function ApiKeys({ env }: { env: Environment }) {
               <Dialog.Close type="button" className="secondary">Done</Dialog.Close>
               <button type="button" className="primary" onClick={() => void copy(action.value,"Sample key copied.")}>Copy key</button>
             </div>
-            <KeyFeedback {...{feedback, error}}/>
           </> : <form className="form" onSubmit={submit}>
             {action?.mode !== "delete" && <>
               <label>Key name<input required maxLength={80} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. CI pipeline"/></label>
@@ -171,7 +168,6 @@ export function ApiKeys({ env }: { env: Environment }) {
               }}><option>Secret</option><option>Publishable</option></select></label>}
               <label>Permission<select value={scope} onChange={e => setScope(e.target.value)}>{KEY_SCOPES.filter(s => type === "Secret" || s === "items:read").map(s => <option key={s}>{s}</option>)}</select></label>
             </>}
-            <KeyFeedback feedback="" error={error}/>
             <div className="key-dialog-actions">
               <Dialog.Close type="button" className="secondary" disabled={busy}>Cancel</Dialog.Close>
               <button type="submit" className={action?.mode === "delete" ? "primary key-danger" : "primary"}
@@ -180,15 +176,11 @@ export function ApiKeys({ env }: { env: Environment }) {
               </button>
             </div>
           </form>}
+          <NotificationSlot/>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
   </>;
-}
-
-function KeyFeedback({ error, feedback }: { error: string; feedback: string }) {
-  return error ? <p className="feedback bad" role="alert">{error}</p> :
-    feedback ? <p className="feedback good" role="status">{feedback}</p> : null;
 }
 
 function KeyActions({ keyRow, onAction }: { keyRow: Key;

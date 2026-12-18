@@ -1,4 +1,5 @@
 "use client";
+import { NotificationProvider, NotificationSlot, useNotification } from "./notifications";
 import { ApiKeys } from "./api-keys";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Tabs from "@radix-ui/react-tabs";
@@ -33,7 +34,7 @@ function Modal({open,onChange,title,description,children,drawer=false}:{open:boo
   return <Dialog.Root open={open} onOpenChange={onChange}><Dialog.Portal><Dialog.Overlay className="overlay"/>
     <Dialog.Content className={`dialog ${drawer?"dialog-detail":""}`}>
       <div className="card-head"><Dialog.Title>{title}</Dialog.Title><Dialog.Close className="icon-button" aria-label="Close dialog"><X size={18}/></Dialog.Close></div>
-      <Dialog.Description className="muted">{description}</Dialog.Description>{children}
+      <Dialog.Description className="muted">{description}</Dialog.Description>{children}<NotificationSlot/>
     </Dialog.Content></Dialog.Portal></Dialog.Root>;
 }
 function NavLink({entry,context,progress,onNavigate}:{entry:(typeof NAV)[number];context:Context;progress?:Dashboard;onNavigate:()=>void}) {
@@ -62,6 +63,7 @@ function Sidebar({context,progress,setEnv,close,chooseWorkspace}:{context:Contex
 function Shell({page}:{page:string}) {
  const [env,setEnvState]=useState<Environment>("test"); const [nav,setNav]=useState(false);const [palette,setPalette]=useState(false);
  const [workspaceMenu,setWorkspaceMenu]=useState(false);const [query,setQuery]=useState("");const [ready,setReady]=useState(false);const [goLive,setGoLive]=useState(false);
+ const notify=useNotification();
  const router=useRouter();const search=useRef<HTMLInputElement>(null);
  useEffect(()=>{const stored=window.localStorage.getItem(STORAGE);if(stored==="live")setEnvState("live");setReady(true);},[]);
  const context=useQuery({queryKey:["context",env],queryFn:()=>mockApi.context(env),enabled:ready});
@@ -71,7 +73,7 @@ function Shell({page}:{page:string}) {
    if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="k"){event.preventDefault();setPalette(true);}
    else if(event.key==="/"&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!((event.target as HTMLElement)?.closest("input,textarea,select,[contenteditable=true]"))){event.preventDefault();if(search.current?.offsetParent)search.current.focus();else setPalette(true);}
  };window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey);},[]);
- const setEnv=(value:Environment)=>{setEnvState(value);window.localStorage.setItem(STORAGE,value);};
+ const setEnv=(value:Environment)=>{setEnvState(value);window.localStorage.setItem(STORAGE,value);if(value!==env)notify("info",value==="live"?"Live mode is read-only in this preview.":"Test mode is active.");};
  const entry=NAV.find(x=>x.id===page)!;
  const results=NAV.filter(x=>!query.trim()||(`${x.label} ${x.section}`).toLowerCase().includes(query.trim().toLowerCase()));
  const term=query.trim().toLowerCase();
@@ -117,7 +119,7 @@ function Shell({page}:{page:string}) {
  </Modal>
  </Tooltip.Provider>;
 }
-export function DashboardApp({page}:{page:string}) {const [client]=useState(()=>new QueryClient({defaultOptions:{queries:{retry:false,staleTime:12_000}}}));return <QueryClientProvider client={client}><Shell page={page}/></QueryClientProvider>;}
+export function DashboardApp({page}:{page:string}) {const [client]=useState(()=>new QueryClient({defaultOptions:{queries:{retry:false,staleTime:12_000}}}));return <QueryClientProvider client={client}><NotificationProvider><Shell page={page}/></NotificationProvider></QueryClientProvider>;}
 
 function Title({title,subtitle}:{title:string;subtitle?:string}) {return <div className="page-heading"><h1>{title}</h1>{subtitle&&<p>{subtitle}</p>}</div>;}
 function ProgressCard({data}:{data:Dashboard}) {
@@ -128,7 +130,7 @@ function ProgressCard({data}:{data:Dashboard}) {
  </Card>;
 }
 function Quickstart({env}:{env:Environment}) {
- const [tab,setTab]=useState("cURL"); const [copy,setCopy]=useState("");
+ const [tab,setTab]=useState("cURL"); const notify=useNotification();
  const path=`${API_EXAMPLE}/v1/items`;
  const snippets:Record<string,string> = {
  "cURL":`# Create your first resource\ncurl ${path} \\\n  -H "Authorization: Bearer sk_test_…" \\\n  -d name="Hello"`,
@@ -136,10 +138,10 @@ function Quickstart({env}:{env:Environment}) {
  "Python":`# Create your first resource\nimport requests\nrequests.post("${path}",\n    headers={"Authorization": "Bearer sk_test_…"},\n    data={"name": "Hello"})` };
  const text=snippets[tab];
  return <section className="code-panel" aria-label="Quickstart code samples">
-  <Tabs.Root value={tab} onValueChange={v=>{setTab(v);setCopy("");}}><Tabs.List className="code-tabs" aria-label="Programming language">{FOOTER_TABS.map(t=><Tabs.Trigger key={t} value={t}>{t}</Tabs.Trigger>)}</Tabs.List>
+  <Tabs.Root value={tab} onValueChange={setTab}><Tabs.List className="code-tabs" aria-label="Programming language">{FOOTER_TABS.map(t=><Tabs.Trigger key={t} value={t}>{t}</Tabs.Trigger>)}</Tabs.List>
    <Tabs.Content key={tab} value={tab}>
    <pre><code>{text.split("\n").map((line,i)=><span className="code-line" key={i}>{i===0?<span className="code-comment">{line}</span>:line.split(/("(?:[^"\\]|\\.)*")/g).map((piece,j)=>j%2===1?<span key={j} className={piece==='"Hello"'?"code-value":"code-string"}>{piece}</span>:piece)}</span>)}</code></pre>
-   <div className="code-actions"><button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(text);setCopy("Copied");}catch{setCopy("Select the code to copy it.");}}}>Copy</button><span role="status">{copy||(env==="test"?"Uses your test key":"Test-only snippet")}</span></div>
+   <div className="code-actions"><button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(text);notify("success","Code copied.");}catch{notify("warning","Clipboard isn’t available. Select the code to copy it.");}}}>Copy</button><span>{env==="test"?"Uses your test key":"Test-only snippet"}</span></div>
    </Tabs.Content></Tabs.Root>
  </section>;
 }
@@ -157,15 +159,19 @@ function Recent({rows,onSelect}:{rows:RequestRow[];onSelect?:(row:RequestRow)=>v
 function News({full=false}:{full?:boolean}) {return <Card title={full?"Changelog":"What's new"}><ul className="news">{CHANGELOG.map(x=><li key={x.title}><p>{x.title}</p><span className="muted">{x.time}</span>{full&&<p className="muted">{x.body}</p>}</li>)}</ul>{!full&&<Link className="text-link" href="/changelog/">View changelog →</Link>}</Card>;}
 function Home(props:Props){return <><Title title="Welcome back" subtitle="Make your first API call, then watch it appear in your logs."/><div className="pair"><ProgressCard {...props}/><Quickstart env={props.env}/></div><Metrics data={props.data}/><div className="wide-pair"><UsageChart data={props.data}/><Health data={props.data}/></div><div className="wide-pair"><Card title="Recent requests"><Recent rows={props.data.samples.slice(0,4)}/></Card><News/></div></>;}
 function useFormAction() {
- const client=useQueryClient();const [busy,setBusy]=useState(false);const [feedback,setFeedback]=useState("");const [failure,setFailure]=useState("");
- async function run(fn:()=>Promise<void>,message:string){if(busy)return;setBusy(true);setFailure("");setFeedback("");try{await fn();await client.invalidateQueries();setFeedback(message);}catch(e){setFailure(e instanceof Error?e.message:"Could not complete this sample action.");}finally{setBusy(false);}}
- return {busy,run,failure,feedback};
+ const client=useQueryClient();const notify=useNotification();const running=useRef(false);const [busy,setBusy]=useState(false);
+ async function run(fn:()=>Promise<void>,message:string){
+  if(running.current)return;running.current=true;setBusy(true);
+  try{await fn();await client.invalidateQueries();notify("success",message);}
+  catch(e){notify("error",e instanceof SyntaxError?"Enter valid JSON before sending a sample request.":e instanceof Error?e.message:"Could not complete this sample action.");}
+  finally{running.current=false;setBusy(false);}
+ }
+ return {busy,run};
 }
-function Feedback({failure,feedback}:{failure:string;feedback:string}) {return <>{failure&&<p role="alert" className="feedback bad">{failure}</p>}{feedback&&<p role="status" className="feedback good">{feedback}</p>}</>;}
 function Secret({value,close}:{value:string;close:()=>void}){
- const [copied,setCopied]=useState(false);
- return <Modal open={!!value} onChange={v=>{if(!v){close();setCopied(false);}}} title="Copy your sample secret" description="Shown once. This value is generated locally and is not a real credential.">
- <pre className="secret">{value}</pre><button type="button" className="primary" onClick={async()=>{try{await navigator.clipboard.writeText(value);setCopied(true);}catch{setCopied(false);}}}>{copied?"Copied":"Copy secret"}</button></Modal>;
+ const notify=useNotification();
+ return <Modal open={!!value} onChange={v=>{if(!v)close();}} title="Copy your sample secret" description="Shown once. This value is generated locally and is not a real credential.">
+ <pre className="secret">{value}</pre><button type="button" className="primary" onClick={async()=>{try{await navigator.clipboard.writeText(value);notify("success","Sample secret copied.");}catch{notify("warning","Clipboard isn’t available. Select the displayed value to copy it.");}}}>Copy secret</button></Modal>;
 }
 function Hooks({env}:Props) {
  const q=useQuery({queryKey:["hooks",env],queryFn:()=>mockApi.hooks(env)}); const a=useFormAction();
@@ -176,7 +182,7 @@ function Hooks({env}:Props) {
   <fieldset className="event-pick"><legend>Event types</legend><div className="inline"><button className="text-link" type="button" onClick={()=>setTypes(EVENT_TYPES)}>Select all</button><button type="button" className="text-link" onClick={()=>setTypes([])}>Clear</button></div>
    {EVENT_TYPES.map(t=><label key={t}><input type="checkbox" checked={types.includes(t)} onChange={e=>setTypes(e.target.checked?[...types,t]:types.filter(x=>x!==t))}/><code>{t}</code></label>)}
   </fieldset><button className="primary" type="submit" disabled={!types.length||a.busy||env!=="test"}>Register endpoint</button>
- </form><Feedback {...a}/></Card>
+ </form></Card>
  <Card title="Endpoints and delivery attempts">{q.isError?<State kind="error" message="Couldn’t load endpoints." retry={()=>void q.refetch()}/>:q.isPending?<State kind="loading"/>:q.data.length?
  <ul className="rows">{q.data.map(h=><li key={h.id}><div><strong className="break">{h.url}</strong><p className="muted">{h.types.join(", ")}</p><p>{h.attempts} simulated retry attempts</p></div><button className="secondary" disabled={a.busy||env!=="test"} onClick={()=>void a.run(()=>mockApi.retry(env,h.id),"Sample retry recorded.")}>Retry delivery</button></li>)}</ul>:<State kind="empty" message="No endpoints are registered here."/>}</Card><Secret value={secret} close={()=>setSecret("")}/></>;
 }
@@ -186,7 +192,7 @@ function Playground({env}:Props){
  <div className="pair"><Card title="Request builder"><form className="form" onSubmit={e=>{e.preventDefault();void a.run(async()=>setOutput(await mockApi.run(env,method,endpoint,raw)),"Sample response received.");}}>
  <label>Method<select value={method} onChange={e=>setMethod(e.target.value==="GET"?"GET":"POST")}><option>POST</option><option>GET</option></select></label><label>Endpoint<select value={endpoint} onChange={e=>setEndpoint(e.target.value)}><option>/v1/items</option><option>/v1/items/it_123</option><option>/v1/events</option></select></label>
  {method==="POST"&&<label>JSON body<textarea rows={5} value={raw} onChange={e=>setRaw(e.target.value)} spellCheck={false}/></label>}
- <button type="submit" className="primary" disabled={a.busy}>Send test request</button></form><Feedback {...a}/></Card>
+ <button type="submit" className="primary" disabled={a.busy}>Send test request</button></form></Card>
  <Card title="Response">{output?<><Pill tone={statusTone(output.status)}>{output.status}</Pill><pre className="secret">{JSON.stringify(output.response,null,2)}</pre></>:<State kind="empty" message="Send a sample request to see a response."/>}</Card></div></>;
 }
 function Logs({data,kind}:{data:Dashboard;kind:string}){
@@ -208,7 +214,7 @@ function Account({page,env,workspace}:{page:string;env:Environment;workspace:str
  {page==="billing"?<Card title="Plan"><Pill>Prototype</Pill><State kind="empty" message="No billing provider or payment data is connected."/></Card>:
  <Card title={page==="team"?"Invite a member":"Workspace settings"}><form className="form" onSubmit={onSubmit}><label>{page==="team"?"Email address":"Workspace name"}<input type={page==="team"?"email":"text"} required value={value} onChange={e=>setValue(e.target.value)}/></label>
  {page==="team"&&<label>Role<select value={role} onChange={e=>setRole(e.target.value==="Support"?"Support":"Developer")}><option>Developer</option><option>Support</option></select></label>}
- <button type="submit" className="primary" disabled={a.busy||env!=="test"}>{page==="team"?"Invite":"Save changes"}</button></form><Feedback {...a}/></Card>}
+ <button type="submit" className="primary" disabled={a.busy||env!=="test"}>{page==="team"?"Invite":"Save changes"}</button></form></Card>}
  {page==="team"&&<Card title="Members">{q.isPending?<State kind="loading"/>:q.isError?<State kind="error" message="Couldn’t load team members." retry={()=>void q.refetch()}/>:
  <ul className="rows">{q.data.map(m=><li key={m.id}><span><strong>{m.name}</strong><small className="muted">{m.email}</small></span><span>{m.role} <Pill tone={m.status==="Active"?"good":"warn"}>{m.status}</Pill></span></li>)}</ul>}</Card>}</>;
 }

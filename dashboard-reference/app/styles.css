@@ -143,3 +143,19 @@ table code{font-size:12px}.wide-pair .panel:last-child{min-height:248px}
 .key-dialog .secret{white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:560px){.keys-heading{align-items:flex-start;flex-direction:column;gap:10px}}
 @media(max-width:800px){.keys-table :is(th,td):last-child{position:sticky;right:0;background:white;box-shadow:-3px 0 5px -5px var(--muted)}}
+
+/* One non-blocking notification at a time, including inside confirmation dialogs. */
+.dialog:not(.dialog-detail){inset:0;height:fit-content;margin:auto;transform:none}
+.dashboard-toast{position:fixed;z-index:25;top:12px;right:12px;width:min(390px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;display:grid;grid-template-columns:20px minmax(0,1fr) auto auto;gap:8px;align-items:start;padding:12px 8px 12px 12px;color:var(--text);background:var(--toast-surface);border:1px solid var(--toast-border);border-inline-start:4px solid var(--toast-accent);border-radius:12px;box-shadow:0 8px 28px #0f172a26;animation:toast-appear .18s ease-out}
+.dashboard-toast[data-tone="success"]{--toast-surface:#f0fdf4;--toast-border:#bbf7d0;--toast-accent:#166534}
+.dashboard-toast[data-tone="error"]{--toast-surface:#fef2f2;--toast-border:#fecaca;--toast-accent:#991b1b}
+.dashboard-toast[data-tone="warning"]{--toast-surface:#fffbeb;--toast-border:#fde68a;--toast-accent:#92400e}
+.dashboard-toast[data-tone="info"]{--toast-surface:#eef2ff;--toast-border:#c7d2fe;--toast-accent:#3730a3}
+.toast-symbol{color:var(--toast-accent);margin-top:5px}
+.toast-message{min-width:0;overflow-wrap:anywhere;padding-block:3px;font-size:13px}
+.toast-message strong,.toast-message span{display:block}
+.toast-message strong{color:var(--toast-accent);margin-bottom:2px}
+.dashboard-toast button{display:grid;place-items:center;min-width:36px;min-height:36px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--toast-accent)}
+.dashboard-toast button:hover{background:#0f172a0d}
+.dashboard-toast .toast-handle{cursor:grab;touch-action:none}.dashboard-toast .toast-handle:active{cursor:grabbing}
+@keyframes toast-appear{from{opacity:0}to{opacity:1}}
