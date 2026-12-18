@@ -9,6 +9,7 @@ import { BookOpen, Check, ChevronDown, Ellipsis, Plus, X } from "lucide-react";
 import { useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { hookDefaults, mockApi, type Hook, type HookConfig, type HookDelivery } from "../lib/mock-api";
 import { demoEvents, examplePayload, type DemoEvent } from "../lib/webhook-catalog";
+import {useShellIntent} from "./use-shell-intent";
 import type { Environment } from "../lib/navigation";
 import { Catalog, SubscriptionPicker } from "./webhook-events";
 import { NotificationSlot, useNotification } from "./notifications";
@@ -75,6 +76,13 @@ export function Webhooks({env,projectId="prj_default"}:{env:Environment;projectI
     if(next.kind==="test"){setTestEvent(rows.find(row=>row.id===next.id)?.types[0]??"");setTestFailure(false);}
     setView(next);
   }
+  useShellIntent("action",editable,value=>{if(value!=="create")return false;open({kind:"create"},createButton.current);return true;});
+  useShellIntent("focus",!!endpoints.data,id=>{
+    const row=rows.find(r=>r.id===id);if(!row)return false;
+    setTab("endpoints");setFilter(row.name);setStatus("all");setPage(1);
+    requestAnimationFrame(()=>{const el=document.getElementById("sh-hook-"+id);el?.focus();el?.scrollIntoView({block:"nearest"});});
+    return true;
+  });
   const openFrom=(next:View)=>(event:MouseEvent<HTMLButtonElement>)=>open(next,event.currentTarget);
   const update=<K extends keyof HookConfig>(key:K,value:HookConfig[K])=>setConfig(current=>({...current,[key]:value}));
   const refresh=()=>Promise.all([client.invalidateQueries({queryKey:["hooks",env,projectId]}),
@@ -150,7 +158,7 @@ export function Webhooks({env,projectId="prj_default"}:{env:Environment;projectI
             <table className="hook-full-table"><thead><tr>{["Endpoint","Environment","Events","Status","Success rate","Last delivery","Created","Actions"].map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
               <tbody>{visible.slice((current-1)*size,current*size).map(row=>{
                 const stats=metric(row.id);
-                return <tr key={row.id}>
+                return <tr key={row.id} id={"sh-hook-"+row.id} tabIndex={-1}>
                   <td><button className="text-link hook-name" type="button" onClick={()=>showSettings(row.id)}>{row.name}</button><code>{row.url}</code></td>
                   <td>Sandbox</td><td>{row.types.length}</td><td><span className={row.status==="Active"?"pill good":"pill"}>{row.status==="Active"?"Enabled":"Disabled"}</span></td>
                   <td>{stats.rate}</td><td>{stats.last?formatDate(stats.last):"—"}</td><td>{formatDate(row.created)}</td>

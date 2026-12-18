@@ -44,7 +44,8 @@ try{
    await popup.close();
   }
   assert.deepEqual(intercepted,Object.values(expected));
-  if(width>=768)await attrs(page.locator("header.topbar").getByRole("link",{name:"Docs",exact:true}),expected.Documentation);
+  if(width>=1024)await attrs(page.locator("header.topbar").getByRole("link",{name:"Docs",exact:true}),expected.Documentation);
+  else {await page.getByRole("button",{name:"More actions",exact:true}).click();await attrs(page.getByRole("menuitem",{name:"Documentation",exact:true}),expected.Documentation);await page.keyboard.press("Escape");}
   await attrs(page.getByRole("link",{name:"View live status page",exact:true}),status);
   await page.keyboard.press("Control+k");
   const search=page.getByRole("dialog",{name:"Search workspace"});

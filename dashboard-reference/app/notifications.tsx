@@ -1,6 +1,8 @@
 "use client";
 
 import * as Dialog from "@radix-ui/react-dialog";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Bell, CheckCircle2, CircleAlert, GripVertical, Info, TriangleAlert, X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState,
   type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
@@ -13,7 +15,14 @@ const variants = {
   info: { label:"Information", Icon:Info },
 };
 type Tone = keyof typeof variants;
-type Notice = { id:number; tone:Tone; message:string };
+type Notice = { id:number; tone:Tone; message:string;at:number;read:boolean;route:string;category:string };
+const categories:Record<string,string>={"/api-keys/":"API credentials","/webhooks/":"Webhooks","/errors/":"Integration errors","/usage/":"Usage limits","/team/":"Team activity","/settings/":"Account and security","/billing/":"Billing"};
+function relative(at:number){
+ const seconds=Math.max(0,Math.floor((Date.now()-at)/1000));
+ if(seconds<60)return "Just now";
+ const mins=Math.floor(seconds/60);
+ return mins<60?mins+" min ago":Math.floor(mins/60)+" hr ago";
+}
 const HISTORY_LIMIT=20;
 type Point = { x:number; y:number };
 const Context = createContext<{
@@ -22,6 +31,8 @@ const Context = createContext<{
   recent:Notice[];
   unread:number;
   openInbox:()=>void;
+  mark:(id:number,read:boolean)=>void;
+  markAll:()=>void;
 } | null>(null);
 
 export function useNotification() {
@@ -31,12 +42,14 @@ export function useNotification() {
 }
 
 export function NotificationProvider({ children }:{children:ReactNode}) {
-  const [feed,setFeed]=useState<{notice:Notice|null;recent:Notice[];seen:number}>({notice:null,recent:[],seen:0});
+  const [feed,setFeed]=useState<{notice:Notice|null;recent:Notice[]}>({notice:null,recent:[]});
   const [targets,setTargets]=useState<HTMLDivElement[]>([]);
-  const next=useRef(0);
+  const next=useRef(0), routeRef=useRef("");
+  const path=usePathname();routeRef.current=path.endsWith("/")?path:path+"/";
   const notify=useCallback((tone:Tone,message:string)=>{
     const id=++next.current;
-    const notice={id,tone,message};
+    const route=routeRef.current,category=categories[route]??"Platform activity";
+    const notice={id,tone,message,at:Date.now(),read:false,route:categories[route]?route:"",category};
     setFeed(current=>current.notice?.message===message && current.notice.tone===tone ? current : {
       ...current, notice, recent:[notice,...current.recent].slice(0,HISTORY_LIMIT),
     });
@@ -45,46 +58,49 @@ export function NotificationProvider({ children }:{children:ReactNode}) {
     setTargets(current=>[...current,element]);
     return ()=>setTargets(current=>current.filter(target=>target!==element));
   },[]);
-  const openInbox=useCallback(()=>setFeed(current=>({...current,notice:null,seen:current.recent[0]?.id??current.seen})),[]);
+  const openInbox=useCallback(()=>setFeed(current=>({...current,notice:null})),[]);
+  const mark=useCallback((id:number,read:boolean)=>setFeed(current=>({...current,recent:current.recent.map(item=>item.id===id?{...item,read}:item)})),[]);
+  const markAll=useCallback(()=>setFeed(current=>({...current,recent:current.recent.map(item=>({...item,read:true}))})),[]);
   const toast=feed.notice && <Notification key={feed.notice.id} notice={feed.notice}
     close={()=>setFeed(current=>({...current,notice:null}))}/>;
   const target=targets.at(-1);
-  const unread=feed.recent.filter(item=>item.id>feed.seen).length;
-  return <Context.Provider value={{notify,register,recent:feed.recent,unread,openInbox}}>
+  const unread=feed.recent.filter(item=>!item.read).length;
+  return <Context.Provider value={{notify,register,recent:feed.recent,unread,openInbox,mark,markAll}}>
     {children}
     {target && toast ? createPortal(toast,target) : toast}
   </Context.Provider>;
 }
 
 export function NotificationBell() {
-  const feed=useContext(Context);
-  if(!feed) throw Error("The notification bell needs the dashboard provider.");
-  return <Dialog.Root onOpenChange={open=>{if(open)feed.openInbox();}}>
-    <Dialog.Trigger className="icon-button notification-bell" type="button"
-      aria-label={feed.unread ? `Notifications (${feed.unread} unread)` : "Notifications"} title="Notifications">
-      <Bell size={19} aria-hidden="true"/>
-      {!!feed.unread&&<span className="notification-count" aria-hidden="true">{feed.unread}</span>}
-    </Dialog.Trigger>
-    <Dialog.Portal>
-      <Dialog.Overlay className="overlay notification-inbox-overlay"/>
-      <Dialog.Content className="notification-inbox">
-        <div className="card-head">
-          <Dialog.Title>Notifications</Dialog.Title>
-          <Dialog.Close type="button" className="icon-button notification-bell" aria-label="Close notifications"><X size={18} aria-hidden="true"/></Dialog.Close>
-        </div>
-        <Dialog.Description className="muted">Recent activity in this preview session.</Dialog.Description>
-        {feed.recent.length?<ul className="notification-list">
-          {feed.recent.map(item=>{
-            const {Icon,label}=variants[item.tone];
-            return <li key={item.id} className="notification-entry" data-tone={item.tone}>
-              <Icon size={17} aria-hidden="true"/><div><strong>{label}</strong><span>{item.message}</span></div>
-            </li>;
-          })}
-        </ul>:<p className="notification-empty">No notifications yet.</p>}
-        <NotificationSlot/>
-      </Dialog.Content>
-    </Dialog.Portal>
-  </Dialog.Root>;
+ const feed=useContext(Context);
+ const [open,setOpen]=useState(false),[tab,setTab]=useState<"all"|"unread">("all");
+ if(!feed)throw Error("The notification bell needs the dashboard provider.");
+ const rows=feed.recent.filter(item=>tab==="all"||!item.read);
+ return <Dialog.Root open={open} onOpenChange={v=>{setOpen(v);if(v){feed.openInbox();setTab("all");}}}>
+  <Dialog.Trigger className="icon-button notification-bell" type="button" aria-label={feed.unread?`Notifications (${feed.unread} unread)`:"Notifications"} title="Notifications">
+   <Bell size={19} aria-hidden="true"/>{!!feed.unread&&<span className="notification-count" aria-hidden="true">{feed.unread}</span>}
+  </Dialog.Trigger>
+  <Dialog.Portal><Dialog.Overlay className="overlay notification-inbox-overlay"/><Dialog.Content className="notification-inbox sh-inbox">
+   <div className="card-head"><Dialog.Title>Notifications</Dialog.Title><Dialog.Close type="button" className="sh-icon" aria-label="Close notifications"><X size={18}/></Dialog.Close></div>
+   <Dialog.Description className="muted">Sample dashboard activity · {feed.unread} unread</Dialog.Description>
+   <div className="sh-inbox-toolbar">
+    <div role="group" aria-label="Notification filter"><button aria-pressed={tab==="all"} onClick={()=>setTab("all")}>All</button><button aria-pressed={tab==="unread"} onClick={()=>setTab("unread")}>Unread</button></div>
+    <button className="text-link" disabled={!feed.unread} onClick={feed.markAll}>Mark all as read</button>
+   </div>
+   {rows.length?<ul className="notification-list">{rows.map(item=>{
+    const {Icon,label}=variants[item.tone];
+    const message=/\b(?:bearer\s|demo_(?:sk|pk)_|sk_(?:test|live)_|whsec_(?!demo_…))/i.test(item.message)?"Sensitive details removed.":item.message;
+    return <li key={item.id} className="notification-entry" data-tone={item.tone} data-unread={!item.read}>
+     <Icon size={17} aria-hidden="true"/><div>
+      <div className="sh-inbox-meta"><strong>{item.category}</strong><small>{relative(item.at)}</small>{!item.read&&<span className="sh-unread-dot" aria-label="Unread"/>}</div>
+      <span>{message}</span><small className="muted">{label} · {item.read?"Read":"Unread"}</small>
+      <div className="sh-inbox-actions">{item.route&&<Link className="text-link" href={item.route} onClick={()=>{feed.mark(item.id,true);setOpen(false);}}>Open section</Link>}
+       <button className="text-link" type="button" aria-label={"Mark as "+(item.read?"unread":"read")+": "+message} onClick={()=>feed.mark(item.id,!item.read)}>{item.read?"Mark unread":"Mark read"}</button></div>
+     </div></li>;
+   })}</ul>:<p className="notification-empty">{tab==="all"?"No notifications yet.":"You’re all caught up."}</p>}
+   <footer className="sh-inbox-footer"><Link className="text-link" href="/settings/?section=notifications" onClick={()=>setOpen(false)}>Notification settings</Link></footer>
+   <NotificationSlot/></Dialog.Content></Dialog.Portal>
+ </Dialog.Root>;
 }
 
 // Mount this inside a modal so its notification remains interactive and accessible

@@ -100,7 +100,8 @@ try{
    await page.evaluate(()=>window.dispatchEvent(new Event("offline")));await page.getByText("Sample live tail: Disconnected",{exact:true}).waitFor();
    await page.evaluate(()=>window.dispatchEvent(new Event("online")));await page.getByText("Sample live tail: Reconnecting",{exact:true}).waitFor();
    await page.getByText("Sample live tail: Connected",{exact:true}).waitFor();
-   await page.locator(".sidebar").getByRole("button",{name:"Live",exact:true}).click();
+   await page.locator(".sidebar").getByRole("button",{name:"Live mode",exact:true}).click();
+   await page.getByRole("button",{name:"View Live mode",exact:true}).click();
    await page.getByText("9,324 matching requests",{exact:true}).waitFor();
    assert.equal(await page.getByText("Sample live tail: Connected",{exact:true}).count(),0);
    assert.equal(await table.getByRole("button",{name:/View request req_live_/}).count(),25);

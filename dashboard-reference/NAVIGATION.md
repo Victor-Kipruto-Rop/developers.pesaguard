@@ -1,0 +1,12 @@
+# Developer dashboard shell preview
+
+The same AppShell renders every route in the static dashboard. It uses the existing Developer brand artwork extracted without redesign from the approved preview favicon, the same content components, and the existing centralized resource URLs. The Getting started route remains accessible from Overview and global search without adding a sixth sidebar group.
+
+- Desktop starts expanded (248px), supports a persistent 64px rail, and uses a 64px topbar. The responsive drawer reuses the same navigation. Mobile extra actions are in the More actions menu.
+- The project chooser uses the existing Settings preview store and the selected project’s resource queries. There is one sample workspace; production workspace discovery and authentication are not connected.
+- Live mode opens the existing Go live dialog and requires explicit confirmation before **viewing** read-only sample data. No verification request, permission grant, or production key is issued, and there is no live account to sign out of. Production authorization and logout belong in the existing Developer frontend/backend, not in the static demo.
+- The command palette searches authorized routes and public docs, active sample projects, masked key inventory names, webhook endpoint names, request log metadata, events and grouped error labels. It neither indexes bearer credentials, webhook signing keys, event bodies or financial records, nor saves raw typed searches. Recent canonical navigation IDs are scoped by workspace, project and environment in session storage. Endpoint/key results filter or focus the corresponding preview inventory and quick actions only open an existing form.
+- The bell uses the existing toast provider, adds explicit individual and bulk read controls, and does not mark notifications read on open. Entries are local activity notices, not notifications fetched from a live workspace, and no email or external event is sent.
+- Documentation, API reference, Changelog, API status, quickstart, support and troubleshooting are external destinations with new-tab isolation. There are no duplicate resource routes.
+
+Production account/session state, real workspace permissions, go-live verification, and authenticated server-side search still require an integration in the real Developer Portal. The preview architecture intentionally does not invent those contracts or expose production data.

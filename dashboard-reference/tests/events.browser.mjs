@@ -117,7 +117,8 @@ try{
    await page.evaluate(()=>window.dispatchEvent(new Event("online")));
    await page.getByText("Sample event stream: Reconnecting",{exact:true}).waitFor();
    await page.getByText("Sample event stream: Connected",{exact:true}).waitFor();
-   await page.locator(".sidebar").getByRole("button",{name:"Live",exact:true}).click();
+   await page.locator(".sidebar").getByRole("button",{name:"Live mode",exact:true}).click();
+   await page.getByRole("button",{name:"View Live mode",exact:true}).click();
    await page.getByText("4,850 matching events",{exact:true}).waitFor();
    assert.equal(await table.getByRole("button",{name:/View event evt_live_/}).count(),25);
    assert.equal(await page.getByText("Sample event stream: Connected",{exact:true}).count(),0);

@@ -1,4 +1,5 @@
 "use client";
+import {useShellIntent} from "./use-shell-intent";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import * as Tabs from "@radix-ui/react-tabs";
 import { useQuery,useQueryClient } from "@tanstack/react-query";
@@ -184,6 +185,10 @@ export function TeamView({scope}:{scope:TeamScope}){
  const draftId=action&&"id" in action?action.id:null;
  const member=data?.members.find(r=>r.id===draftId), invitation=data?.invitations.find(r=>r.id===draftId);
  const select=(next:Action,trigger:HTMLElement|null)=>{if(busy)return;if(trigger)origin.current=trigger;setAction(next);};
+ useShellIntent("action",!!data,value=>{
+  if(value!=="invite"||!inviteButton.current)return false;
+  select({kind:"invite"},inviteButton.current);return true;
+ });
  const continueWith=(next:Action)=>{if(!busy)setAction(next);};
  const close=()=>setAction(null);
  const restore=()=>{if(origin.current?.isConnected)origin.current.focus();else inviteButton.current?.focus();};

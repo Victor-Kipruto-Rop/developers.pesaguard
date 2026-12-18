@@ -54,12 +54,13 @@ try {
   assert.equal(await bell.getAttribute("aria-label"),"Notifications (1 unread)");
   await bell.click();
   await inbox.getByText("Example request copied.",{exact:true}).waitFor();
+  await inbox.getByRole("button",{name:"Mark all as read",exact:true}).click();
   await inbox.getByRole("button",{name:"Close notifications"}).click();
   assert.equal(await bell.getAttribute("aria-label"),"Notifications");
   await page.keyboard.press("Control+k");
   const dialog=page.getByRole("dialog");
-  await dialog.getByRole("textbox",{name:"Search pages"}).fill("it_123");
-  await dialog.getByRole("button",{name:/GET \/v1\/items\/it_123/}).waitFor();
+  await dialog.getByRole("textbox",{name:"Search pages"}).fill("req_3a7f46");
+  await dialog.getByRole("button",{name:/req_3a7f46/}).waitFor();
   await dialog.getByRole("textbox",{name:"Search pages"}).fill("changelog");
   const changelog=dialog.getByRole("link",{name:/Changelog/});
   assert.equal(await changelog.getAttribute("href"),"https://docs.pesaguard.co.ke/changelog/");
@@ -259,7 +260,8 @@ try {
   assert.equal(await toast.getAttribute("data-tone"),"warning");
   await closeToast();
   await page.goto(origin+"/webhooks/");
-  await page.getByRole("button",{name:"Go live",exact:true}).click();
+  if(width<1024){await page.getByRole("button",{name:"More actions",exact:true}).click();await page.getByRole("menuitem",{name:"Go live",exact:true}).click();}
+    else await page.getByRole("button",{name:"Go live",exact:true}).click();
   await page.getByRole("button",{name:"View Live mode",exact:true}).click();
   await page.getByText("No endpoints are registered here.").waitFor();
   await toast.getByText("Live mode is read-only in this preview.",{exact:true}).waitFor();

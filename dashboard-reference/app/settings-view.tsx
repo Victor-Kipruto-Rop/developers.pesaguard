@@ -3,13 +3,14 @@ import "./settings.css";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowRight, ArrowUpRight, Bell, Building2, Check, ChevronDown, ClipboardList, Code2, Copy, CreditCard, Database, FolderKanban, ImagePlus, Info, Layers, LockKeyhole, MonitorSmartphone, Search, ShieldCheck, SlidersHorizontal, TriangleAlert, UserRound, Users, X } from "lucide-react";
 import Link from "next/link";
-import { usePathname,useRouter } from "next/navigation";
+import { usePathname,useRouter,useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { activeProject, auditExport, auditRows, countries,dateLabel,defaultProject,email,issues,languages,mandatory,projectWrite,revoke,save,signIns,topics,zones,type Audit,type Category,type Editable,type Project,type Scope,type Session,type Snapshot } from "../lib/settings-preview";
 import type { Context,Environment } from "../lib/navigation";
 import { mockApi } from "../lib/mock-api";
 import { resourceAnchorProps } from "../lib/resources";
 import { ResourceLink } from "./resource-link";
+import {useShellIntent,intentEvent} from "./use-shell-intent";
 import { usePreviewSettings } from "./use-preview-settings";
 import { NotificationSlot,useNotification } from "./notifications";
 import { downloadBillingFile } from "../lib/billing-documents";
@@ -92,7 +93,7 @@ function download(rows:Record<string,unknown>[],kind:string,format:"csv"|"json")
  downloadBillingFile(format==="csv"?csv(rows):JSON.stringify(rows,null,2),format==="csv"?"text/csv;charset=utf-8":"application/json",kind+"-sample."+format);
 }
 export function SettingsView({context,setEnvironment,openGoLive}:{context:Context;setEnvironment:(e:Environment)=>void;openGoLive:()=>void}){
- const stored=usePreviewSettings(),router=useRouter(),pathname=usePathname(),notify=useNotification();
+ const stored=usePreviewSettings(),router=useRouter(),pathname=usePathname(),query=useSearchParams(),notify=useNotification();
  const scope:Scope={workspace:context.workspaceId,actor:context.actorId,write:context.permissions.includes("manage")&&context.role==="Owner",env:context.environment};
  const [section,setSection]=useState<Section>("profile"),[search,setSearch]=useState(""),[draft,setDraft]=useState<Editable>(stored),[base,setBase]=useState(stored),[modal,setModal]=useState<Modal|null>(null),[errors,setErrors]=useState<Record<string,string>>({});
  const [busy,setBusy]=useState(false),submitting=useRef(false),trigger=useRef<HTMLElement|null>(null),heading=useRef<HTMLHeadingElement>(null),stableUrl=useRef("");
@@ -133,9 +134,11 @@ export function SettingsView({context,setEnvironment,openGoLive}:{context:Contex
    const a=(e.target as HTMLElement)?.closest("a[href]");if(!(a instanceof HTMLAnchorElement)||a.target==="_blank"||a.hasAttribute("download"))return;
    const u=new URL(a.href);if(u.origin===location.origin&&u.pathname!==pathname){e.preventDefault();e.stopPropagation();open({kind:"leave",label:a.textContent?.trim()||"that page",go:()=>router.push(u.pathname+u.search+u.hash)});}
   };
-  window.addEventListener("popstate",pop);window.addEventListener("beforeunload",leave);document.addEventListener("click",click,true);
-  return()=>{window.removeEventListener("popstate",pop);window.removeEventListener("beforeunload",leave);document.removeEventListener("click",click,true);};
- },[dirty,pathname,router,modal]);
+  if(location.href!==stableUrl.current)pop();
+  window.addEventListener(intentEvent,pop);window.addEventListener("popstate",pop);window.addEventListener("beforeunload",leave);document.addEventListener("click",click,true);
+  return()=>{window.removeEventListener(intentEvent,pop);window.removeEventListener("popstate",pop);window.removeEventListener("beforeunload",leave);document.removeEventListener("click",click,true);};
+ },[dirty,pathname,router,query]);
+ useShellIntent("action",section==="projects"&&scope.write&&scope.env==="test",value=>{if(value!=="create")return false;open({kind:"project"});return true;});
  function field<K extends FormKey,P extends keyof Editable[K]>(key:K,p:P,v:Editable[K][P]){
   setDraft(d=>({...d,[key]:{...d[key],[p]:v}}));
  }

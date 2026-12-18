@@ -58,10 +58,11 @@ try{
     assert.equal(await status.getByRole("link",{name:"View live status page"}).getAttribute("href"),"https://status.pesaguard.co.ke/");
     await page.getByRole("region",{name:"Getting started",exact:true}).getByText("3 of 4 completed",{exact:true}).waitFor();
     assert.equal(await page.getByRole("region",{name:"Developer resources"}).getByRole("link",{name:/Postman collection/}).getAttribute("href"),"/sdks/#developer-tools");
-    await page.getByRole("button",{name:"Go live",exact:true}).click();
+    if(width<1024){await page.getByRole("button",{name:"More actions",exact:true}).click();await page.getByRole("menuitem",{name:"Go live",exact:true}).click();}
+    else await page.getByRole("button",{name:"Go live",exact:true}).click();
     await page.getByRole("button",{name:"View Live mode",exact:true}).click();
     await metrics.getByText("24,856",{exact:true}).waitFor({state:"detached"});
-    await page.getByText("Live mode",{exact:true}).waitFor();
+    await page.getByRole("heading",{name:"Overview",exact:true}).waitFor();
     assert.equal(await page.getByRole("button",{name:"View request req_demo_211",exact:true}).count(),0);
     await page.getByRole("button",{name:"View request req_live_demo_62",exact:true}).waitFor();
     await closeToast();

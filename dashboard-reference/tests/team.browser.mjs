@@ -14,7 +14,7 @@ try{
   await page.getByRole("heading",{name:"Team",exact:true,level:1}).waitFor();
   await page.getByRole("heading",{name:"Team members",exact:true,level:2}).waitFor();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
-  if(width>=1024)await page.locator(".sidebar a[aria-current=page]").getByText("Team members",{exact:true}).waitFor();
+  if(width>=1024)await page.locator(".sidebar a[aria-current=page]").getByText("Team",{exact:true}).waitFor();
   if(process.env.TEAM_SCREENSHOT&&width===1440)await page.screenshot({path:process.env.TEAM_SCREENSHOT,fullPage:true});
   const tabs=page.getByRole("tablist",{name:"Team sections"});
   const inviteButton=page.getByRole("button",{name:"Invite member",exact:true});
@@ -88,7 +88,8 @@ try{
    let m=page.getByRole("row",{name:/^Preview Guest/});
    await m.getByText("Test & Live",{exact:true}).waitFor();
    await m.getByText("Developer",{exact:true}).waitFor();
-   await page.locator(".sidebar").getByRole("button",{name:"Live",exact:true}).click();
+   await page.locator(".sidebar").getByRole("button",{name:"Live mode",exact:true}).click();
+   await page.getByRole("button",{name:"View Live mode",exact:true}).click();
    await m.getByText("Developer",{exact:true}).waitFor();
    assert.equal(await tabs.getByRole("tab",{name:/Members/}).getAttribute("aria-selected"),"true");
    await menu("Actions for Preview Guest","Suspend access");

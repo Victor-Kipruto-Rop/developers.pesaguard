@@ -82,7 +82,8 @@ try{
       await modal.waitFor({state:"hidden"});
       assert(await button.evaluate(el=>document.activeElement===el));
     }
-    await page.getByRole("button",{name:"Go live",exact:true}).click();
+    if(width<1024){await page.getByRole("button",{name:"More actions",exact:true}).click();await page.getByRole("menuitem",{name:"Go live",exact:true}).click();}
+    else await page.getByRole("button",{name:"Go live",exact:true}).click();
     await page.getByRole("button",{name:"View Live mode",exact:true}).click();
     await page.getByText("Live mode examples",{exact:false}).waitFor();
     assert.deepEqual(errors,[]);

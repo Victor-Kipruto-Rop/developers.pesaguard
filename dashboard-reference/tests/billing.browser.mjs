@@ -64,7 +64,8 @@ try{
   await button("Reactivate subscription",modal).click();await dismiss();
   await page.locator(".bill-subscription").getByText("Starter",{exact:true}).waitFor();
   if(width<1024)await button("Open navigation").click();
-  await page.getByRole("button",{name:"Live",exact:true}).first().click();
+  await page.getByRole("button",{name:"Live mode",exact:true}).first().click();
+   await page.getByRole("button",{name:"View Live mode",exact:true}).click();
   if(width<1024) {const close=button("Close navigation");if(await close.isVisible())await close.click();}
   await dismiss();await page.locator(".bill-subscription").getByText("Starter",{exact:true}).waitFor();
   await assertWidth();assert.deepEqual(errors,[]);

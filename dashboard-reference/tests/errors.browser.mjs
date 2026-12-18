@@ -111,7 +111,8 @@ try{
    await page.getByRole("heading",{name:"Request logs",exact:true}).waitFor();
    assert.equal(new URL(page.url()).searchParams.get("status"),"failed");
    await page.goto(base+"/errors/");
-   await page.locator(".sidebar").getByRole("button",{name:"Live",exact:true}).click();
+   await page.locator(".sidebar").getByRole("button",{name:"Live mode",exact:true}).click();
+   await page.getByRole("button",{name:"View Live mode",exact:true}).click();
    await summary.getByText("22",{exact:true}).waitFor();
    assert.equal(await summary.getByText("46",{exact:true}).count(),0);
   }

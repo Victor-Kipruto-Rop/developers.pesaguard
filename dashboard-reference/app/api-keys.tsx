@@ -7,6 +7,7 @@ import { Check, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, Pencil, Plus, 
 import { useRef, useState, type FormEvent } from "react";
 import { KEY_SCOPES, mockApi, type Key, type KeyType } from "../lib/mock-api";
 import { NotificationSlot, useNotification } from "./notifications";
+import {useShellIntent} from "./use-shell-intent";
 import type { Environment } from "../lib/navigation";
 
 const PAGE_SIZES = [40, 80, 120] as const;
@@ -40,6 +41,14 @@ export function ApiKeys({ env,projectId="prj_default" }: { env: Environment;proj
     setName(key?.name ?? ""); setType(key?.type ?? "Secret"); setScope(key?.scope ?? "items:write");
     setAction(next);
   }
+
+  useShellIntent("action",isTest,value=>{if(value!=="create")return false;open({mode:"create"},create.current);return true;});
+  useShellIntent("focus",!!keyQuery.data,id=>{
+    const index=keys.findIndex(k=>k.id===id);if(index<0)return false;
+    setPage(Math.floor(index/pageSize)+1);
+    requestAnimationFrame(()=>{const row=document.getElementById("sh-key-"+id);row?.focus();row?.scrollIntoView({block:"nearest"});});
+    return true;
+  });
 
   async function copy(value: string, message: string) {
     try {
@@ -103,7 +112,7 @@ export function ApiKeys({ env,projectId="prj_default" }: { env: Environment;proj
           <table className="keys-table">
             <thead><tr>{["Name","Key","Type","Created","Last used"].map(label => <th key={label} scope="col">{label}</th>)}<th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>{pageKeys.map(key =>
-              <tr key={key.id}>
+              <tr key={key.id} id={"sh-key-"+key.id} tabIndex={-1}>
                 <td><strong>{key.name}</strong></td>
                 <td><div className="key-value"><code>{key.masked}</code><button type="button" className="text-link"
                   title="Copy the masked reference, not a credential" aria-label={`Copy masked reference for ${key.name}`}
