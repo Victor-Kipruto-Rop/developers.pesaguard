@@ -1,6 +1,6 @@
 # PesaGuard developer dashboard reference
 
-An isolated frontend implementation of the indigo reference design. It uses Next.js App Router, TypeScript, Tailwind tokens, Radix Dialog/Tabs/Tooltip, Lucide, Recharts, and TanStack Query. The existing Vite portal and deployment configuration are intentionally untouched.
+An isolated frontend implementation of the indigo reference design. It uses Next.js App Router, TypeScript, Tailwind tokens, Radix Dialog/Dropdown Menu/Tabs/Tooltip, Lucide, Recharts, and TanStack Query. The existing Vite portal and deployment configuration are intentionally untouched.
 
 ## Run
 From this folder, with Node 22 or newer:
@@ -29,7 +29,7 @@ Free space within the affected quota or move the checkout to a filesystem with e
 - The home reproduces the sidebar, Test/Live switch, search bar, setup and quickstart cards, KPIs, chart, status, requests, and changelog. Build and monitor pages share the same shell. The sidebar is a drawer below 1024 px.
 - Press **Ctrl/Cmd+K** to open search. **/** focuses desktop search or opens mobile search. Locked links state why they are unavailable. Direct navigation goes through the same frontend access check.
 - The typed mock contract in `lib/mock-api.ts` stands in for `/me/context`, metrics, logs, events, keys, webhooks, and workspace data. **All** statuses, times, endpoints, keys, webhook retries, and notifications are samples. Mutations are in-memory only (a reload resets them); the environment selection persists in this browser. No API calls, webhooks, emails or payments leave the prototype. Live mode is read-only.
-- Request logs and events have filtering and details drawers; API keys reveal sample secrets once; webhook registration supports all or individual sample events. The playground simulates a response. Billing intentionally has no provider connected.
+- Request logs and events have filtering and details drawers; API keys use Create/Edit dialogs and a per-row action menu with confirmation for deletion. The inventory copies masked references only; new sample key values are revealed once; webhook registration supports all or individual sample events. The playground simulates a response. Billing intentionally has no provider connected.
 
 ## Extend the navigation or connect data
 

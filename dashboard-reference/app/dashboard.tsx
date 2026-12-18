@@ -1,4 +1,5 @@
 "use client";
+import { ApiKeys } from "./api-keys";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Tabs from "@radix-ui/react-tabs";
 import * as Tooltip from "@radix-ui/react-tooltip";
@@ -166,21 +167,6 @@ function Secret({value,close}:{value:string;close:()=>void}){
  return <Modal open={!!value} onChange={v=>{if(!v){close();setCopied(false);}}} title="Copy your sample secret" description="Shown once. This value is generated locally and is not a real credential.">
  <pre className="secret">{value}</pre><button type="button" className="primary" onClick={async()=>{try{await navigator.clipboard.writeText(value);setCopied(true);}catch{setCopied(false);}}}>{copied?"Copied":"Copy secret"}</button></Modal>;
 }
-function Keys({env}:Props){
- const q=useQuery({queryKey:["keys",env],queryFn:()=>mockApi.keys(env)});const a=useFormAction();const [name,setName]=useState("");const [scope,setScope]=useState("items:write");const [secret,setSecret]=useState("");
- const [pending,setPending]=useState<{id:string;name:string;action:"rotate"|"revoke"}|null>(null);
- return <><Title title="API keys" subtitle="Manage and rotate credentials in this sample workspace."/>
- <Card title="Create a test API key"><form className="form" onSubmit={e=>{e.preventDefault();void a.run(async()=>{setSecret(await mockApi.issue(env,name,scope));setName("");},"Sample API key created.");}}>
-  <label>Key name<input required maxLength={80} value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Quickstart"/></label>
-  <label>Permission<select value={scope} onChange={e=>setScope(e.target.value)}><option>items:write</option><option>items:read</option><option>events:read</option></select></label>
-  <button type="submit" className="primary" disabled={a.busy||env!=="test"}>Create key</button>
- </form>{env==="live"&&<p className="muted">Live key creation is disabled in this prototype.</p>}<Feedback {...a}/></Card>
- <Card title="Keys">{q.isError?<State kind="error" message="Couldn’t load sample keys." retry={()=>void q.refetch()}/>:q.isPending?<State kind="loading"/>:q.data.length?<div className="table-scroll"><table><thead><tr>{["Name","Created","Last used","Scopes","Status","Actions"].map(x=><th scope="col" key={x}>{x}</th>)}</tr></thead>
- <tbody>{q.data.map(k=><tr key={k.id}><td>{k.name}</td><td>{k.date}</td><td>{k.used}</td><td><code>{k.scope}</code></td><td><Pill tone={k.state==="Active"?"good":"plain"}>{k.state}</Pill></td><td>{k.state==="Active"&&env==="test"&&<div className="inline"><button className="secondary" onClick={()=>setPending({id:k.id,name:k.name,action:"rotate"})}>Rotate</button><button className="secondary" onClick={()=>setPending({id:k.id,name:k.name,action:"revoke"})}>Revoke</button></div>}</td></tr>)}</tbody></table></div>:<State kind="empty" message="No keys in this environment."/>}</Card>
- <Modal open={!!pending} onChange={v=>{if(!v&&!a.busy)setPending(null);}} title={pending?.action==="rotate"?"Rotate sample key":"Revoke sample key"} description={pending?`This changes the sample key “${pending.name}”.`:""}>
- <Feedback {...a}/><button type="button" className="primary" disabled={a.busy} onClick={()=>{if(pending)void a.run(async()=>{const value=await mockApi.keyAction(env,pending.id,pending.action);setPending(null);if(value)setSecret(value);},pending.action==="rotate"?"Sample key rotated.":"Sample key revoked.");}}>Confirm</button></Modal>
- {!pending&&<Secret value={secret} close={()=>setSecret("")}/>}</>;
-}
 function Hooks({env}:Props) {
  const q=useQuery({queryKey:["hooks",env],queryFn:()=>mockApi.hooks(env)}); const a=useFormAction();
  const [url,setUrl]=useState("");const [types,setTypes]=useState<string[]>([]);const [secret,setSecret]=useState("");
@@ -231,7 +217,7 @@ function Page(props:Props & {page:string;workspace:string}) {
  switch(page){
  case "home":return <Home {...props}/>;
  case "getting-started":return <><Title title="Getting started" subtitle="Make a test request and register a sample webhook."/><div className="pair"><ProgressCard {...props}/><Quickstart env={env}/></div><div className="inline"><Link className="primary" href="/playground/">Open API playground</Link><Link className="secondary" href="/webhooks/">Manage webhooks</Link></div></>;
- case "api-keys":return <Keys {...props}/>;
+ case "api-keys":return <ApiKeys {...props}/>;
  case "webhooks":return <Hooks {...props}/>;
  case "playground":return <Playground {...props}/>;
  case "logs":case "events":case "errors":return <Logs data={data} kind={page}/>;
